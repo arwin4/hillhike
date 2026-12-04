@@ -26,7 +26,12 @@ def classify(tags, weights):
     foot = tags.get("foot")
     if foot in ("no", "private", "use_sidepath"):
         return None
-    if tags.get("access") in ("private", "no") and foot not in ("yes", "designated", "permissive"):
+    # England and Wales: a designated public right of way is walkable even where
+    # access=private is tagged on the same way (the designation is the legal fact)
+    right_of_way = tags.get("designation") in ("public_footpath", "public_bridleway",
+                                               "restricted_byway", "byway_open_to_all_traffic")
+    if (tags.get("access") in ("private", "no") and foot not in ("yes", "designated", "permissive")
+            and not right_of_way):
         return None
     if tags.get("area") == "yes":
         return None

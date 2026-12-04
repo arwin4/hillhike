@@ -15,7 +15,7 @@ import requests
 import yaml
 
 from . import osm
-from .dem import DEM, WCSRaster
+from .dem import DEM, make_raster
 from .geo import LocalProj, haversine, resample
 from .graph import Net
 from .output import slug, write_gpx, write_index
@@ -108,7 +108,7 @@ def prepare(h, cfg, cache_dir):
         print(f"  downloading paths from Overpass")
         ways = osm.fetch_ways(bbox, cache_dir)
     print(f"  {len(ways)} ways; downloading elevation")
-    rasters = [WCSRaster(p, cache_dir, res=cfg["dem_resolution_m"]) for p in h["dem"]]
+    rasters = [make_raster(p, cache_dir, res=cfg["dem_resolution_m"]) for p in h["dem"]]
     dem = DEM(rasters)
     dem.ensure_bbox(bbox)
     proj = LocalProj(h["lat"], h["lon"])
@@ -298,7 +298,7 @@ def write_basemap(cfg, chosen, out_dir):
     for k, b in bounds.items():
         h = hot[k]
         jpg = bdir / f"{k}.jpg"
-        rasters = [WCSRaster(p, cache_dir, res=cfg["dem_resolution_m"]) for p in h["dem"]]
+        rasters = [make_raster(p, cache_dir, res=cfg["dem_resolution_m"]) for p in h["dem"]]
         dem = DEM(rasters)
         dem.ensure_bbox(b)
         meta = basemap.render_image(k, b, dem, cover.get(k, {}), jpg)

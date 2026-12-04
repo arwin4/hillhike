@@ -1,0 +1,30 @@
+# London pilot profile: loops from central London out to the Chilterns, the North Downs and
+# the Surrey Hills. Run: python -m hillhike run --config london.yaml --only Box
+# Needs the England extract and the EA/OS elevation services to be reachable.
+title: Hilly loops near London
+home: {lat: 51.5080, lon: -0.1247}      # Charing Cross; distances are measured from here
+max_drive_min: null                     # no drive limit: the OSRM drive times are not used for the UK
+drive_times: false                      # train access matters more than car parks here (not yet a timetable)
+cache_dir: cache_london
+out_dir: out_london
+geofabrik:
+  europe/united-kingdom/england/greater-london: data/greater-london.osm.pbf
+  europe/united-kingdom/england/surrey: data/surrey.osm.pbf
+  europe/united-kingdom/england/kent: data/kent.osm.pbf
+  europe/united-kingdom/england/buckinghamshire: data/buckinghamshire.osm.pbf
+  europe/united-kingdom/england/hertfordshire: data/hertfordshire.osm.pbf
+pbf_files:
+  - data/greater-london.osm.pbf
+  - data/surrey.osm.pbf
+  - data/kent.osm.pbf
+  - data/buckinghamshire.osm.pbf
+  - data/hertfordshire.osm.pbf
+margin_km: 7
+hotspots:
+  - {name: Box Hill / Surrey Hills,    lat: 51.251, lon: -0.322, r_km: 5, dem: [ea, os50], max_drive_min: null}
+  - {name: Leith Hill / Holmbury,      lat: 51.168, lon: -0.354, r_km: 5, dem: [ea, os50], max_drive_min: null}
+  - {name: Chilterns / Ivinghoe,       lat: 51.863, lon: -0.636, r_km: 5, dem: [ea, os50], max_drive_min: null}
+  - {name: Chilterns / Chequers,       lat: 51.708, lon: -0.775, r_km: 5, dem: [ea, os50], max_drive_min: null}
+  - {name: North Downs / Westerham,    lat: 51.267, lon: 0.080, r_km: 5, dem: [ea, os50], max_drive_min: null}
+dem_resolution_m: 5
+constraints: {min_km: 15, max_km: 30, max_paved_frac: 0.10}
