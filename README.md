@@ -1,0 +1,146 @@
+# hillhike
+
+Generates loop hikes with as much climbing as possible in the hilly parts of the eastern
+Netherlands and the German border region. Output: one GPX file per loop plus an overview page
+(`out/index.html`) with a built-in relief map, elevation profiles, sorting and GPX downloads.
+
+What makes a loop acceptable (all configurable in `config.yaml`):
+
+1. It is a closed loop of 15–30 km from a free car park or train station.
+2. At most 10% of it is paved.
+3. No section is walked twice, in either direction.
+4. It does not zigzag up and down the same hill or run alongside itself for long stretches.
+5. The final list is varied: at most 3 loops per area, spread over length bands, with little
+   overlap between loops.
+
+## Quick start
+
+Python 3.10+ is required. Everything else is installed from `requirements.txt`.
+
+```
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python -m hillhike fetch     # downloads the OpenStreetMap extracts (about 600 MB, once)
+.venv/bin/python -m hillhike run       # builds everything; first run about 1.5 hours
+open out/index.html                     # or double-click it
+```
+
+Other commands:
+
+```
+.venv/bin/python -m hillhike run --only Posbank      # just the areas whose name contains "Posbank"
+.venv/bin/python -m hillhike score some-route.gpx    # rate any GPX with the same metrics
+.venv/bin/python -m pytest tests                     # quick checks of the metrics
+```
+
+The first run downloads elevation tiles for every area (a few minutes per area) and searches
+each area (3–5 minutes per area on a laptop). Everything is cached in `cache/`, so later runs
+only redo what your configuration changes affect (see "Caching" below).
+
+## Data sources and what needs internet
+
+| Data | Source | Used for | Licence |
+|---|---|---|---|
+| Paths, surfaces, car parks, stations, land cover, place names | OpenStreetMap via Geofabrik extracts | path network and background map | ODbL: credit "© OpenStreetMap contributors" |
+| Elevation, Netherlands | AHN 0.5 m terrain model, PDOK WCS service | climbing, relief shading | CC0 |
+| Elevation, North Rhine-Westphalia | Geobasis NRW DGM 1 m, WCS service | same, for the German side | dl-de/zero-2-0 |
+| Drive times | public OSRM demo server | drive-time filter on start points | demo server: light use only |
+
+Network hosts the tool contacts: `download.geofabrik.de`, `service.pdok.nl`, `www.wcs.nrw.de`,
+`router.project-osrm.org`, and only if no extracts are configured, `overpass-api.de` (the public
+Overpass server asks automated tools to use extracts instead, so prefer `fetch`). The overview
+page itself works offline; Leaflet is bundled with it.
+
+## Configuration
+
+All settings are in `config.yaml`, with a comment on each. The groups:
+
+1. **`hotspots`**: the areas searched. Each has a centre, a radius for start points, the
+   elevation sources to use and optionally its own drive-time limit.
+2. **`constraints`**: hard rules (length range, paved share). Loops breaking them are never listed.
+3. **`score`**: how loops are ranked. Score = climbing − `per_km` × km − penalties for walking
+   alongside an earlier part of the loop and for climbing the same summit twice.
+4. **`metrics`**: how climbing, "alongside" and "same summit" are measured.
+5. **`surface_weights`**: how strongly the router prefers unpaved paths.
+6. **`search`**: how much effort goes into each area.
+7. **`selection`**: how the final list is picked from all loops found.
+
+### Common changes
+
+**Longer (or shorter) loops**, for example 30–45 km:
+
+1. Set `constraints.min_km: 30` and `max_km: 45`.
+2. Check `score.per_km` (18 m per km). In a test with 30–45 km at Posbank the defaults worked;
+   the best loop was 38 km with 843 m of climbing. In flatter areas long loops collect climbing
+   at a lower rate, and lowering it to around 12 keeps them competitive.
+3. Check `selection.min_score`. It is in the same units as the score, and the current value
+   (−136) was the weakest loop of the 15–30 km list. Use `null` to list everything that meets
+   the hard rules, then pick a floor after looking at the scores printed by `run`.
+4. Optionally raise `margin_km`. The path network already grows with `max_km` (it extends
+   `max_km / 5` beyond the start radius), but for very long loops a larger margin gives the
+   search more room.
+5. Run. The new length range invalidates the cached loops and, if the margin changes, the cached
+   path networks, so expect a full first run again.
+
+**A new area:** add a line under `hotspots` (name, lat, lon, `r_km`, `dem`). If it lies outside
+the four extracts, add its Geofabrik region under `geofabrik` and its file under `pbf_files`, then
+run `fetch` again. Elevation outside the Netherlands and NRW is not supported yet (see
+"Limitations").
+
+**Stricter or looser on paving:** change `constraints.max_paved_frac`. To make the router itself
+avoid paving harder, raise `surface_weights.paved`.
+
+**A different home or drive limit:** `home`, `max_drive_min`, or `max_drive_min` per area (`null`
+means no limit).
+
+**More or fewer loops in the list:** `selection.count`, `max_per_region`, `band_km`,
+`max_overlap`, `min_score`.
+
+**Better loops at the cost of run time:** raise `search.trials_per_start` and `improve_iters`.
+
+## Caching
+
+Every file in `cache/` carries a hash of the settings it was built from, so changing
+`config.yaml` never silently reuses stale results:
+
+| You change | What is rebuilt |
+|---|---|
+| area centre, `r_km`, `margin_km`, or `max_km` beyond `margin_km × 5` | paths and network for that area |
+| `surface_weights`, `dem_resolution_m`, drive limits, `home`, `starts_per_hotspot` | network and start points |
+| `constraints`, `score`, `metrics`, `search` | the loop search |
+| `selection`, `title` | nothing; only the list and page are rewritten |
+
+Elevation tiles and the extract contents are cached per tile and per area and are reused across
+changes. Old cache files are left behind; delete `cache/` (several GB) to reclaim the space,
+at the cost of a full first run.
+
+## Code layout
+
+| File | Role |
+|---|---|
+| `hillhike/cli.py` | commands, per-area pipeline, caching, start-point choice, export |
+| `hillhike/pbf.py` | reads paths, car parks, stations and places from the `.osm.pbf` extracts |
+| `hillhike/osm.py` | Overpass fallback when no extracts are configured |
+| `hillhike/dem.py` | elevation tiles from the AHN and NRW WCS services |
+| `hillhike/graph.py` | path network: surfaces, elevation profiles, spatial index |
+| `hillhike/search.py` | loop construction and improvement, including the GRASP detour move |
+| `hillhike/route.py` | metrics (climbing, paved share, revisits, repeated summits) and score |
+| `hillhike/select.py` | picks the varied final list |
+| `hillhike/basemap.py`, `output.py` | background map, GPX files and the overview page |
+
+How the search works, why it is built this way, and what was tried: `docs/design.md`.
+
+## Limitations
+
+1. **No ground check.** Paths come from OpenStreetMap. A path can be closed, private or seasonal
+   without being marked so.
+2. **Elevation only for the Netherlands and NRW.** Other regions need another WCS provider in
+   `dem.py` (`PROVIDERS`). A global model such as Copernicus 30 m is a poor substitute in forests,
+   because it measures treetops.
+3. **Climbing is smoothed** (25 m window), so totals read somewhat lower than a GPS watch.
+4. **Parallel paths more than 40 m apart** are not caught by the "alongside" penalty
+   (`metrics.revisit_radius_m`). Raising it also penalises loops that legitimately pass close
+   to themselves.
+5. **Drive times** come from a route planner without traffic, so they are optimistic.
+6. **The GPX download on the published page** is zipped, because the page viewer only allows
+   certain file types. Opened from disk, the page offers the plain GPX.

@@ -1,0 +1,10 @@
+numpy
+scipy
+pyproj
+tifffile
+imagecodecs
+requests
+pyyaml
+networkx
+pillow
+osmium

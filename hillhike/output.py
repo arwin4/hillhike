@@ -1,0 +1,335 @@
+"""GPX files and an overview map page."""
+import json
+import re
+from xml.sax.saxutils import escape
+
+
+def slug(s):
+    return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")[:60]
+
+
+def write_gpx(path, name, desc, lat, lon, ele):
+    pts = "\n".join(
+        f'      <trkpt lat="{a:.6f}" lon="{b:.6f}"><ele>{z:.1f}</ele></trkpt>'
+        for a, b, z in zip(lat, lon, ele))
+    path.write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="hillhike" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata><name>{escape(name)}</name><desc>{escape(desc)}</desc></metadata>
+  <trk>
+    <name>{escape(name)}</name>
+    <desc>{escape(desc)}</desc>
+    <trkseg>
+{pts}
+    </trkseg>
+  </trk>
+</gpx>
+""")
+
+
+def write_index(path, routes, meta=None):
+    meta = meta or {"title": "Hilly loops", "subtitle": ""}
+    from pathlib import Path as _P
+    css = (_P(__file__).parent / "static" / "leaflet.css").read_text()
+    html = (INDEX_HTML.replace("__LEAFLET_CSS__", css).replace("__DATA__", json.dumps(routes))
+            .replace("__TITLE__", escape(meta["title"])).replace("__SUBTITLE__", escape(meta["subtitle"])))
+    path.write_text(html)
+    (path.parent / "leaflet.js").write_text((_P(__file__).parent / "static" / "leaflet.js").read_text())
+
+
+INDEX_HTML = r"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>__LEAFLET_CSS__</style>
+<style>
+/* VOICE: practical trail guide. IDEA: a ranger's rack of route cards beside a relief map.
+   PICTURE: the map, with its own hillshaded background. COLOUR: forest green, sand, one red accent.
+   TYPE: system sans. LAYOUT: cards left, map right; on phones the map sits on top. */
+:root{color-scheme:light dark;--bg:light-dark(#f6f3ea,#0f1a14);--ink:light-dark(#14231a,#e6efe8);
+  --mute:light-dark(#5b6b60,#93a69a);--line:light-dark(#dcd6c4,#22362a);--on:light-dark(#e6eedf,#183325);--acc:#c8352b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;
+  display:grid;grid-template-columns:minmax(0,390px) minmax(0,1fr);height:100dvh}
+#side{overflow:auto;border-right:1px solid var(--line)}
+header{padding:18px 16px 12px}
+h1{font-size:22px;line-height:1.1;margin:0 0 6px}
+header p{margin:0;color:var(--mute);font-size:13px}
+#map{height:100%;background:#ece8dc}
+.sort{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 16px 12px;font-size:13px;color:var(--mute)}
+.sort button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:6px 12px;min-height:34px;cursor:pointer}
+.sort button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sort .dir{min-width:34px;padding:6px 0}
+.r{padding:12px 16px;border-top:1px solid var(--line);cursor:pointer;display:grid;grid-template-columns:28px minmax(0,1fr);gap:0 8px}
+.r:hover,.r.on{background:var(--on)}
+.r:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.n{font-weight:700;color:var(--acc);font-variant-numeric:tabular-nums}
+.r b{display:block}
+.st{color:var(--mute);font-size:13px}
+.st span{white-space:nowrap}
+.acts{display:none;gap:12px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:13px}
+.r.on .acts{display:flex}
+.acts a{color:inherit}
+.acts button{font:inherit;font-size:13px;padding:6px 12px;min-height:36px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:inherit;cursor:pointer}
+.prof{display:none;width:100%;height:56px;margin-top:6px}
+.r.on .prof{display:block}
+.prof path{fill:light-dark(#c9d9c0,#2b4a36);stroke:light-dark(#3a6b4a,#8fc29f);stroke-width:1.2}
+.place{font:600 12px/1 system-ui,sans-serif;color:#3b3328;text-shadow:0 0 3px #fff,0 0 3px #fff;white-space:nowrap}
+.place.v{font-size:13px}
+.pin{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;color:#fff;font:700 12px/1 system-ui,sans-serif;border:2px solid #fff;box-shadow:0 1px 3px #0006;cursor:pointer}
+.pin.on{transform:scale(1.25)}
+.hh-tip{font-size:13px}
+.pick-list{display:grid;gap:4px;min-width:210px}
+.pick-list button{all:unset;cursor:pointer;padding:6px 8px;border-radius:6px;display:flex;gap:8px;align-items:center;font-size:13px}
+.pick-list button:hover,.pick-list button:focus-visible{background:#0001}
+.pick-list i{width:12px;height:12px;border-radius:50%;flex:none}
+.leaflet-container.hh-hit{cursor:pointer}
+.leaflet-container{font:inherit}
+.leaflet-control-layers-toggle{background-image:none!important;width:auto!important;height:auto!important;padding:8px 12px;font-size:13px;color:#14231a;text-decoration:none}
+.leaflet-control-layers-toggle::after{content:"Background"}
+@media(max-width:700px){body{grid-template-columns:1fr;grid-template-rows:48dvh minmax(0,1fr)}#map{grid-row:1}#side{grid-row:2;border:0}}
+</style></head><body>
+<div id="side"><header><h1>__TITLE__</h1>
+<p>__SUBTITLE__
+Background: relief from AHN/NRW elevation data, land cover and paths from OpenStreetMap
+(brown dashes unpaved, grey paved). Paths appear when you zoom in.</p></header>
+<div class="sort" role="group" aria-label="Sort routes">
+  <span>Sort by</span>
+  <button type="button" data-k="gain_per_km" aria-pressed="true">Climbing per km</button>
+  <button type="button" data-k="gain" aria-pressed="false">Climbing</button>
+  <button type="button" data-k="km" aria-pressed="false">Distance</button>
+  <button type="button" class="dir" aria-label="Reverse order" title="Reverse order">↓</button>
+</div>
+<div id="list"></div></div><div id="map"></div>
+<script src="leaflet.js"></script>
+<script src="basemap/areas.js"></script>
+<script>
+{
+const routes = __DATA__;
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const local = location.protocol === 'file:';
+const map = L.map('map', { preferCanvas: true, zoomSnap: 0.5 });
+const canvas = L.canvas({ padding: 0.3 });
+
+// ---- background layers ----
+const builtIn = L.layerGroup();
+const areas = window.HH_AREAS || {};
+const loaded = {}, pathLayers = L.layerGroup(), placeLayers = L.layerGroup();
+for (const [k, b] of Object.entries(areas)) {
+  L.imageOverlay(`basemap/${k}.jpg`, b, { opacity: 1, interactive: false }).addTo(builtIn);
+}
+const attrib = 'Relief: AHN, Geobasis NRW · Map data © OpenStreetMap contributors';
+builtIn.getAttribution = () => attrib;
+const topo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+  { maxZoom: 17, subdomains: 'abc', attribution: '© OpenTopoMap (CC-BY-SA), © OpenStreetMap contributors' });
+const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  { maxZoom: 19, attribution: '© OpenStreetMap contributors' });
+builtIn.addTo(map); pathLayers.addTo(map); placeLayers.addTo(map);
+L.control.layers({ 'Relief map (built in)': builtIn, 'OpenTopoMap (online)': topo, 'OpenStreetMap (online)': osm },
+  null, { collapsed: true }).addTo(map);
+map.attributionControl.addAttribution(attrib);
+map.on('baselayerchange', e => {
+  const on = e.layer === builtIn;
+  [pathLayers, placeLayers].forEach(l => on ? l.addTo(map) : map.removeLayer(l));
+});
+
+window.HH_AREA = d => {
+  const u = L.layerGroup(), g = [];
+  const lines = (arr, style) => arr.map(a => {
+    const ll = []; for (let i = 0; i < a.length; i += 2) ll.push([a[i], a[i + 1]]);
+    return L.polyline(ll, { renderer: canvas, interactive: false, ...style });
+  });
+  lines(d.paths.p, { color: '#8a8a8a', weight: 1.4, opacity: .8 }).forEach(l => l.addTo(u));
+  lines(d.paths.u, { color: '#8a5a2b', weight: 1.4, opacity: .9, dashArray: '4 3' }).forEach(l => l.addTo(u));
+  const pl = L.layerGroup();
+  d.places.forEach(([name, la, lo, kind]) => L.marker([la, lo], { interactive: false, keyboard: false,
+    icon: L.divIcon({ className: 'place' + (kind === 'village' || kind === 'town' ? ' v' : ''),
+      html: esc(name), iconSize: null }) }).addTo(pl));
+  loaded[d.key] = { paths: u, places: pl };
+  refresh();
+};
+function inView(b) { return map.getBounds().intersects(L.latLngBounds(b)); }
+function refresh() {
+  const z = map.getZoom();
+  for (const [k, b] of Object.entries(areas)) {
+    const want = inView(b);
+    if (want && z >= 12 && !loaded[k]) {
+      loaded[k] = 'loading';
+      const s = document.createElement('script'); s.src = `basemap/${k}.js`; document.head.appendChild(s);
+      continue;
+    }
+    const L2 = loaded[k];
+    if (!L2 || L2 === 'loading') continue;
+    const showPaths = want && z >= 12.5, showPlaces = want && z >= 11.5;
+    showPaths ? pathLayers.addLayer(L2.paths) : pathLayers.removeLayer(L2.paths);
+    showPlaces ? placeLayers.addLayer(L2.places) : placeLayers.removeLayer(L2.places);
+  }
+}
+map.on('moveend zoomend', refresh);
+
+// ---- downloads (published page only; .gpx is not an allowed type, so wrap it in a zip) ----
+const dlReady = (!local && window.claude && window.claude.use)
+  ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null);
+const crcT = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+const crc32 = b => { let c = 0xFFFFFFFF; for (const x of b) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zip(files) {  // minimal "stored" zip, no compression
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  for (const [name, text] of files) {
+    const nb = enc.encode(name), db = enc.encode(text), crc = crc32(db);
+    const h = new DataView(new ArrayBuffer(30));
+    [[0, 0x04034b50, 4], [4, 20, 2], [14, crc, 4], [18, db.length, 4], [22, db.length, 4], [26, nb.length, 2]]
+      .forEach(([o, v, n]) => n === 4 ? h.setUint32(o, v, true) : h.setUint16(o, v, true));
+    parts.push(new Uint8Array(h.buffer), nb, db);
+    const c = new DataView(new ArrayBuffer(46));
+    [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [16, crc, 4], [20, db.length, 4], [24, db.length, 4], [28, nb.length, 2], [42, off, 4]]
+      .forEach(([o, v, n]) => n === 4 ? c.setUint32(o, v, true) : c.setUint16(o, v, true));
+    cen.push(new Uint8Array(c.buffer), nb);
+    off += 30 + nb.length + db.length;
+  }
+  const csize = cen.reduce((a, b) => a + b.length, 0), e = new DataView(new ArrayBuffer(22));
+  [[0, 0x06054b50, 4], [8, files.length, 2], [10, files.length, 2], [12, csize, 4], [16, off, 4]]
+    .forEach(([o, v, n]) => n === 4 ? e.setUint32(o, v, true) : e.setUint16(o, v, true));
+  return new Blob([...parts, ...cen, new Uint8Array(e.buffer)]);
+}
+
+// ---- routes ----
+const colors = ['#c8352b','#1b6fbf','#d9822b','#7b3fa0','#0f8a6a','#a33c6b','#256f85','#8a6d00'];
+const layers = [], picks = [], els = [], list = document.getElementById('list'), gpx = {};
+window.HH_GPX = (file, text) => { gpx[file] = text; };
+const all = L.latLngBounds();
+function profile(ele) {
+  const W = 300, H = 56, lo = Math.min(...ele), hi = Math.max(...ele), n = ele.length - 1;
+  const y = v => H - 4 - (v - lo) / Math.max(hi - lo, 1) * (H - 10);
+  let d = `M0 ${H}`; ele.forEach((v, i) => d += ` L${(i / n * W).toFixed(1)} ${y(v).toFixed(1)}`);
+  return `<svg class="prof" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Elevation ${lo}–${hi} m"><path d="${d} L${W} ${H} Z"/></svg>`;
+}
+routes.forEach((r, i) => {
+  const color = colors[i % colors.length];
+  const casing = L.polyline(r.path, { color: '#fff', weight: 6, opacity: .7, interactive: false });
+  const line = L.polyline(r.path, { color, weight: 3.5, opacity: .9, interactive: false });
+  const grp = L.layerGroup([casing, line]).addTo(map);
+  all.extend(line.getBounds()); layers.push({ casing, line, color, r, ll: r.path.map(p => L.latLng(p)) });
+  const pin = L.marker(r.path[0], { keyboard: false, riseOnHover: true, zIndexOffset: 1000 - i,
+    icon: L.divIcon({ className: '', html: `<span class="pin" style="background:${color}">${i + 1}</span>`, iconSize: [26, 26], iconAnchor: [13, 13] }) })
+    .bindTooltip(`${i + 1}. ${esc(r.name)} · ${r.km.toFixed(1)} km · ${Math.round(r.gain)} m`, { direction: 'top', offset: [0, -12] })
+    .addTo(map);
+  const d = document.createElement('div'); d.className = 'r'; d.tabIndex = 0;
+  d.innerHTML = `<span class="n">${i + 1}</span><div><b>${esc(r.name)}</b>
+    <div class="st"><span>${r.km.toFixed(1)} km</span> · <span>${Math.round(r.gain)} m climbing</span> ·
+    <span>${Math.round(r.gain_per_km)} m/km</span> · <span>${Math.round(r.paved_frac * 100)}% paved</span><br>
+    Start: ${esc(r.start)}${r.drive_min ? ` · ${Math.round(r.drive_min)} min drive` : ''}</div>
+    ${profile(r.ele)}
+    <div class="acts"><button type="button" class="copy">Copy GPX</button>
+    ${local ? `<a href="${esc(r.file)}" download>Download GPX</a>` : `<button type="button" class="dl" hidden>Download GPX (zip)</button>`}
+    <a href="https://www.google.com/maps/dir/?api=1&destination=${r.start_ll[0]},${r.start_ll[1]}">Directions to start</a></div></div>`;
+  const pick = picks[i] = () => {
+    document.querySelectorAll('.pin').forEach((p, j) => p.classList.toggle('on', j === i));
+    document.querySelectorAll('.r').forEach(x => x.classList.remove('on')); d.classList.add('on');
+    layers.forEach((l, j) => { const on = j === i;
+      l.line.setStyle({ weight: on ? 5 : 2.5, opacity: on ? 1 : .45 }); l.casing.setStyle({ opacity: on ? .9 : .3 }); });
+    layers[i].casing.bringToFront(); layers[i].line.bringToFront();
+    map.fitBounds(line.getBounds(), { padding: [24, 24] });
+    if (!gpx[r.file]) { const s = document.createElement('script'); s.src = `gpx/${r.file}.js`; document.head.appendChild(s); }
+  };
+  d.addEventListener('click', e => { if (!e.target.closest('a,button')) pick(); });
+  d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === d) pick(); });
+  d.querySelector('.copy').addEventListener('click', async e => {
+    const b = e.currentTarget;
+    if (!gpx[r.file]) { b.textContent = 'Loading, tap again'; return; }
+    try { await navigator.clipboard.writeText(gpx[r.file]); b.textContent = 'Copied'; }
+    catch { b.textContent = 'Copy blocked by browser'; }
+    setTimeout(() => b.textContent = 'Copy GPX', 2000);
+  });
+  const dl = d.querySelector('.dl');
+  if (dl) {
+    dlReady.then(ns => { if (ns) dl.hidden = false; });
+    dl.addEventListener('click', async e => {
+      const b = e.currentTarget, ns = await dlReady;
+      if (!gpx[r.file]) { b.textContent = 'Loading, tap again'; return; }
+      try {
+        await ns.save({ filename: r.file.replace(/\.gpx$/, '.zip'), data: zip([[r.file, gpx[r.file]]]) });
+        b.textContent = 'Saved';
+      } catch (err) {
+        b.textContent = err && err.code === 'declined' ? 'Download GPX (zip)' : 'Download unavailable';
+      }
+      setTimeout(() => b.textContent = 'Download GPX (zip)', 2500);
+    });
+  }
+  pin.on('click', () => { pick(); d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+  list.appendChild(d); els[i] = d;
+});
+map.fitBounds(all, { padding: [20, 20] });
+
+// ---- sorting (numbers stay fixed, so they keep matching the pins on the map) ----
+let sortKey = 'gain_per_km', desc = true;
+const sortBtns = document.querySelectorAll('.sort [data-k]'), dirBtn = document.querySelector('.sort .dir');
+function applySort() {
+  const order = routes.map((r, i) => i).sort((a, b) => (routes[a][sortKey] - routes[b][sortKey]) * (desc ? -1 : 1));
+  order.forEach(i => list.appendChild(els[i]));
+  sortBtns.forEach(b => b.setAttribute('aria-pressed', b.dataset.k === sortKey));
+  dirBtn.textContent = desc ? '↓' : '↑';
+  dirBtn.setAttribute('aria-label', desc ? 'Highest first; reverse' : 'Lowest first; reverse');
+  try { localStorage.setItem('hh-sort', JSON.stringify([sortKey, desc])); } catch {}
+}
+sortBtns.forEach(b => b.addEventListener('click', () => {
+  if (b.dataset.k === sortKey) desc = !desc; else { sortKey = b.dataset.k; desc = sortKey !== 'km'; }
+  applySort();
+}));
+dirBtn.addEventListener('click', () => { desc = !desc; applySort(); });
+try { const v = JSON.parse(localStorage.getItem('hh-sort')); if (v && routes[0][v[0]] !== undefined) [sortKey, desc] = v; } catch {}
+applySort();
+
+// ---- picking routes on the map: generous hit area, hover preview, chooser where routes overlap ----
+const coarse = matchMedia('(pointer: coarse)').matches;
+const TOL = coarse ? 24 : 14;
+function hits(pt) {
+  const out = [];
+  layers.forEach((l, i) => {
+    if (!map.getBounds().pad(0.2).intersects(l.line.getBounds())) return;
+    let best = Infinity, prev = null;
+    for (const ll of l.ll) {
+      const p = map.latLngToContainerPoint(ll);
+      if (prev) best = Math.min(best, L.LineUtil.pointToSegmentDistance(pt, prev, p));
+      prev = p;
+      if (best < 2) break;
+    }
+    if (best <= TOL) out.push([best, i]);
+  });
+  return out.sort((a, b) => a[0] - b[0]).map(h => h[1]);
+}
+const choose = i => { picks[i](); els[i].scrollIntoView({ block: 'nearest', behavior: 'smooth' }); map.closePopup(); };
+let hover = -1;
+const tip = L.tooltip({ className: 'hh-tip', direction: 'top', offset: [0, -10] });
+function setHover(i, latlng) {
+  if (i !== hover) {
+    if (hover >= 0 && !els[hover].classList.contains('on')) layers[hover].line.setStyle({ weight: list.querySelector('.r.on') ? 2.5 : 3.5 });
+    hover = i;
+    if (i >= 0) { layers[i].line.setStyle({ weight: 6 }); layers[i].line.bringToFront(); }
+  }
+  map.getContainer().classList.toggle('hh-hit', i >= 0);
+  if (i >= 0) { const r = layers[i].r;
+    tip.setLatLng(latlng).setContent(`${i + 1}. ${esc(r.name)} · ${r.km.toFixed(1)} km · ${Math.round(r.gain)} m`);
+    if (!map.hasLayer(tip)) tip.addTo(map);
+  } else if (map.hasLayer(tip)) map.removeLayer(tip);
+}
+let raf = 0;
+if (!coarse) map.on('mousemove', e => {
+  if (raf) return;
+  raf = requestAnimationFrame(() => { raf = 0; const h = hits(e.containerPoint); setHover(h.length ? h[0] : -1, e.latlng); });
+});
+map.on('mouseout', () => setHover(-1));
+map.on('click', e => {
+  const h = hits(e.containerPoint);
+  if (h.length === 1) return choose(h[0]);
+  if (h.length > 1) {
+    const box = document.createElement('div'); box.className = 'pick-list';
+    h.forEach(i => { const r = layers[i].r, b = document.createElement('button');
+      b.innerHTML = `<i style="background:${layers[i].color}"></i><span><b>${i + 1}.</b> ${esc(r.name)} · ${r.km.toFixed(1)} km · ${Math.round(r.gain)} m</span>`;
+      b.addEventListener('click', () => choose(i)); box.appendChild(b); });
+    L.popup({ closeButton: false, offset: [0, -4] }).setLatLng(e.latlng).setContent(box).openOn(map);
+  }
+});
+refresh();
+}
+</script></body></html>
+"""

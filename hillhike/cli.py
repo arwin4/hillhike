@@ -1,0 +1,420 @@
+"""Command line: `python -m hillhike run` and `python -m hillhike score FILE.gpx`."""
+import argparse
+import hashlib
+import json
+import math
+import os
+import pickle
+import time
+import xml.etree.ElementTree as ET
+from multiprocessing import Pool
+from pathlib import Path
+
+import numpy as np
+import requests
+import yaml
+
+from . import osm
+from .dem import DEM, WCSRaster
+from .geo import LocalProj, haversine, resample
+from .graph import Net
+from .output import slug, write_gpx, write_index
+from .route import metrics
+from .search import Searcher
+from .select import cells_of, pick
+
+KM_LAT = 1 / 110.574
+
+
+def load_cfg(path):
+    cfg = yaml.safe_load(Path(path).read_text())
+    cfg["_base"] = str(Path(path).resolve().parent)
+    return cfg
+
+
+def bbox_around(lat, lon, r_km):
+    dlat = r_km * KM_LAT
+    dlon = r_km / (111.32 * math.cos(math.radians(lat)))
+    return (lat - dlat, lon - dlon, lat + dlat, lon + dlon)
+
+
+# ---- drive time ------------------------------------------------------------------
+def drive_minutes(home, lat, lon, cache):
+    key = f"{lat:.4f},{lon:.4f}"
+    if key in cache:
+        return cache[key]
+    url = (f"https://router.project-osrm.org/route/v1/driving/"
+           f"{home['lon']},{home['lat']};{lon},{lat}?overview=false")
+    for attempt in range(3):
+        try:
+            r = requests.get(url, timeout=30, headers={"User-Agent": osm.USER_AGENT})
+            if r.status_code == 200 and r.json().get("routes"):
+                cache[key] = r.json()["routes"][0]["duration"] / 60.0
+                return cache[key]
+        except (requests.RequestException, ValueError):
+            pass
+        time.sleep(2 * (attempt + 1))
+    return None
+
+
+# ---- cache keys ---------------------------------------------------------------------
+# Every cached file carries a short hash of the settings it was built from, so
+# changing config.yaml never silently reuses stale data. Old files are simply
+# left behind; delete cache/ to reclaim the space.
+def _h(obj):
+    return hashlib.sha1(json.dumps(obj, sort_keys=True).encode()).hexdigest()[:8]
+
+
+def margin_km(cfg):
+    """How far beyond the start radius the path network is loaded. Grows with the
+    maximum loop length so long loops are not clipped at the edge of the map."""
+    return max(cfg["margin_km"], cfg["constraints"]["max_km"] / 5)
+
+
+def area_key(h, cfg):
+    """Key for map data of one area (paths, start points, places)."""
+    return f"{slug(h['name'])}-{_h([h['lat'], h['lon'], h['r_km'], margin_km(cfg)])}"
+
+
+def net_path(h, cfg, cache_dir):
+    k = _h([area_key(h, cfg), cfg["surface_weights"], cfg["dem_resolution_m"], h["dem"],
+            h.get("max_drive_min", cfg["max_drive_min"]), cfg["home"],
+            cfg["search"]["starts_per_hotspot"]])
+    return cache_dir / f"net_{area_key(h, cfg)}_{k}.pkl"
+
+
+def search_fp(h, cfg):
+    """Fingerprint of everything that affects the loops found in one area."""
+    return _h([net_path(h, cfg, Path(".")).name, cfg["constraints"], cfg["score"],
+               cfg["search"], cfg["metrics"]])
+
+
+# ---- per-hotspot preparation ----------------------------------------------------
+def prepare(h, cfg, cache_dir):
+    name = h["name"]
+    gpath = net_path(h, cfg, cache_dir)
+    if gpath.exists():
+        net, starts = pickle.loads(gpath.read_bytes())
+        return net, starts
+    key = area_key(h, cfg)
+    bbox = bbox_around(h["lat"], h["lon"], h["r_km"] + margin_km(cfg))
+    wfile = cache_dir / f"ways_{key}.json"
+    if wfile.exists():
+        ways = json.loads(wfile.read_text())["elements"]
+    else:
+        print(f"  downloading paths from Overpass")
+        ways = osm.fetch_ways(bbox, cache_dir)
+    print(f"  {len(ways)} ways; downloading elevation")
+    rasters = [WCSRaster(p, cache_dir, res=cfg["dem_resolution_m"]) for p in h["dem"]]
+    dem = DEM(rasters)
+    dem.ensure_bbox(bbox)
+    proj = LocalProj(h["lat"], h["lon"])
+    net = Net.build(ways, proj, dem, cfg["surface_weights"])
+    print(f"  network: {net.stats()}")
+    sb = bbox_around(h["lat"], h["lon"], h["r_km"])
+    sfile = cache_dir / f"starts_{key}.json"
+    raw = json.loads(sfile.read_text()) if sfile.exists() else osm.fetch_starts(sb, cache_dir)
+    pfile = cache_dir / f"places_{key}.json"
+    places = json.loads(pfile.read_text()) if pfile.exists() else []
+    for st in raw:
+        near = nearest_place(places, st["lat"], st["lon"])
+        if near and st["kind"] == "parking":
+            st["name"] = (f"{st['name']}, {near}" if st["name"] != "parking"
+                          else f"parking near {near}")
+    starts = choose_starts(net, raw, cfg, cache_dir, h.get("max_drive_min", cfg["max_drive_min"]))
+    gpath.write_bytes(pickle.dumps((net, starts)))
+    return net, starts
+
+
+def nearest_place(places, lat, lon):
+    best, bd = None, 4000.0
+    for p in places:
+        d = haversine(lat, lon, p["lat"], p["lon"])
+        # villages and towns are better landmarks than tiny localities
+        if p["place"] in ("town", "village"):
+            d *= 0.6
+        if d < bd:
+            best, bd = p["name"], d
+    return best
+
+
+def choose_starts(net, raw, cfg, cache_dir, max_drive=None):
+    dc_path = cache_dir / "drive_cache.json"
+    dcache = json.loads(dc_path.read_text()) if dc_path.exists() else {}
+    seen = []
+    cand = []
+    # rank start points by the relief of the surrounding 1.5 km
+    ranked = []
+    for s in raw:
+        if "Draisine" in s["name"]:
+            continue
+        x, y = net.proj.fwd(s["lat"], s["lon"])
+        node = net.nearest_node(float(x), float(y), 300)
+        if node is None:
+            continue
+        near = net.nodes_near(float(x), float(y), 1500)
+        relief = float(np.ptp(net.nele[near])) if len(near) else 0.0
+        ranked.append((relief + (5 if s["kind"] == "station" else 0), s, node, float(x), float(y)))
+    ranked.sort(key=lambda t: -t[0])
+    for relief, s, node, x, y in ranked:
+        if any(math.hypot(x - a, y - b) < 1200 for a, b in seen):
+            continue
+        mins = drive_minutes(cfg["home"], s["lat"], s["lon"], dcache)
+        if mins is not None and max_drive is not None and mins > max_drive:
+            continue
+        seen.append((float(x), float(y)))
+        cand.append({**s, "node": node, "drive_min": mins, "relief": round(relief)})
+        if len(cand) >= cfg["search"]["starts_per_hotspot"]:
+            break
+    dc_path.write_text(json.dumps(dcache))
+    return cand
+
+
+# ---- search (parallel over start points) ---------------------------------------
+_W = {}
+
+
+def _init(net, cfg):
+    _W["net"], _W["cfg"] = net, cfg
+
+
+def _work(args):
+    start, seed = args
+    s = Searcher(_W["net"], _W["cfg"], seed=seed)
+    cs = _W["cfg"]["search"]
+    res = s.run_start(start["node"], cs["trials_per_start"], cs["improve_iters"])
+    for r in res:
+        r["start"] = start
+    return res
+
+
+def extract_pbf(cfg, base, cache_dir):
+    """If .osm.pbf extracts are configured, read paths and starts for all hotspots in one pass."""
+    files = [base / f for f in cfg.get("pbf_files", [])]
+    if not files:
+        return
+    todo = {area_key(h, cfg): (bbox_around(h["lat"], h["lon"], h["r_km"] + margin_km(cfg)),
+                               bbox_around(h["lat"], h["lon"], h["r_km"]))
+            for h in cfg["hotspots"] if not (cache_dir / f"ways_{area_key(h, cfg)}.json").exists()}
+    if not todo:
+        return
+    from .pbf import extract
+    print(f"Reading {len(files)} map extracts for {len(todo)} areas...")
+    t0 = time.time()
+    extract(files, todo, cache_dir)
+    print(f"  done in {time.time() - t0:.0f}s")
+
+
+def run(cfg_path, only=None):
+    cfg = load_cfg(cfg_path)
+    base = Path(cfg_path).resolve().parent
+    cache_dir = base / cfg["cache_dir"]
+    out_dir = base / cfg["out_dir"]
+    cache_dir.mkdir(exist_ok=True)
+    out_dir.mkdir(exist_ok=True)
+    workers = cfg["search"]["workers"] or os.cpu_count()
+    pool_path = cache_dir / "candidates.pkl"
+    pool_all = pickle.loads(pool_path.read_bytes()) if pool_path.exists() else {}
+    extract_pbf(cfg, base, cache_dir)
+    for h in cfg["hotspots"]:
+        if only and only.lower() not in h["name"].lower():
+            continue
+        name = h["name"]
+        print(f"== {name}")
+        fp = search_fp(h, cfg)
+        cached = pool_all.get(name)
+        if isinstance(cached, dict) and cached.get("fp") == fp:
+            print(f"  {len(cached['cands'])} candidates cached")
+            continue
+        net, starts = prepare(h, cfg, cache_dir)
+        print(f"  {len(starts)} start points: " + ", ".join(
+            f"{s['name']} ({s['kind']}, {s['drive_min'] and round(s['drive_min'])} min)" for s in starts))
+        if not starts:
+            pool_all[name] = {"fp": fp, "cands": []}
+            continue
+        t0 = time.time()
+        jobs = [(s, 1000 + i) for i, s in enumerate(starts)]
+        with Pool(min(workers, len(jobs)), initializer=_init, initargs=(net, cfg)) as p:
+            results = p.map(_work, jobs)
+        cands = []
+        for res in results:
+            for r in res:
+                lat, lon = net.proj.inv(r["xy"][:, 0], r["xy"][:, 1])
+                cands.append({
+                    "region": name, "score": r["score"], "metrics": r["metrics"],
+                    "start": {k: v for k, v in r["start"].items() if k != "node"},
+                    "lat": lat, "lon": lon, "ele": r["ele"],
+                })
+        print(f"  {len(cands)} feasible candidates in {time.time() - t0:.0f}s")
+        pool_all[name] = {"fp": fp, "cands": cands}
+        pool_path.write_bytes(pickle.dumps(pool_all))
+    # only areas still in config.yaml, searched with the current settings, are listed
+    current = {}
+    for h in cfg["hotspots"]:
+        c = pool_all.get(h["name"])
+        if isinstance(c, dict) and c.get("fp") == search_fp(h, cfg):
+            current[h["name"]] = c["cands"]
+    export(cfg, current, out_dir)
+
+
+def write_basemap(cfg, chosen, out_dir):
+    from . import basemap
+    base = Path(cfg["_base"])
+    cache_dir = base / cfg["cache_dir"]
+    bdir = out_dir / "basemap"
+    bdir.mkdir(exist_ok=True)
+    bounds = {}
+    for c in chosen:
+        k = slug(c["region"])
+        b = (float(c["lat"].min()), float(c["lon"].min()), float(c["lat"].max()), float(c["lon"].max()))
+        if k in bounds:
+            o = bounds[k]
+            b = (min(o[0], b[0]), min(o[1], b[1]), max(o[2], b[2]), max(o[3], b[3]))
+        bounds[k] = b
+    pad = 1.5
+    for k, (s, w, n, e) in bounds.items():
+        dlat = pad * KM_LAT
+        dlon = pad / (111.32 * math.cos(math.radians((s + n) / 2)))
+        bounds[k] = (round(s - dlat, 4), round(w - dlon, 4), round(n + dlat, 4), round(e + dlon, 4))
+    files = [base / f for f in cfg.get("pbf_files", [])]
+    print("Building background map...")
+    cover = basemap.extract_cover(files, bounds, cache_dir / "landcover.json") if files else {}
+    hot = {slug(h["name"]): h for h in cfg["hotspots"]}
+    akey = {slug(h["name"]): area_key(h, cfg) for h in cfg["hotspots"]}
+    for k, b in bounds.items():
+        h = hot[k]
+        jpg = bdir / f"{k}.jpg"
+        rasters = [WCSRaster(p, cache_dir, res=cfg["dem_resolution_m"]) for p in h["dem"]]
+        dem = DEM(rasters)
+        dem.ensure_bbox(b)
+        meta = basemap.render_image(k, b, dem, cover.get(k, {}), jpg)
+        net, _ = pickle.loads(net_path(h, cfg, cache_dir).read_bytes())
+        pfile = cache_dir / f"places_{akey[k]}.json"
+        places = json.loads(pfile.read_text()) if pfile.exists() else []
+        basemap.write_area_js(bdir / f"{k}.js", k, b, basemap.path_layer(net, b), places, meta)
+        print(f"  {h['name']}: {jpg.stat().st_size // 1024} KB image, "
+              f"{(bdir / f'{k}.js').stat().st_size // 1024} KB paths")
+    for f in bdir.iterdir():
+        if f.stem not in bounds and f.name != "areas.js":
+            f.unlink()
+    (bdir / "areas.js").write_text(
+        "window.HH_AREAS=" + json.dumps({k: [[b[0], b[1]], [b[2], b[3]]] for k, b in bounds.items()}) + ";\n")
+
+
+def export(cfg, pool_all, out_dir):
+    cands = [c for cs in pool_all.values() for c in cs]
+    for c in cands:
+        c["cells"] = cells_of(np.column_stack([c["lat"], c["lon"]]))
+    # apply the paved cap before picking, so a loop that fails it cannot block
+    # a passing alternative from the same area
+    cap = cfg["constraints"]["max_paved_frac"]
+    chosen = pick([c for c in cands if c["metrics"]["paved_frac"] <= cap + 1e-9], cfg)
+    for f in out_dir.glob("*.gpx"):
+        f.unlink()
+    index = []
+    for i, c in enumerate(chosen, 1):
+        m = c["metrics"]
+        name = f"{c['region']}: {m['km']:.1f} km, {m['gain']:.0f} m"
+        fname = f"{i:02d}-{slug(c['region'])}-{m['km']:.0f}km-{m['gain']:.0f}m.gpx"
+        desc = (f"{m['km']:.1f} km, {m['gain']:.0f} m gain ({m['gain_per_km']:.0f} m/km), "
+                f"{m['paved_frac'] * 100:.0f}% paved. Start: {c['start']['name']} "
+                f"({c['start']['kind']}).")
+        # thin to ~10 m spacing for the GPX
+        lat, lon, ele = c["lat"][::2], c["lon"][::2], c["ele"][::2]
+        write_gpx(out_dir / fname, name, desc, lat, lon, ele)
+        index.append({
+            "name": c["region"], "file": fname, "km": m["km"], "gain": m["gain"],
+            "gain_per_km": m["gain_per_km"], "paved_frac": m["paved_frac"],
+            "start": f"{c['start']['name']} ({c['start']['kind']})",
+            "start_ll": [round(c["start"]["lat"], 5), round(c["start"]["lon"], 5)],
+            "drive_min": c["start"].get("drive_min"),
+            "path": [[round(a, 5), round(b, 5)] for a, b in zip(c["lat"][::4], c["lon"][::4])],
+            "ele": [round(float(z)) for z in c["ele"][::8]],
+        })
+    write_basemap(cfg, chosen, out_dir)
+    gdir = out_dir / "gpx"
+    gdir.mkdir(exist_ok=True)
+    for f in gdir.glob("*.js"):
+        f.unlink()
+    for r in index:
+        txt = (out_dir / r["file"]).read_text()
+        (gdir / (r["file"] + ".js")).write_text(f"window.HH_GPX({json.dumps(r['file'])},{json.dumps(txt)});\n")
+        r["area"] = slug(r["name"])
+    c = cfg["constraints"]
+    write_index(out_dir / "index.html", index, {
+        "title": cfg.get("title", "Hilly loops"),
+        "subtitle": (f"{c['min_km']:g}–{c['max_km']:g} km loops, at most {c['max_paved_frac'] * 100:g}% paved, "
+                     "no section walked twice. Numbers rank the loops by score and match the pins on the map.")})
+    print(f"\nWrote {len(chosen)} routes to {out_dir}")
+    for r in index:
+        print(f"  {r['file']}  {r['gain_per_km']:.0f} m/km, {r['paved_frac'] * 100:.0f}% paved, {r['start']}")
+
+
+# ---- scoring an existing GPX ------------------------------------------------------
+def read_gpx(path):
+    root = ET.parse(path).getroot()
+    ns = {"g": root.tag.split("}")[0].strip("{")}
+    pts = root.findall(".//g:trkpt", ns) or root.findall(".//g:rtept", ns)
+    lat = np.array([float(p.get("lat")) for p in pts])
+    lon = np.array([float(p.get("lon")) for p in pts])
+    ele = np.array([float(p.find("g:ele", ns).text) for p in pts])
+    return lat, lon, ele
+
+
+def score_gpx(cfg_path, path):
+    cfg = load_cfg(cfg_path)
+    lat, lon, ele = read_gpx(path)
+    proj = LocalProj(lat.mean(), lon.mean())
+    x, y = proj.fwd(lat, lon)
+    xy = np.column_stack([x, y])
+    seg = np.hypot(*np.diff(xy, axis=0).T)
+    cum = np.concatenate([[0], np.cumsum(seg)])
+    rs, _ = resample(xy, 5.0)
+    rcum = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(rs, axis=0).T))])
+    rele = np.interp(rcum, cum, ele)
+    m = metrics(rs, rele, 0.0, cfg)
+    from .route import score
+    m["score_excl_paved"] = score(m, 0, cfg)
+    for k, v in m.items():
+        print(f"  {k:18s} {v:.2f}" if isinstance(v, float) else f"  {k:18s} {v}")
+
+
+def fetch(cfg_path):
+    """Download the Geofabrik extracts listed under geofabrik in config.yaml."""
+    from .pbf import download
+    cfg = load_cfg(cfg_path)
+    base = Path(cfg["_base"])
+    for region, dest in cfg.get("geofabrik", {}).items():
+        target = base / dest
+        if target.exists():
+            print(f"  {dest} already there")
+            continue
+        print(f"  downloading {region} ...")
+        f = download(region, base / cfg["cache_dir"])
+        target.parent.mkdir(parents=True, exist_ok=True)
+        f.replace(target)
+    print("done")
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="hillhike")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    fe = sub.add_parser("fetch", help="download the OpenStreetMap extracts listed in config.yaml")
+    fe.add_argument("--config", default="config.yaml")
+    r = sub.add_parser("run")
+    r.add_argument("--config", default="config.yaml")
+    r.add_argument("--only", help="only hotspots whose name contains this text")
+    sc = sub.add_parser("score")
+    sc.add_argument("gpx")
+    sc.add_argument("--config", default="config.yaml")
+    a = ap.parse_args()
+    if a.cmd == "fetch":
+        fetch(a.config)
+    elif a.cmd == "run":
+        run(a.config, a.only)
+    else:
+        score_gpx(a.config, a.gpx)
+
+
+if __name__ == "__main__":
+    main()

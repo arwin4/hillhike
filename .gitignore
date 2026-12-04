@@ -1,0 +1,8 @@
+cache/
+data/
+out/
+out_*/
+*.log
+__pycache__/
+.venv/
+config_test*.yaml

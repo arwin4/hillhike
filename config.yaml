@@ -1,0 +1,99 @@
+# hillhike configuration. See README.md, section "Configuration", for what each
+# setting does and which common changes need which edits.
+
+title: Hilly loops near Arnhem          # shown on the overview page
+home: {lat: 51.9850, lon: 5.8987}       # Arnhem Centraal; drive times are measured from here
+max_drive_min: 45                       # default drive-time limit to a start point (per area overridable)
+cache_dir: cache
+out_dir: out
+
+# OpenStreetMap data. `python -m hillhike fetch` downloads these Geofabrik extracts
+# to the paths given (relative to this file). Add a region if you add areas outside them.
+geofabrik:
+  europe/netherlands/gelderland: data/gelderland.osm.pbf
+  europe/netherlands/utrecht: data/utrecht.osm.pbf
+  europe/netherlands/limburg: data/limburg.osm.pbf
+  europe/germany/nordrhein-westfalen/duesseldorf-regbez: data/duesseldorf-regbez.osm.pbf
+pbf_files:          # the extracts actually read; without any, the Overpass API is used instead
+  - data/gelderland.osm.pbf
+  - data/utrecht.osm.pbf
+  - data/limburg.osm.pbf
+  - data/duesseldorf-regbez.osm.pbf
+
+# Hilly areas to search.
+#   r_km           radius around the centre in which start points are taken
+#   dem            elevation sources, in priority order: ahn (Netherlands), nrw (North Rhine-Westphalia)
+#   max_drive_min  optional per-area drive limit; null = no limit
+#   one_per_band   optional; false lets an area list several loops of similar length
+# The path network is loaded max(margin_km, max_km / 5) beyond r_km, so long loops have room.
+margin_km: 7
+hotspots:
+  - {name: Posbank / Veluwezoom,       lat: 52.030, lon: 6.020, r_km: 4, dem: [ahn]}
+  - {name: Oosterbeek / Doorwerth,     lat: 51.995, lon: 5.835, r_km: 3, dem: [ahn]}
+  - {name: Nijmegen hills / Groesbeek, lat: 51.805, lon: 5.930, r_km: 4, dem: [ahn, nrw]}
+  - {name: Mookerheide / Plasmolen,    lat: 51.740, lon: 5.915, r_km: 3, dem: [ahn, nrw]}
+  - {name: Reichswald / Kleve,         lat: 51.775, lon: 6.080, r_km: 4, dem: [nrw, ahn]}
+  - {name: Montferland / Eltenberg,    lat: 51.910, lon: 6.200, r_km: 4, dem: [ahn, nrw]}
+  - {name: Wageningen / Grebbeberg,    lat: 51.970, lon: 5.620, r_km: 4, dem: [ahn]}
+  - {name: Ede / Planken Wambuis,      lat: 52.040, lon: 5.750, r_km: 4, dem: [ahn]}
+  - {name: Amerongen / Leersum,        lat: 52.020, lon: 5.430, r_km: 4, dem: [ahn]}
+  # Utrechtse Heuvelrug further west: up to an hour's drive
+  - {name: Doorn / Austerlitz,         lat: 52.060, lon: 5.320, r_km: 5, dem: [ahn], max_drive_min: 60}
+  - {name: Leusderheide / Amersfoort,  lat: 52.115, lon: 5.390, r_km: 4, dem: [ahn], max_drive_min: 60}
+  - {name: Soest / Lage Vuursche,      lat: 52.170, lon: 5.260, r_km: 4, dem: [ahn], max_drive_min: 60}
+  # Northern Veluwe
+  - {name: Hoog Soeren / Apeldoorn west, lat: 52.215, lon: 5.860, r_km: 5, dem: [ahn], max_drive_min: 60}
+  - {name: Hattem / Wapenveld,         lat: 52.460, lon: 6.030, r_km: 4, dem: [ahn], max_drive_min: 60}
+  - {name: Nunspeet / Elspeet,         lat: 52.330, lon: 5.810, r_km: 5, dem: [ahn], max_drive_min: 60}
+  - {name: Lochem,                     lat: 52.155, lon: 6.420, r_km: 3, dem: [ahn]}
+  # North and central Limburg (south Limburg excluded on purpose); no drive-time limit
+  - {name: Maasduinen / Bergen,        lat: 51.580, lon: 6.070, r_km: 5, dem: [ahn, nrw], max_drive_min: null, one_per_band: false}
+  - {name: Venlo / Tegelen / Brachter Wald, lat: 51.320, lon: 6.160, r_km: 5, dem: [ahn, nrw], max_drive_min: null, one_per_band: false}
+  - {name: Leudal / Haelen,            lat: 51.240, lon: 5.930, r_km: 4, dem: [ahn], max_drive_min: null, one_per_band: false}
+  - {name: Meinweg / Herkenbosch,      lat: 51.165, lon: 6.110, r_km: 5, dem: [ahn, nrw], max_drive_min: null, one_per_band: false}
+
+dem_resolution_m: 5     # metres per elevation pixel requested from the services (native: AHN 0.5, NRW 1)
+
+# Hard rules: a loop breaking any of these is never listed.
+constraints:
+  min_km: 15
+  max_km: 30
+  max_paved_frac: 0.10
+
+# score = gain - per_km*km - per_revisit_m*revisit_m - per_repeat_climb*repeat_climbs
+score:
+  per_km: 18             # each km must earn 18 m of climbing to be worth adding
+  per_revisit_m: 0.5     # per metre walked alongside or over an earlier part of the loop
+  per_repeat_climb: 40   # per climb to a summit already visited
+
+metrics:
+  smooth_m: 25           # elevation smoothing window before counting climbing
+  gain_threshold_m: 1.0  # hysteresis: rises smaller than this are ignored
+  revisit_radius_m: 40   # how close counts as "alongside" an earlier part of the loop
+  revisit_gap_m: 1000    # ...if that part is at least this far back along the loop
+  revisit_min_run_m: 150 # ...for at least this long (so plain crossings are free)
+  climb_min_m: 8         # smallest rise counted as a separate climb
+  summit_radius_m: 150   # two climbs ending this close together reach the same summit
+
+surface_weights:         # routing cost multipliers per metre
+  unpaved: 1.0
+  steps: 1.3
+  paved: 4.0
+  busy_road: 8.0
+
+search:
+  starts_per_hotspot: 10
+  trials_per_start: 10   # loops built per start point
+  improve_iters: 80      # improvement moves per loop
+  climb_bonus: 40        # how strongly the router is pulled onto slopes
+  corridor_factor: 4     # cost multiplier for paths running next to the loop so far
+  waypoint_radius_m: 450
+  workers: 0             # parallel processes; 0 = all CPU cores
+  grasp_prob: 0.5        # share of improvement moves using the GRASP detour (see docs/design.md)
+
+selection:
+  count: 50              # at most this many loops in the list
+  min_score: -136        # and only loops scoring at least this (see README before changing per_km)
+  max_per_region: 3      # loops per area
+  band_km: 5             # one loop per area per length band of this width (unless one_per_band: false)
+  max_overlap: 0.25      # max share of a loop that may overlap a loop already listed

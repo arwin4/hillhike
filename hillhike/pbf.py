@@ -1,0 +1,115 @@
+"""Read paths and start points from Geofabrik .osm.pbf extracts.
+
+One pass over each file serves every hotspot; results are written in the same
+shape as Overpass output so the rest of the pipeline does not care where the
+data came from.
+"""
+import json
+from pathlib import Path
+
+import osmium
+import requests
+
+from .osm import USER_AGENT, WALK_HIGHWAYS
+
+GEOFABRIK = "https://download.geofabrik.de/"
+WALK = set(WALK_HIGHWAYS.split("|"))
+PLACES = {"town", "village", "hamlet", "suburb", "neighbourhood", "locality", "isolated_dwelling"}
+PARKING_SKIP = {"underground", "multi-storey", "rooftop"}
+
+
+def download(region_path, cache_dir):
+    """region_path like 'europe/netherlands/gelderland'. Returns local file path."""
+    dest = Path(cache_dir) / "pbf" / (region_path.replace("/", "_") + "-latest.osm.pbf")
+    if dest.exists():
+        return dest
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    url = f"{GEOFABRIK}{region_path}-latest.osm.pbf"
+    tmp = dest.with_suffix(".part")
+    have = tmp.stat().st_size if tmp.exists() else 0
+    headers = {"User-Agent": USER_AGENT}
+    if have:
+        headers["Range"] = f"bytes={have}-"
+    with requests.get(url, stream=True, timeout=60, headers=headers) as r:
+        r.raise_for_status()
+        mode = "ab" if r.status_code == 206 else "wb"
+        with open(tmp, mode) as f:
+            for chunk in r.iter_content(1 << 20):
+                f.write(chunk)
+    tmp.rename(dest)
+    return dest
+
+
+def _in(b, lat, lon):
+    return b[0] <= lat <= b[2] and b[1] <= lon <= b[3]
+
+
+def extract(pbf_files, boxes, out_dir):
+    """boxes: {key: (ways_bbox, starts_bbox)}. Writes ways_<key>.json and starts_<key>.json."""
+    ways = {k: {} for k in boxes}
+    starts = {k: {} for k in boxes}
+    places = {k: [] for k in boxes}
+    for path in pbf_files:
+        fp = (osmium.FileProcessor(str(path))
+              .with_locations()
+              .with_filter(osmium.filter.KeyFilter("highway", "amenity", "railway", "place")))
+        for o in fp:
+            tags = dict(o.tags)
+            if o.is_node():
+                if tags.get("place") in PLACES and "name" in tags:
+                    lat, lon = o.location.lat, o.location.lon
+                    for k, (_, sb) in boxes.items():
+                        if _in((sb[0] - .03, sb[1] - .05, sb[2] + .03, sb[3] + .05), lat, lon):
+                            places[k].append({"lat": lat, "lon": lon, "name": tags["name"],
+                                              "place": tags["place"]})
+                if _is_train_station(tags) or _is_free_parking(tags):
+                    lat, lon = o.location.lat, o.location.lon
+                    for k, (_, sb) in boxes.items():
+                        if _in(sb, lat, lon):
+                            starts[k][f"node/{o.id}"] = _start(tags, lat, lon, f"node/{o.id}")
+                continue
+            if not o.is_way():
+                continue
+            try:
+                coords = [(n.ref, n.lat, n.lon) for n in o.nodes]
+            except osmium.InvalidLocationError:
+                coords = [(n.ref, n.lat, n.lon) for n in o.nodes if n.location.valid()]
+            if len(coords) < 2:
+                continue
+            if tags.get("highway") in WALK:
+                for k, (wb, _) in boxes.items():
+                    if any(_in(wb, la, lo) for _, la, lo in coords):
+                        ways[k][o.id] = {
+                            "type": "way", "id": o.id, "tags": tags,
+                            "nodes": [c[0] for c in coords],
+                            "geometry": [{"lat": la, "lon": lo} for _, la, lo in coords],
+                        }
+            elif _is_free_parking(tags):
+                lat = sum(c[1] for c in coords) / len(coords)
+                lon = sum(c[2] for c in coords) / len(coords)
+                for k, (_, sb) in boxes.items():
+                    if _in(sb, lat, lon):
+                        starts[k][f"way/{o.id}"] = _start(tags, lat, lon, f"way/{o.id}")
+    out_dir = Path(out_dir)
+    for k in boxes:
+        (out_dir / f"ways_{k}.json").write_text(json.dumps({"elements": list(ways[k].values())}))
+        (out_dir / f"starts_{k}.json").write_text(json.dumps(list(starts[k].values())))
+        (out_dir / f"places_{k}.json").write_text(json.dumps(places[k]))
+
+
+def _is_train_station(tags):
+    return (tags.get("railway") in ("station", "halt")
+            and tags.get("usage") != "tourism" and "tourism" not in tags
+            and tags.get("railway:preserved") != "yes" and tags.get("station") != "subway")
+
+
+def _is_free_parking(tags):
+    return (tags.get("amenity") == "parking" and tags.get("fee") != "yes"
+            and tags.get("access") not in ("private", "no", "customers", "permit")
+            and tags.get("parking") not in PARKING_SKIP)
+
+
+def _start(tags, lat, lon, ref):
+    if tags.get("railway") in ("station", "halt"):
+        return {"lat": lat, "lon": lon, "kind": "station", "name": tags.get("name", "station"), "osm": ref}
+    return {"lat": lat, "lon": lon, "kind": "parking", "name": tags.get("name") or "parking", "osm": ref}
