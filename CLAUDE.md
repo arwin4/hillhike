@@ -75,9 +75,9 @@ python -m pytest tests                   # metric checks, under a second
 1. Done: the 15–30 km list for the Arnhem region (25 loops, at most 10% paved), the offline
    overview page, and a speed-up of the search (about 2.2× faster, identical results from the
    same seeds: vectorised tree sums, cached corridor lookups, a bounded Dijkstra with a fallback).
-2. Next, as agreed with the owner: a **precomputed catalogue**. Search once with loose rules
-   (10–50 km, up to 30% paved) and let the page filter by length, paved share, climbing and
-   area. Drive times are deliberately dropped from the plan for now.
+2. Done: the **precomputed catalogue** (`catalogue.yaml`): 159 loops, 10–50 km, up to 30% paved,
+   no drive times, filtered on the page by length, paved share, climbing and area. Drive times
+   are deliberately left out for now.
 3. After that, a **UK pilot for one big city** (Sheffield or Edinburgh were suggested). It needs a
    UK elevation provider in `dem.py` (laser data where open, the 50 m national model as a
    fallback), UK public-footpath handling in `graph.classify`, stations and bus stops as starts,

@@ -19,12 +19,14 @@ def pick(cands, cfg):
     for c in sorted(cands, key=lambda c: -c["score"]):
         if floor is not None and c["score"] < floor:
             break
+        if c["metrics"]["gain_per_km"] < sel.get("min_gain_per_km", 0):
+            continue
         if len(chosen) >= sel["count"]:
             break
         if per_region.get(c["region"], 0) >= sel["max_per_region"]:
             continue
         band = int((c["metrics"]["km"] - cfg["constraints"]["min_km"]) // sel.get("band_km", 5))
-        if (c["region"], band) in bands and c["region"] not in free_bands:
+        if sel.get("one_per_band", True) and (c["region"], band) in bands and c["region"] not in free_bands:
             continue
         cc = c["cells"]
         if any(len(cc & o["cells"]) / min(len(cc), len(o["cells"])) > sel["max_overlap"]

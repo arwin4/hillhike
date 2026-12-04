@@ -25,6 +25,14 @@ python3 -m venv .venv
 open out/index.html                     # or double-click it
 ```
 
+There are two profiles:
+
+1. `config.yaml`: a curated list of the best 15–30 km loops, at most 10% paved.
+2. `catalogue.yaml`: a broad catalogue of 10–50 km loops, up to 30% paved and without drive-time
+   limits, which the overview page filters in the browser by length, paving, climbing and area.
+   Run it with `python -m hillhike run --config catalogue.yaml`; it writes to `out_catalogue/`.
+   Each profile keeps its own cached results.
+
 Other commands:
 
 ```
@@ -94,7 +102,10 @@ avoid paving harder, raise `surface_weights.paved`.
 means no limit).
 
 **More or fewer loops in the list:** `selection.count`, `max_per_region`, `band_km`,
-`max_overlap`, `min_score`.
+`max_overlap`, `min_score`, `min_gain_per_km`, and `one_per_band: false` to allow several loops of
+similar length per area.
+
+**No drive times:** `drive_times: false` skips the drive-time lookups (and so the drive limits).
 
 **Better loops at the cost of run time:** raise `search.trials_per_start` and `improve_iters`.
 

@@ -30,7 +30,10 @@ def write_index(path, routes, meta=None):
     meta = meta or {"title": "Hilly loops", "subtitle": ""}
     from pathlib import Path as _P
     css = (_P(__file__).parent / "static" / "leaflet.css").read_text()
-    html = (INDEX_HTML.replace("__LEAFLET_CSS__", css).replace("__DATA__", json.dumps(routes))
+    # the route data goes in its own script file: it can be megabytes for a catalogue,
+    # and a <script src> loads from disk too, where fetch() would be blocked
+    (path.parent / "routes.js").write_text("window.HH_ROUTES=" + json.dumps(routes, separators=(",", ":")) + ";\n")
+    html = (INDEX_HTML.replace("__LEAFLET_CSS__", css)
             .replace("__TITLE__", escape(meta["title"])).replace("__SUBTITLE__", escape(meta["subtitle"])))
     path.write_text(html)
     (path.parent / "leaflet.js").write_text((_P(__file__).parent / "static" / "leaflet.js").read_text())
@@ -60,6 +63,20 @@ header p{margin:0;color:var(--mute);font-size:13px}
 .sort button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:6px 12px;min-height:34px;cursor:pointer}
 .sort button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .sort .dir{min-width:34px;padding:6px 0}
+.fbox{padding:0 16px 4px}
+.fbox summary{cursor:pointer;font-weight:600;font-size:14px;padding:6px 0 10px;min-height:32px}
+.flt{display:grid;gap:8px;padding:0 0 14px;font-size:13px;color:var(--mute)}
+.flt label{display:grid;gap:2px}
+.flt output{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.flt input[type=range]{width:100%;accent-color:#2f6b45;min-height:28px}
+.flt .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.areas{display:flex;flex-wrap:wrap;gap:6px}
+.areas button{font:inherit;font-size:12px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:4px 10px;min-height:30px;cursor:pointer}
+.areas button[aria-pressed=true]{background:var(--on);border-color:#2f6b45}
+.frow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.frow span{flex:1;color:var(--ink)}
+.frow button{font:inherit;font-size:13px;padding:6px 12px;min-height:34px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:inherit;cursor:pointer}
+.r[hidden]{display:none}
 .r{padding:12px 16px;border-top:1px solid var(--line);cursor:pointer;display:grid;grid-template-columns:28px minmax(0,1fr);gap:0 8px}
 .r:hover,.r.on{background:var(--on)}
 .r:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
@@ -93,6 +110,16 @@ header p{margin:0;color:var(--mute);font-size:13px}
 <p>__SUBTITLE__
 Background: relief from AHN/NRW elevation data, land cover and paths from OpenStreetMap
 (brown dashes unpaved, grey paved). Paths appear when you zoom in.</p></header>
+<details class="fbox" open><summary>Filters</summary>
+<form class="flt" id="flt" onsubmit="return false">
+  <label>Length <output id="o-len"></output>
+    <span class="two"><input type="range" id="f-kmin" step="1" aria-label="Minimum length (km)"><input type="range" id="f-kmax" step="1" aria-label="Maximum length (km)"></span></label>
+  <label>Paved at most <output id="o-pav"></output><input type="range" id="f-pav" step="1"></label>
+  <label>Climbing at least <output id="o-gain"></output><input type="range" id="f-gain" step="25"></label>
+  <label>Climbing per km at least <output id="o-gpk"></output><input type="range" id="f-gpk" step="1"></label>
+  <div class="areas" id="f-areas" role="group" aria-label="Areas"></div>
+  <div class="frow"><span id="o-count"></span><button type="button" id="f-zoom">Zoom to results</button><button type="button" id="f-reset">Reset</button></div>
+</form></details>
 <div class="sort" role="group" aria-label="Sort routes">
   <span>Sort by</span>
   <button type="button" data-k="gain_per_km" aria-pressed="true">Climbing per km</button>
@@ -103,9 +130,10 @@ Background: relief from AHN/NRW elevation data, land cover and paths from OpenSt
 <div id="list"></div></div><div id="map"></div>
 <script src="leaflet.js"></script>
 <script src="basemap/areas.js"></script>
+<script src="routes.js"></script>
 <script>
 {
-const routes = __DATA__;
+const routes = window.HH_ROUTES || [];
 const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const local = location.protocol === 'file:';
 const map = L.map('map', { preferCanvas: true, zoomSnap: 0.5 });
@@ -208,11 +236,14 @@ routes.forEach((r, i) => {
   const casing = L.polyline(r.path, { color: '#fff', weight: 6, opacity: .7, interactive: false });
   const line = L.polyline(r.path, { color, weight: 3.5, opacity: .9, interactive: false });
   const grp = L.layerGroup([casing, line]).addTo(map);
-  all.extend(line.getBounds()); layers.push({ casing, line, color, r, ll: r.path.map(p => L.latLng(p)) });
+  all.extend(line.getBounds());
+  const lay = { casing, line, grp, color, r, ll: r.path.map(p => L.latLng(p)), visible: true };
+  layers.push(lay);
   const pin = L.marker(r.path[0], { keyboard: false, riseOnHover: true, zIndexOffset: 1000 - i,
     icon: L.divIcon({ className: '', html: `<span class="pin" style="background:${color}">${i + 1}</span>`, iconSize: [26, 26], iconAnchor: [13, 13] }) })
     .bindTooltip(`${i + 1}. ${esc(r.name)} · ${r.km.toFixed(1)} km · ${Math.round(r.gain)} m`, { direction: 'top', offset: [0, -12] })
     .addTo(map);
+  lay.pin = pin;
   const d = document.createElement('div'); d.className = 'r'; d.tabIndex = 0;
   d.innerHTML = `<span class="n">${i + 1}</span><div><b>${esc(r.name)}</b>
     <div class="st"><span>${r.km.toFixed(1)} km</span> · <span>${Math.round(r.gain)} m climbing</span> ·
@@ -279,13 +310,59 @@ dirBtn.addEventListener('click', () => { desc = !desc; applySort(); });
 try { const v = JSON.parse(localStorage.getItem('hh-sort')); if (v && routes[0][v[0]] !== undefined) [sortKey, desc] = v; } catch {}
 applySort();
 
+// ---- filters ----
+const $ = id => document.getElementById(id);
+const ext = k => [Math.min(...routes.map(r => r[k])), Math.max(...routes.map(r => r[k]))];
+const [kmLo, kmHi] = routes.length ? ext('km').map((v, j) => j ? Math.ceil(v) : Math.floor(v)) : [0, 0];
+const pavHi = routes.length ? Math.ceil(ext('paved_frac')[1] * 100) : 0;
+const gainHi = routes.length ? Math.ceil(ext('gain')[1] / 25) * 25 : 0;
+const gpkHi = routes.length ? Math.ceil(ext('gain_per_km')[1]) : 0;
+const areaNames = [...new Set(routes.map(r => r.name))];
+const def = { kmin: kmLo, kmax: kmHi, pav: pavHi, gain: 0, gpk: 0, off: [] };
+let F = { ...def };
+try { const v = JSON.parse(localStorage.getItem('hh-filter')); if (v) F = { ...def, ...v }; } catch {}
+[['f-kmin', kmLo, kmHi], ['f-kmax', kmLo, kmHi], ['f-pav', 0, pavHi], ['f-gain', 0, gainHi], ['f-gpk', 0, gpkHi]]
+  .forEach(([id, lo, hi]) => { $(id).min = lo; $(id).max = hi; });
+const areaBox = $('f-areas');
+areaNames.forEach(a => { const b = document.createElement('button'); b.type = 'button'; b.textContent = a;
+  b.addEventListener('click', () => { F.off = F.off.includes(a) ? F.off.filter(x => x !== a) : [...F.off, a]; applyFilter(); });
+  areaBox.appendChild(b); });
+function pass(r) {
+  return r.km >= F.kmin && r.km <= F.kmax + 0.05 && r.paved_frac * 100 <= F.pav + 0.05 &&
+    r.gain >= F.gain && r.gain_per_km >= F.gpk && !F.off.includes(r.name);
+}
+function applyFilter() {
+  if (F.kmin > F.kmax) [F.kmin, F.kmax] = [F.kmax, F.kmin];
+  $('f-kmin').value = F.kmin; $('f-kmax').value = F.kmax; $('f-pav').value = F.pav;
+  $('f-gain').value = F.gain; $('f-gpk').value = F.gpk;
+  $('o-len').textContent = `${F.kmin}–${F.kmax} km`; $('o-pav').textContent = `${F.pav}%`;
+  $('o-gain').textContent = `${F.gain} m`; $('o-gpk').textContent = `${F.gpk} m/km`;
+  [...areaBox.children].forEach(b => b.setAttribute('aria-pressed', !F.off.includes(b.textContent)));
+  let n = 0;
+  layers.forEach((l, i) => {
+    const ok = pass(l.r); l.visible = ok; els[i].hidden = !ok; if (ok) n++;
+    if (ok) { if (!map.hasLayer(l.grp)) l.grp.addTo(map); if (!map.hasLayer(l.pin)) l.pin.addTo(map); }
+    else { map.removeLayer(l.grp); map.removeLayer(l.pin); }
+  });
+  $('o-count').textContent = `${n} of ${routes.length} loops`;
+  try { localStorage.setItem('hh-filter', JSON.stringify(F)); } catch {}
+}
+[['f-kmin', 'kmin'], ['f-kmax', 'kmax'], ['f-pav', 'pav'], ['f-gain', 'gain'], ['f-gpk', 'gpk']]
+  .forEach(([id, k]) => $(id).addEventListener('input', () => { F[k] = +$(id).value; applyFilter(); }));
+$('f-reset').addEventListener('click', () => { F = { ...def, off: [] }; applyFilter(); });
+$('f-zoom').addEventListener('click', () => {
+  const b = L.latLngBounds(); layers.forEach(l => { if (l.visible) b.extend(l.line.getBounds()); });
+  if (b.isValid()) map.fitBounds(b, { padding: [20, 20] });
+});
+applyFilter();
+
 // ---- picking routes on the map: generous hit area, hover preview, chooser where routes overlap ----
 const coarse = matchMedia('(pointer: coarse)').matches;
 const TOL = coarse ? 24 : 14;
 function hits(pt) {
   const out = [];
   layers.forEach((l, i) => {
-    if (!map.getBounds().pad(0.2).intersects(l.line.getBounds())) return;
+    if (!l.visible || !map.getBounds().pad(0.2).intersects(l.line.getBounds())) return;
     let best = Infinity, prev = null;
     for (const ll of l.ll) {
       const p = map.latLngToContainerPoint(ll);

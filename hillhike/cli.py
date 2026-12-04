@@ -77,9 +77,12 @@ def area_key(h, cfg):
 
 
 def net_path(h, cfg, cache_dir):
-    k = _h([area_key(h, cfg), cfg["surface_weights"], cfg["dem_resolution_m"], h["dem"],
-            h.get("max_drive_min", cfg["max_drive_min"]), cfg["home"],
-            cfg["search"]["starts_per_hotspot"]])
+    parts = [area_key(h, cfg), cfg["surface_weights"], cfg["dem_resolution_m"], h["dem"],
+             h.get("max_drive_min", cfg["max_drive_min"]), cfg["home"],
+             cfg["search"]["starts_per_hotspot"]]
+    if not cfg.get("drive_times", True):   # only when off, so existing caches keep their keys
+        parts.append(False)
+    k = _h(parts)
     return cache_dir / f"net_{area_key(h, cfg)}_{k}.pkl"
 
 
@@ -159,7 +162,8 @@ def choose_starts(net, raw, cfg, cache_dir, max_drive=None):
     for relief, s, node, x, y in ranked:
         if any(math.hypot(x - a, y - b) < 1200 for a, b in seen):
             continue
-        mins = drive_minutes(cfg["home"], s["lat"], s["lon"], dcache)
+        mins = (drive_minutes(cfg["home"], s["lat"], s["lon"], dcache)
+                if cfg.get("drive_times", True) else None)
         if mins is not None and max_drive is not None and mins > max_drive:
             continue
         seen.append((float(x), float(y)))
@@ -214,7 +218,9 @@ def run(cfg_path, only=None):
     out_dir.mkdir(exist_ok=True)
     workers = cfg["search"]["workers"] or os.cpu_count()
     pool_path = cache_dir / "candidates.pkl"
-    pool_all = pickle.loads(pool_path.read_bytes()) if pool_path.exists() else {}
+    # loops are stored per area *and* settings fingerprint, so several profiles
+    # (for example config.yaml and catalogue.yaml) keep their own results side by side
+    pool_all = load_pool(pool_path)
     extract_pbf(cfg, base, cache_dir)
     for h in cfg["hotspots"]:
         if only and only.lower() not in h["name"].lower():
@@ -222,15 +228,15 @@ def run(cfg_path, only=None):
         name = h["name"]
         print(f"== {name}")
         fp = search_fp(h, cfg)
-        cached = pool_all.get(name)
-        if isinstance(cached, dict) and cached.get("fp") == fp:
-            print(f"  {len(cached['cands'])} candidates cached")
+        cached = pool_all.get(f"{name}|{fp}")
+        if cached is not None:
+            print(f"  {len(cached)} candidates cached")
             continue
         net, starts = prepare(h, cfg, cache_dir)
         print(f"  {len(starts)} start points: " + ", ".join(
             f"{s['name']} ({s['kind']}, {s['drive_min'] and round(s['drive_min'])} min)" for s in starts))
         if not starts:
-            pool_all[name] = {"fp": fp, "cands": []}
+            pool_all[f"{name}|{fp}"] = []
             continue
         t0 = time.time()
         jobs = [(s, 1000 + i) for i, s in enumerate(starts)]
@@ -246,15 +252,23 @@ def run(cfg_path, only=None):
                     "lat": lat, "lon": lon, "ele": r["ele"],
                 })
         print(f"  {len(cands)} feasible candidates in {time.time() - t0:.0f}s")
-        pool_all[name] = {"fp": fp, "cands": cands}
+        pool_all[f"{name}|{fp}"] = cands
         pool_path.write_bytes(pickle.dumps(pool_all))
     # only areas still in config.yaml, searched with the current settings, are listed
     current = {}
     for h in cfg["hotspots"]:
-        c = pool_all.get(h["name"])
-        if isinstance(c, dict) and c.get("fp") == search_fp(h, cfg):
-            current[h["name"]] = c["cands"]
+        c = pool_all.get(f"{h['name']}|{search_fp(h, cfg)}")
+        if c is not None:
+            current[h["name"]] = c
     export(cfg, current, out_dir)
+
+
+def load_pool(pool_path):
+    pool = pickle.loads(pool_path.read_bytes()) if pool_path.exists() else {}
+    for k in [k for k, v in pool.items() if isinstance(v, dict) and "fp" in v]:
+        v = pool.pop(k)                      # older layout: one entry per area name
+        pool[f"{k}|{v['fp']}"] = v["cands"]
+    return pool
 
 
 def write_basemap(cfg, chosen, out_dir):
@@ -319,8 +333,8 @@ def export(cfg, pool_all, out_dir):
         desc = (f"{m['km']:.1f} km, {m['gain']:.0f} m gain ({m['gain_per_km']:.0f} m/km), "
                 f"{m['paved_frac'] * 100:.0f}% paved. Start: {c['start']['name']} "
                 f"({c['start']['kind']}).")
-        # thin to ~10 m spacing for the GPX
-        lat, lon, ele = c["lat"][::2], c["lon"][::2], c["ele"][::2]
+        # thin to ~15 m spacing for the GPX
+        lat, lon, ele = c["lat"][::3], c["lon"][::3], c["ele"][::3]
         write_gpx(out_dir / fname, name, desc, lat, lon, ele)
         index.append({
             "name": c["region"], "file": fname, "km": m["km"], "gain": m["gain"],
