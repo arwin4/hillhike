@@ -58,11 +58,19 @@ CREDITS = {
 }
 
 
+# Sources that gave up during this process (rate limits). Rasters are made per hotspot,
+# so this is what stops every hotspot from waiting out the same retries again.
+UNAVAILABLE = set()
+
+
 def make_raster(name, cache_dir, res=5.0):
     """The raster for one provider name as used in config.yaml (`dem:` lists)."""
     if name == "os50":
-        return Terrain50Raster(cache_dir)
-    return WCSRaster(name, cache_dir, res=res)
+        r = Terrain50Raster(cache_dir)
+    else:
+        r = WCSRaster(name, cache_dir, res=res)
+    r.failed = name in UNAVAILABLE
+    return r
 
 logging.getLogger("tifffile").setLevel(logging.ERROR)
 
@@ -71,6 +79,7 @@ AXIS_LABEL_PAIRS = [("x", "y"), ("X", "Y"), ("E", "N"), ("Long", "Lat")]
 
 class WCSRaster:
     pause_s = 1.0       # seconds between requests to the same service
+    failed = False      # set by DEM when the service stays unavailable for this run
 
     def __init__(self, name, cache_dir, res=5.0, tile_m=2000.0):
         p = PROVIDERS[name]
@@ -207,6 +216,9 @@ class WCSRaster:
             p = self._tile_path(i, j)
             if p.exists():
                 a = np.load(p)
+            elif self.failed:
+                # The service gave up earlier in this run: leave the tile empty, not cached.
+                return np.full((self.n, self.n), np.nan, np.float32)
             else:
                 a = self._fetch_tile(i, j)
                 np.save(p, a)
@@ -354,7 +366,16 @@ class DEM:
 
     def ensure_bbox(self, bbox, budget=None):
         for r in self.rasters:
-            r.ensure_bbox(bbox, budget)
+            if r.failed:
+                continue
+            try:
+                r.ensure_bbox(bbox, budget)
+            except RuntimeError as e:
+                # A rate-limited or unreachable service must not stop the run: the
+                # next source in the list (e.g. OS Terrain 50) covers the gap.
+                print(f"  [{r.name}] unavailable for this run, using the next source: {e}")
+                r.failed = True
+                UNAVAILABLE.add(r.name)
 
     def sample(self, lat, lon):
         out = None
