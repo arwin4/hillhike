@@ -130,6 +130,13 @@ at the cost of a full first run.
 
 How the search works, why it is built this way, and what was tried: `docs/design.md`.
 
+## Continuing with Claude
+
+`CLAUDE.md` gives Claude the project context: decisions already made, commands, pitfalls and how
+to check a change. Claude Code reads it automatically. Elsewhere, ask Claude to read it first.
+If Claude runs in a sandbox, it will probably need the four data hosts above allowed, or the
+`.osm.pbf` extracts uploaded into `data/`.
+
 ## Limitations
 
 1. **No ground check.** Paths come from OpenStreetMap. A path can be closed, private or seasonal
