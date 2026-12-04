@@ -70,6 +70,8 @@ AXIS_LABEL_PAIRS = [("x", "y"), ("X", "Y"), ("E", "N"), ("Long", "Lat")]
 
 
 class WCSRaster:
+    pause_s = 1.0       # seconds between requests to the same service
+
     def __init__(self, name, cache_dir, res=5.0, tile_m=2000.0):
         p = PROVIDERS[name]
         self.name = name
@@ -100,6 +102,9 @@ class WCSRaster:
                     print(f"  [{self.name}] HTTP {r.status_code}, waiting before retry")
                     time.sleep(30 * (attempt + 1))
                     continue
+                # A short pause between requests keeps a 169-tile area under the
+                # services' rate limits (the EA service answered 429 after a burst).
+                time.sleep(self.pause_s)
                 return r
             except requests.RequestException:
                 time.sleep(5 * (attempt + 1))
