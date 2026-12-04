@@ -74,6 +74,21 @@ strongest areas, it improved the best listed loop in six of them. That pass also
 searching with the 10% paved cap built in, though. It is kept for half of the improvement moves
 (`search.grasp_prob`).
 
+## Speed
+
+Profiling one start point at Posbank showed the time went to Python loops around the compiled
+parts, not to route-finding itself. Three changes made the search about 2.2× faster with
+identical results from the same seeds:
+
+1. Distance and climbing along the GRASP search trees are summed by pointer doubling in numpy,
+   instead of a Python loop over every node.
+2. The edges near each edge (for the "alongside the loop so far" cost) are cached per start point.
+3. Each leg's Dijkstra first searches only up to a generous cost bound, with a fallback to the
+   whole network. Distances within the bound are exact, so results don't change.
+
+What remains is mostly SciPy's Dijkstra and the per-move metrics. A compiled core (Rust or
+C++) would help further, but is only worth it for on-demand search.
+
 ## Things tried and dropped
 
 1. **Overpass API for map data**: the public server was at capacity and asks automated tools to

@@ -70,6 +70,21 @@ python -m pytest tests                   # metric checks, under a second
 4. Open `out/index.html` and look at the shapes. Spurs, parallel legs and zigzags show up
    immediately.
 
+## Status and next steps (as of December 2026)
+
+1. Done: the 15–30 km list for the Arnhem region (25 loops, at most 10% paved), the offline
+   overview page, and a speed-up of the search (about 2.2× faster, identical results from the
+   same seeds: vectorised tree sums, cached corridor lookups, a bounded Dijkstra with a fallback).
+2. Next, as agreed with the owner: a **precomputed catalogue**. Search once with loose rules
+   (10–50 km, up to 30% paved) and let the page filter by length, paved share, climbing and
+   area. Drive times are deliberately dropped from the plan for now.
+3. After that, a **UK pilot for one big city** (Sheffield or Edinburgh were suggested). It needs a
+   UK elevation provider in `dem.py` (laser data where open, the 50 m national model as a
+   fallback), UK public-footpath handling in `graph.classify`, stations and bus stops as starts,
+   and the regional Geofabrik extract.
+4. An on-demand hosted search (and possibly a Rust/C++ core) only once the catalogue shows
+   demand.
+
 ## Style
 
 Python 3.10+, numpy/scipy, no frameworks. Keep modules small and flat as they are. Comments say

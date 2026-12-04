@@ -56,17 +56,11 @@ def revisit_length(xy, cum, radius, gap, min_run):
         far = np.abs(cum[j] - cum[i]) > gap
         later = np.maximum(i, j)[far]
         flag[later] = True
-    total = 0.0
-    start = None
-    for k in range(len(flag) + 1):
-        on = k < len(flag) and flag[k]
-        if on and start is None:
-            start = k
-        elif not on and start is not None:
-            run = cum[k - 1] - cum[start]
-            if run >= min_run:
-                total += run
-            start = None
+    # lengths of the flagged runs, vectorised
+    d = np.diff(np.concatenate([[0], flag.astype(np.int8), [0]]))
+    starts, ends = np.where(d == 1)[0], np.where(d == -1)[0] - 1
+    runs = cum[ends] - cum[starts]
+    total = float(runs[runs >= min_run].sum())
     return total
 
 

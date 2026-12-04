@@ -15,6 +15,7 @@ class Searcher:
         self.cfg = cfg
         self.s = cfg["search"]
         self.rng = np.random.default_rng(seed)
+        self._near_cache = {}
         n = len(net.nx)
         k = self.s["climb_bonus"]
         # base arc cost: length x surface factor, discounted on climbing arcs
@@ -58,7 +59,12 @@ class Searcher:
             # only routes with zero reuse are accepted in the end
             w[self._arcs(banned)] *= 200.0
         g = csr_matrix((w, self.net.csr_indices, self.net.csr_indptr), shape=self.shape)
-        dist, pred = dijkstra(g, indices=a, return_predecessors=True)
+        # Search only as far as a generous cost bound first (most legs are short compared
+        # with the whole network); fall back to the full network if that misses b.
+        crow = float(np.hypot(self.net.nx[a] - self.net.nx[b], self.net.ny[a] - self.net.ny[b]))
+        dist, pred = dijkstra(g, indices=a, return_predecessors=True, limit=8.0 * crow + 4000.0)
+        if not np.isfinite(dist[b]):
+            dist, pred = dijkstra(g, indices=a, return_predecessors=True)
         if not np.isfinite(dist[b]):
             return None
         out = [b]
@@ -80,17 +86,25 @@ class Searcher:
         n = self.shape[0]
         dist, pred = dijkstra(g, indices=root, return_predecessors=True, limit=limit)
         reach = np.where(np.isfinite(dist))[0]
-        order = reach[np.argsort(dist[reach])]
-        nodes = order[1:]
-        pos = np.searchsorted(self.arc_key, pred[nodes].astype(np.int64) * n + nodes)
-        alen, aout, aback = self.arc_len[pos], self.arc_gain[pos], self.arc_gain[self.arc_rev[pos]]
-        apav = self.arc_paved[pos]
-        L = np.full(n, np.nan); G = np.full(n, np.nan); B = np.full(n, np.nan); P = np.full(n, np.nan)
-        L[root] = G[root] = B[root] = P[root] = 0.0
-        pl = pred[nodes]
-        for k in range(len(nodes)):          # nodes are in tree order, parents first
-            v, u = nodes[k], pl[k]
-            L[v] = L[u] + alen[k]; G[v] = G[u] + aout[k]; B[v] = B[u] + aback[k]; P[v] = P[u] + apav[k]
+        # sum arc values from the root along the tree by pointer doubling: log2(depth)
+        # vectorised steps instead of a Python loop over every node
+        loc = np.full(n, -1, dtype=np.int64)
+        loc[reach] = np.arange(len(reach))
+        r0 = loc[root]
+        kids = reach[reach != root]
+        par = np.full(len(reach), r0, dtype=np.int64)
+        par[loc[kids]] = loc[pred[kids]]
+        pos = np.searchsorted(self.arc_key, pred[kids].astype(np.int64) * n + kids)
+        acc = np.zeros((4, len(reach)))
+        acc[:, loc[kids]] = (self.arc_len[pos], self.arc_gain[pos],
+                             self.arc_gain[self.arc_rev[pos]], self.arc_paved[pos])
+        anc = par
+        while (anc != r0).any():
+            acc += acc[:, anc]
+            anc = anc[anc]
+        out = np.full((4, n), np.nan)
+        out[:, reach] = acc
+        L, G, B, P = out
         return pred, L, G, B, P
 
     def grasp_segment(self, a, b, banned, corridor, max_len, tries=3):
@@ -130,16 +144,27 @@ class Searcher:
     def edges_of(self, nodes):
         return [self.net.pair_edge[(u, v)] for u, v in zip(nodes[:-1], nodes[1:])]
 
+    def _near(self, e, exempt_xy, exempt_r):
+        """Edges in the grid cells around edge e (minus cells near the start, if given).
+        Cached: the same edges come up thousands of times while one start is searched."""
+        key = (e, exempt_xy, exempt_r)
+        hit = self._near_cache.get(key)
+        if hit is None:
+            cells = self.net.edge_cells(e, dilate=1)
+            if exempt_xy is not None:
+                r = exempt_r / GRID
+                cx, cy = exempt_xy[0] / GRID, exempt_xy[1] / GRID
+                cells = {c for c in cells if (c[0] - cx) ** 2 + (c[1] - cy) ** 2 > r * r}
+            hit = self._near_cache[key] = frozenset(self.net.edges_near_cells(cells))
+        return hit
+
     def corridor_of(self, eids, exempt_xy=None, exempt_r=300.0):
-        cells = set()
-        for e in eids:
-            cells |= self.net.edge_cells(e, dilate=1)
         if exempt_xy is not None:
-            ex, ey = exempt_xy
-            r = exempt_r / GRID
-            cx, cy = ex / GRID, ey / GRID
-            cells = {c for c in cells if (c[0] - cx) ** 2 + (c[1] - cy) ** 2 > r * r}
-        return self.net.edges_near_cells(cells) - set(eids)
+            exempt_xy = (float(exempt_xy[0]), float(exempt_xy[1]))
+        out = set()
+        for e in eids:
+            out |= self._near(e, exempt_xy, exempt_r)
+        return out - set(eids)
 
     # ---- waypoints -------------------------------------------------------------
     def high_node(self, x, y, r):
