@@ -72,6 +72,10 @@ All settings are in `config.yaml`, with a comment on each. The groups:
 5. **`surface_weights`**: how strongly the router prefers unpaved paths.
 6. **`search`**: how much effort goes into each area.
 7. **`selection`**: how the final list is picked from all loops found.
+8. **Map background** (environment, not `config.yaml`): set `HILLHIKE_MAPBOX_TOKEN` to a Mapbox public
+   (`pk.`) token when running `python -m hillhike run`. The overview page then uses Mapbox outdoors tiles
+   everywhere, with the built-in relief as fallback. Without it, the page uses the built-in relief only.
+   Keep the token out of the repository; a URL-restricted token is safer for a published site.
 
 ### Common changes
 
