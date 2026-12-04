@@ -90,14 +90,20 @@ class WCSRaster:
 
     # ---- service discovery -------------------------------------------------
     def _get(self, params, timeout=120):
-        for attempt in range(4):
+        # Rate limits (429) and server errors are retried with a long back-off. They must
+        # not reach _read, which would read them as "no data here" and cache empty tiles.
+        for attempt in range(6):
             try:
                 r = requests.get(self.url, params=params, timeout=timeout,
                                  headers={"User-Agent": USER_AGENT})
+                if r.status_code == 429 or r.status_code >= 500:
+                    print(f"  [{self.name}] HTTP {r.status_code}, waiting before retry")
+                    time.sleep(30 * (attempt + 1))
+                    continue
                 return r
             except requests.RequestException:
                 time.sleep(5 * (attempt + 1))
-        raise RuntimeError(f"{self.name}: service unreachable")
+        raise RuntimeError(f"{self.name}: service unreachable or rate-limited")
 
     def _discover(self):
         if self.coverage:
