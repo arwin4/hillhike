@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: claude/project-thread-5d03bz
+          ref: main
 
       - uses: actions/setup-python@v5
         with:
@@ -58,5 +58,5 @@ jobs:
             echo "No change to the Arnhem inputs"
           else
             git commit -m "Update the Arnhem loop inputs from a manual build"
-            git push origin HEAD:claude/project-thread-5d03bz
+            git push origin HEAD:main
           fi
