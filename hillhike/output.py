@@ -77,68 +77,78 @@ INDEX_HTML = r"""<!DOCTYPE html>
 <title>__TITLE__</title>
 <style>__LEAFLET_CSS__</style>
 <style>
-/* VOICE: practical trail guide. IDEA: a ranger's rack of route cards beside a relief map.
-   PICTURE: the map, with its own hillshaded background. COLOUR: forest green, sand, one red accent.
-   TYPE: system sans. LAYOUT: cards left, map right; on phones the map sits on top. */
-:root{color-scheme:light dark;--bg:light-dark(#f6f3ea,#0f1a14);--ink:light-dark(#14231a,#e6efe8);
-  --mute:light-dark(#5b6b60,#93a69a);--line:light-dark(#dcd6c4,#22362a);--on:light-dark(#e6eedf,#183325);--acc:#c8352b}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+<style>
+/* Too Flat, "Ink and sun": ground #F7F8FA, surfaces white, ink #1E2B22, sun #E9A23B used for
+   decoration and fills; sun ink #A65F12 carries text accents (4.9:1 on white). Type: Clima,
+   with the system sans as fallback. Cards 10px, buttons and chips 20px. Single file, phone first. */
+:root{--bg:#F7F8FA;--surface:#FFFFFF;--subtle:#EEF0F2;--line:#DFE2E6;--edge:#C8CCD2;--ink:#1E2B22;--ink2:#44484F;
+  --mute:#5E6268;--sun:#E9A23B;--sunink:#A65F12;--suntint:#FCEFD9;--acc:#A65F12;color-scheme:light}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/21px Clima,system-ui,-apple-system,"Segoe UI",sans-serif;
   display:grid;grid-template-columns:minmax(0,390px) minmax(0,1fr);height:100dvh}
-#side{overflow:auto;border-right:1px solid var(--line)}
-header{padding:18px 16px 12px}
-h1{font-size:22px;line-height:1.1;margin:0 0 6px}
-header p{margin:0;color:var(--mute);font-size:13px}
-#map{height:100%;background:#ece8dc}
-.sort{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 16px 12px;font-size:13px;color:var(--mute)}
-.sort button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:6px 12px;min-height:34px;cursor:pointer}
-.sort button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.sort .dir{min-width:34px;padding:6px 0}
+#side{overflow:auto;border-right:1px solid var(--line);background:var(--surface)}
+.brand{display:flex;align-items:center;gap:10px;height:64px;padding:0 16px;border-bottom:1px solid var(--line);
+  font-size:20px;font-weight:700;letter-spacing:-.01em;color:var(--ink);text-decoration:none}
+.brand svg{flex:none}
+header{padding:16px 16px 12px}
+h1{font-size:28px;line-height:34px;font-weight:700;letter-spacing:-.015em;margin:0 0 6px}
+header p{margin:0;color:var(--mute);font-size:14px;line-height:19px}
+#map{height:100%;background:#E6E9EE}
+.sort{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 16px 14px;font-size:13px;color:var(--mute)}
+.sort button{font:inherit;font-size:14px;color:var(--ink);background:var(--surface);border:1px solid var(--edge);border-radius:20px;padding:6px 14px;min-height:40px;cursor:pointer}
+.sort button[aria-pressed=true]{background:var(--ink);color:#FFFFFF;border-color:var(--ink)}
+.sort .dir{min-width:40px;padding:6px 0}
 .fbox{padding:0 16px 4px}
-.fbox summary{cursor:pointer;font-weight:600;font-size:14px;padding:6px 0 10px;min-height:32px}
-.flt{display:grid;gap:8px;padding:0 0 14px;font-size:13px;color:var(--mute)}
-.flt label{display:grid;gap:2px}
-.flt output{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
-.flt input[type=range]{width:100%;accent-color:#2f6b45;min-height:28px}
+.fbox summary{cursor:pointer;font-weight:700;font-size:15px;padding:6px 0 10px;min-height:40px}
+.flt{display:grid;gap:10px;padding:0 0 14px;font-size:13px;line-height:16px;color:var(--mute)}
+.flt label{display:grid;gap:4px}
+.flt output{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+.flt input[type=range]{width:100%;accent-color:var(--sun);min-height:32px}
 .flt .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .areas{display:flex;flex-wrap:wrap;gap:6px}
-.areas button{font:inherit;font-size:12px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:4px 10px;min-height:30px;cursor:pointer}
-.areas button[aria-pressed=true]{background:var(--on);border-color:#2f6b45}
+.areas button{font:inherit;font-size:13px;color:var(--ink);background:var(--surface);border:1px solid var(--edge);border-radius:20px;padding:4px 12px;min-height:34px;cursor:pointer}
+.areas button[aria-pressed=true]{background:var(--suntint);border-color:var(--sun)}
 .frow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.frow span{flex:1;color:var(--ink)}
-.frow button{font:inherit;font-size:13px;padding:6px 12px;min-height:34px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:inherit;cursor:pointer}
+.frow span{flex:1;color:var(--ink);font-weight:600}
+.frow button{font:inherit;font-size:14px;padding:8px 14px;min-height:40px;border-radius:20px;border:1px solid var(--edge);background:var(--surface);color:var(--ink);cursor:pointer}
 .r[hidden]{display:none}
-.r{padding:12px 16px;border-top:1px solid var(--line);cursor:pointer;display:grid;grid-template-columns:28px minmax(0,1fr);gap:0 8px}
-.r:hover,.r.on{background:var(--on)}
-.r:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
-.n{font-weight:700;color:var(--acc);font-variant-numeric:tabular-nums}
-.r b{display:block}
-.st{color:var(--mute);font-size:13px}
+.r{padding:14px 16px;border-top:1px solid var(--line);cursor:pointer;display:grid;grid-template-columns:32px minmax(0,1fr);gap:0 10px}
+.r:hover{background:var(--subtle)}
+.r.on{background:var(--suntint)}
+.r:focus-visible{outline:3px solid var(--sun);outline-offset:-3px}
+.n{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;font-size:17px;line-height:24px}
+.r b{display:block;font-size:19px;line-height:24px;font-weight:700;letter-spacing:-.005em}
+.stats{margin:8px 0 4px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.stats div{padding:8px 0 8px 8px;border-right:1px solid var(--line)}
+.stats div:first-child{padding-left:0}
+.stats div:last-child{border-right:0}
+.stats dt{font-size:12px;line-height:16px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
+.stats dd{margin:2px 0 0;font-size:16px;line-height:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.st{color:var(--mute);font-size:13px;line-height:18px}
 .st span{white-space:nowrap}
-.acts{display:none;gap:12px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:13px}
+.acts{display:none;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:14px}
 .r.on .acts{display:flex}
-.acts a{color:inherit}
-.acts button{font:inherit;font-size:13px;padding:6px 12px;min-height:36px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:inherit;cursor:pointer}
-.prof{display:none;width:100%;height:56px;margin-top:6px}
+.acts a{color:var(--ink);font-weight:600}
+.acts button{font:inherit;font-size:14px;padding:8px 14px;min-height:40px;border-radius:20px;border:1px solid var(--edge);background:var(--surface);color:var(--ink);cursor:pointer}
+.prof{display:none;width:100%;height:56px;margin-top:8px}
 .r.on .prof{display:block}
-.prof path{fill:light-dark(#c9d9c0,#2b4a36);stroke:light-dark(#3a6b4a,#8fc29f);stroke-width:1.2}
-.place{font:600 12px/1 system-ui,sans-serif;color:#3b3328;text-shadow:0 0 3px #fff,0 0 3px #fff;white-space:nowrap}
+.prof path{fill:#F3D9A8;stroke:var(--sunink);stroke-width:1.2}
+.place{font:600 12px/1 Clima,system-ui,sans-serif;color:var(--ink2);text-shadow:0 0 3px #fff,0 0 3px #fff;white-space:nowrap}
 .place.v{font-size:13px}
-.pin{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;color:#fff;font:700 12px/1 system-ui,sans-serif;border:2px solid #fff;box-shadow:0 1px 3px #0006;cursor:pointer}
+.pin{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;color:#fff;font:700 12px/1 Clima,system-ui,sans-serif;border:2px solid #fff;box-shadow:0 1px 3px #0006;cursor:pointer}
 .pin.on{transform:scale(1.25)}
 .hh-tip{font-size:13px}
 .pick-list{display:grid;gap:4px;min-width:210px}
-.pick-list button{all:unset;cursor:pointer;padding:6px 8px;border-radius:6px;display:flex;gap:8px;align-items:center;font-size:13px}
-.pick-list button:hover,.pick-list button:focus-visible{background:#0001}
+.pick-list button{all:unset;cursor:pointer;padding:6px 8px;border-radius:10px;display:flex;gap:8px;align-items:center;font-size:13px}
+.pick-list button:hover,.pick-list button:focus-visible{background:var(--subtle)}
 .pick-list i{width:12px;height:12px;border-radius:50%;flex:none}
 .leaflet-container.hh-hit{cursor:pointer}
 .leaflet-container{font:inherit}
-.leaflet-control-layers-toggle{background-image:none!important;width:auto!important;height:auto!important;padding:8px 12px;font-size:13px;color:#14231a;text-decoration:none}
+.leaflet-control-layers-toggle{background-image:none!important;width:auto!important;height:auto!important;padding:8px 12px;font-size:13px;color:var(--ink);text-decoration:none}
 .leaflet-control-layers-toggle::after{content:"Background"}
 @media(max-width:700px){body{grid-template-columns:1fr;grid-template-rows:48dvh minmax(0,1fr)}#map{grid-row:1}#side{grid-row:2;border:0}}
 </style></head><body>
-<div id="side"><header><h1>__TITLE__</h1>
+<div id="side"><a class="brand" href="../" aria-label="Too Flat home"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M2 22 L10 10 L15 17 L19 12 L26 22 Z" fill="#1E2B22"></path><circle cx="21" cy="7" r="3" fill="#E9A23B"></circle></svg>Too Flat</a><header><h1>__TITLE__</h1>
 <p>__SUBTITLE__
 Background: relief from AHN/NRW elevation data, land cover and paths from OpenStreetMap
 (brown dashes unpaved, grey paved). Paths appear when you zoom in.</p></header>
@@ -270,7 +280,7 @@ function zip(files) {  // minimal "stored" zip, no compression
 }
 
 // ---- routes ----
-const colors = ['#c8352b','#1b6fbf','#d9822b','#7b3fa0','#0f8a6a','#a33c6b','#256f85','#8a6d00'];
+const colors = ['#A65F12','#1E2B22','#2E6F95','#7A4E9A','#2F7D5B','#B23B3B','#4E6B1F','#5B6B7A'];
 const layers = [], picks = [], els = [], list = document.getElementById('list'), gpx = {};
 window.HH_GPX = (file, text) => { gpx[file] = text; };
 const all = L.latLngBounds();
@@ -295,9 +305,11 @@ routes.forEach((r, i) => {
   lay.pin = pin;
   const d = document.createElement('div'); d.className = 'r'; d.tabIndex = 0;
   d.innerHTML = `<span class="n">${i + 1}</span><div><b>${esc(r.name)}</b>
-    <div class="st"><span>${r.km.toFixed(1)} km</span> · <span>${Math.round(r.gain)} m climbing</span> ·
-    <span>${Math.round(r.gain_per_km)} m/km</span> · <span>${Math.round(r.paved_frac * 100)}% paved</span><br>
-    Start: ${esc(r.start)}${r.drive_min ? ` · ${Math.round(r.drive_min)} min drive` : ''}</div>
+    <dl class="stats"><div><dt>Length</dt><dd>${r.km.toFixed(1)} km</dd></div>
+    <div><dt>Climbing</dt><dd>${Math.round(r.gain)} m</dd></div>
+    <div><dt>Paved</dt><dd>${Math.round(r.paved_frac * 100)}%</dd></div>
+    <div><dt>Per km</dt><dd>${Math.round(r.gain_per_km)} m</dd></div></dl>
+    <div class="st">Start: ${esc(r.start)}${r.drive_min ? ` · ${Math.round(r.drive_min)} min drive` : ''}</div>
     ${profile(r.ele)}
     <div class="acts"><button type="button" class="copy">Copy GPX</button>
     ${local ? `<button type="button" class="dlg">Download GPX</button>` : `<button type="button" class="dl" hidden>Download GPX (zip)</button>`}
