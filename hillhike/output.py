@@ -1,4 +1,5 @@
 """GPX files and an overview map page."""
+import base64
 import json
 import os
 import re
@@ -44,6 +45,30 @@ def write_index(path, routes, meta=None):
             .replace("__TITLE__", escape(meta["title"])).replace("__SUBTITLE__", escape(meta["subtitle"])))
     path.write_text(html)
     (path.parent / "leaflet.js").write_text((_P(__file__).parent / "static" / "leaflet.js").read_text())
+
+
+def _inline_js(text):
+    # keep a script's text from closing its own <script> element
+    return re.sub(r"</(script)", r"<\\/\1", text, flags=re.I)
+
+
+def bundle_index(path):
+    """Make index.html one self-contained file, so it opens from a phone's file viewer or a
+    mail attachment, where sibling <script src> and image files are not loaded."""
+    d = path.parent
+    html = path.read_text()
+    payload = {}
+    for p in sorted((d / "basemap").glob("*.js")) + sorted((d / "gpx").glob("*.js")):
+        payload[p.relative_to(d).as_posix()] = p.read_text()
+    for p in sorted((d / "basemap").glob("*.jpg")):
+        payload[p.relative_to(d).as_posix()] = "data:image/jpeg;base64," + base64.b64encode(p.read_bytes()).decode()
+    bundle = "<script>window.HH_BUNDLE=" + _inline_js(json.dumps(payload, separators=(",", ":"))) + ";</script>\n"
+    for name in ("leaflet.js", "basemap/areas.js", "routes.js"):
+        tag = f'<script src="{name}"></script>'
+        assert html.count(tag) == 1, name
+        body = _inline_js((d / name).read_text())
+        html = html.replace(tag, ("" if name != "leaflet.js" else bundle) + f"<script>\n{body}\n</script>")
+    path.write_text(html)
 
 
 INDEX_HTML = r"""<!DOCTYPE html>
@@ -143,6 +168,11 @@ Background: relief from AHN/NRW elevation data, land cover and paths from OpenSt
 const routes = window.HH_ROUTES || [];
 const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const local = location.protocol === 'file:';
+// files load beside the page, or from the inlined bundle when the page is a single file (bundle_index)
+const bundled = window.HH_BUNDLE || {};
+const asset = p => bundled[p] || p;
+const loadJs = p => { const s = document.createElement('script');
+  if (bundled[p]) s.textContent = bundled[p]; else s.src = p; document.head.appendChild(s); };
 const map = L.map('map', { preferCanvas: true, zoomSnap: 0.5 });
 const canvas = L.canvas({ padding: 0.3 });
 
@@ -151,7 +181,7 @@ const builtIn = L.layerGroup();
 const areas = window.HH_AREAS || {};
 const loaded = {}, pathLayers = L.layerGroup(), placeLayers = L.layerGroup();
 for (const [k, b] of Object.entries(areas)) {
-  L.imageOverlay(`basemap/${k}.jpg`, b, { opacity: 1, interactive: false }).addTo(builtIn);
+  L.imageOverlay(asset(`basemap/${k}.jpg`), b, { opacity: 1, interactive: false }).addTo(builtIn);
 }
 const attrib = 'Relief: AHN, Geobasis NRW · Map data © OpenStreetMap contributors';
 builtIn.getAttribution = () => attrib;
@@ -202,7 +232,7 @@ function refresh() {
     const want = inView(b);
     if (want && z >= 12 && !loaded[k]) {
       loaded[k] = 'loading';
-      const s = document.createElement('script'); s.src = `basemap/${k}.js`; document.head.appendChild(s);
+      loadJs(`basemap/${k}.js`);
       continue;
     }
     const L2 = loaded[k];
@@ -270,7 +300,7 @@ routes.forEach((r, i) => {
     Start: ${esc(r.start)}${r.drive_min ? ` · ${Math.round(r.drive_min)} min drive` : ''}</div>
     ${profile(r.ele)}
     <div class="acts"><button type="button" class="copy">Copy GPX</button>
-    ${local ? `<a href="${esc(r.file)}" download>Download GPX</a>` : `<button type="button" class="dl" hidden>Download GPX (zip)</button>`}
+    ${local ? `<button type="button" class="dlg">Download GPX</button>` : `<button type="button" class="dl" hidden>Download GPX (zip)</button>`}
     <a href="https://www.google.com/maps/dir/?api=1&destination=${r.start_ll[0]},${r.start_ll[1]}">Directions to start</a></div></div>`;
   const pick = picks[i] = () => {
     document.querySelectorAll('.pin').forEach((p, j) => p.classList.toggle('on', j === i));
@@ -279,7 +309,7 @@ routes.forEach((r, i) => {
       l.line.setStyle({ weight: on ? 5 : 2.5, opacity: on ? 1 : .45 }); l.casing.setStyle({ opacity: on ? .9 : .3 }); });
     layers[i].casing.bringToFront(); layers[i].line.bringToFront();
     map.fitBounds(line.getBounds(), { padding: [24, 24] });
-    if (!gpx[r.file]) { const s = document.createElement('script'); s.src = `gpx/${r.file}.js`; document.head.appendChild(s); }
+    if (!gpx[r.file]) loadJs(`gpx/${r.file}.js`);
   };
   d.addEventListener('click', e => { if (!e.target.closest('a,button')) pick(); });
   d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === d) pick(); });
@@ -289,6 +319,14 @@ routes.forEach((r, i) => {
     try { await navigator.clipboard.writeText(gpx[r.file]); b.textContent = 'Copied'; }
     catch { b.textContent = 'Copy blocked by browser'; }
     setTimeout(() => b.textContent = 'Copy GPX', 2000);
+  });
+  const dlg = d.querySelector('.dlg');
+  if (dlg) dlg.addEventListener('click', e => {  // a blob link: works from a single file, and on phones
+    const b = e.currentTarget;
+    if (!gpx[r.file]) { loadJs(`gpx/${r.file}.js`); b.textContent = 'Loading, tap again'; setTimeout(() => b.textContent = 'Download GPX', 1500); return; }
+    const a = document.createElement('a'), url = URL.createObjectURL(new Blob([gpx[r.file]], { type: 'application/gpx+xml' }));
+    a.href = url; a.download = r.file; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
   });
   const dl = d.querySelector('.dl');
   if (dl) {
