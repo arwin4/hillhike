@@ -4,6 +4,8 @@
 name: Build two-day loops
 
 on:
+  push:
+    branches: [claude/two-day-loops]
   workflow_dispatch:
 
 permissions:
