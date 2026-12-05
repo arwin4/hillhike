@@ -58,3 +58,9 @@ def test_font_css_embeds_both_klima_weights_unmodified():
         raw = (Path(__file__).resolve().parent.parent / "hillhike" / "static" / "fonts" / f"klima-{name}-web.woff2").read_bytes()
         assert raw[:4] == b"wOF2"
         assert base64.b64encode(raw).decode() in css
+
+
+def test_index_template_has_balanced_style_tags():
+    # a stray <style> inside a style block makes the browser drop the page's CSS
+    from hillhike.output import INDEX_HTML
+    assert INDEX_HTML.count("<style") == INDEX_HTML.count("</style>")
