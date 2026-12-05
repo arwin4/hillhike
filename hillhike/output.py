@@ -77,7 +77,6 @@ INDEX_HTML = r"""<!DOCTYPE html>
 <title>__TITLE__</title>
 <style>__LEAFLET_CSS__</style>
 <style>
-<style>
 /* Too Flat, "Ink and sun": ground #F7F8FA, surfaces white, ink #1E2B22, sun #E9A23B used for
    decoration and fills; sun ink #A65F12 carries text accents (4.9:1 on white). Type: Clima,
    with the system sans as fallback. Cards 10px, buttons and chips 20px. Single file, phone first. */

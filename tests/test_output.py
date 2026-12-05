@@ -45,3 +45,9 @@ def test_bundle_inlines_every_sibling_file(tmp_path, monkeypatch):
     assert '<script src="' not in html
     assert "data:image/jpeg;base64," in html
     assert html.count("</script>") == html.count("<script")  # the payload's </script> is escaped
+
+
+def test_index_template_has_balanced_style_tags():
+    # a stray <style> inside a style block makes the browser drop the page's CSS
+    from hillhike.output import INDEX_HTML
+    assert INDEX_HTML.count("<style") == INDEX_HTML.count("</style>")
