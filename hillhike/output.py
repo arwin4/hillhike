@@ -54,6 +54,8 @@ def write_index(path, routes, meta=None):
     if token and not re.fullmatch(r"pk\.[A-Za-z0-9._-]+", token):
         raise ValueError("HILLHIKE_MAPBOX_TOKEN must be a public token (pk.…), not a secret one")
     html = (INDEX_HTML.replace("__LEAFLET_CSS__", css).replace("__FONT_CSS__", font)
+            .replace("__RELIEF_TEXT__", escape(meta.get("relief_source", "AHN and NRW")))
+            .replace("__RELIEF__", escape("Relief: " + meta.get("relief_source", "AHN, Geobasis NRW")))
             .replace("__MAPBOX_TOKEN__", json.dumps(token))
             .replace("__TITLE__", escape(meta["title"])).replace("__SUBTITLE__", escape(meta["subtitle"])))
     path.write_text(html)
@@ -158,13 +160,20 @@ header p{margin:0;color:var(--mute);font-size:14px;line-height:19px}
 .pick-list i{width:12px;height:12px;border-radius:50%;flex:none}
 .leaflet-container.hh-hit{cursor:pointer}
 .leaflet-container{font:inherit}
+.leaflet-control-attribution{font-size:10px!important;line-height:13px!important;max-width:64%;background:rgba(255,255,255,.75)!important;padding:1px 4px}
+.hh-attr-btn{display:none;position:absolute;left:8px;bottom:8px;z-index:1000;width:30px;height:30px;border-radius:50%;
+  border:1px solid var(--edge);background:var(--surface);color:var(--ink);font:700 15px/1 Georgia,serif;cursor:pointer;box-shadow:0 1px 3px #0003}
+.hh-attr-btn:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+@media (max-width:600px){.leaflet-control-attribution{max-width:70%}
+  .hh-attr-btn{display:block}
+  .hh-attr-closed .leaflet-control-attribution{font-size:0!important;line-height:0!important;padding:0!important;background:none!important}}
 .leaflet-control-layers-toggle{background-image:none!important;width:auto!important;height:auto!important;padding:8px 12px;font-size:13px;color:var(--ink);text-decoration:none}
 .leaflet-control-layers-toggle::after{content:"Background"}
 @media(max-width:700px){body{grid-template-columns:1fr;grid-template-rows:48dvh minmax(0,1fr)}#map{grid-row:1}#side{grid-row:2;border:0}}
 </style></head><body>
 <div id="side"><a class="brand" href="../" aria-label="Too Flat home"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M2 22 L10 10 L15 17 L19 12 L26 22 Z" fill="#1E2B22"></path><circle cx="21" cy="7" r="3" fill="#E9A23B"></circle></svg>Too Flat</a><header><h1>__TITLE__</h1>
 <p>__SUBTITLE__
-Background: relief from AHN/NRW elevation data, land cover and paths from OpenStreetMap
+Background: relief from __RELIEF_TEXT__ elevation data, land cover and paths from OpenStreetMap
 (brown dashes unpaved, grey paved). Paths appear when you zoom in.</p></header>
 <details class="fbox" open><summary>Filters</summary>
 <form class="flt" id="flt" onsubmit="return false">
@@ -198,7 +207,7 @@ const asset = p => bundled[p] || p;
 const loadJs = p => { const s = document.createElement('script');
   if (bundled[p]) s.textContent = bundled[p]; else s.src = p; document.head.appendChild(s); };
 const map = L.map('map', { preferCanvas: true, zoomSnap: 0.5 });
-map.attributionControl.addAttribution('Font: Klima by Matthew Hinders-Anderson, CC BY-NC-ND 4.0');
+map.attributionControl.addAttribution('Klima © M. Hinders-Anderson, CC BY-NC-ND 4.0');
 const canvas = L.canvas({ padding: 0.3 });
 
 // ---- background layers ----
@@ -208,7 +217,7 @@ const loaded = {}, pathLayers = L.layerGroup(), placeLayers = L.layerGroup();
 for (const [k, b] of Object.entries(areas)) {
   L.imageOverlay(asset(`basemap/${k}.jpg`), b, { opacity: 1, interactive: false }).addTo(builtIn);
 }
-const attrib = 'Relief: AHN, Geobasis NRW · Map data © OpenStreetMap contributors';
+const attrib = '__RELIEF__ · Map data © OpenStreetMap contributors';
 builtIn.getAttribution = () => attrib;
 const topo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
   { maxZoom: 17, subdomains: 'abc', attribution: '© OpenTopoMap (CC-BY-SA), © OpenStreetMap contributors' });
@@ -233,6 +242,17 @@ if (mapbox) bases['Mapbox outdoors'] = mapbox;
 Object.assign(bases, { 'Relief map (built in)': builtIn, 'OpenTopoMap (online)': topo, 'OpenStreetMap (online)': osm });
 L.control.layers(bases, null, { collapsed: true }).addTo(map);
 map.attributionControl.addAttribution(attrib);
+// on phones the credits fold behind an info button; on wider screens the class has no effect
+const attrBtn = document.createElement('button');
+attrBtn.type = 'button'; attrBtn.className = 'hh-attr-btn'; attrBtn.textContent = 'i';
+attrBtn.setAttribute('aria-label', 'Map credits');
+const setAttrOpen = open => {
+  map.getContainer().classList.toggle('hh-attr-closed', !open);
+  attrBtn.setAttribute('aria-expanded', String(open));
+};
+attrBtn.addEventListener('click', e => { e.stopPropagation(); setAttrOpen(map.getContainer().classList.contains('hh-attr-closed')); });
+map.getContainer().appendChild(attrBtn);
+setAttrOpen(false);
 map.on('baselayerchange', showOverlays);
 
 window.HH_AREA = d => {
