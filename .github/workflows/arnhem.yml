@@ -1,0 +1,62 @@
+# Manual build of the Arnhem loops. Runs only from the "Run workflow" button, since a full
+# run takes about 1.5 to 2 hours and uses Actions minutes. The output is token-free: the
+# page itself is built at deploy time by scripts/build_site.py, so no token is committed.
+name: Build Arnhem loops
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: claude/project-thread-5d03bz
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Restore data and caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            data
+            cache
+          key: arnhem-${{ hashFiles('config.yaml', 'hillhike/**') }}
+          restore-keys: |
+            arnhem-
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Download OpenStreetMap extracts
+        run: python -m hillhike fetch
+
+      - name: Search and export the loops
+        run: python -m hillhike run
+
+      - name: Copy the token-free inputs into the site folder
+        run: |
+          rm -rf site/arnhem-src
+          mkdir -p site/arnhem-src/basemap site/arnhem-src/gpx
+          cp out/routes.js out/leaflet.js site/arnhem-src/
+          cp out/basemap/* site/arnhem-src/basemap/
+          cp out/gpx/* site/arnhem-src/gpx/
+
+      - name: Commit the new inputs
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A site/arnhem-src
+          if git diff --cached --quiet; then
+            echo "No change to the Arnhem inputs"
+          else
+            git commit -m "Update the Arnhem loop inputs from a manual build"
+            git push origin HEAD:claude/project-thread-5d03bz
+          fi

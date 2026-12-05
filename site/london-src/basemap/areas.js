@@ -1,0 +1,1 @@
+window.HH_AREAS={"box-hill-surrey-hills": [[51.1944, -0.4651], [51.2926, -0.2545]], "chilterns-chequers": [[51.6973, -0.8438], [51.7717, -0.7287]], "leith-hill-holmbury": [[51.1486, -0.4743], [51.2566, -0.2973]], "chilterns-ivinghoe": [[51.7588, -0.6362], [51.858, -0.5094]], "north-downs-westerham": [[51.2292, -0.0015], [51.2803, 0.0967]]};
