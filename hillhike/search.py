@@ -28,6 +28,10 @@ class Searcher:
         else:
             rel = net.arc_gain
         base = L * sf / (1.0 + k * rel / (L + 1.0))
+        # walking through woods, heath or beside water is cheaper to route through
+        if self.s.get("scenery_discount", 0):
+            sc = np.repeat(net.escen, 2)
+            base = base * (1.0 - self.s["scenery_discount"] * sc)
         self.base = base[net.arc_order]          # in CSR order
         self.shape = (n, n)
         # per-arc data in CSR order, for the GRASP detour move

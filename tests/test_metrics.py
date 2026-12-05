@@ -40,3 +40,37 @@ def test_paved_fraction():
     xy = circle(16)
     m = metrics(xy, np.zeros(len(xy)), paved_len=1600.0, cfg=CFG)
     assert abs(m["paved_frac"] - 0.10) < 0.01
+
+
+def test_parallel_path_band_is_separate_from_alongside():
+    # out 5 km, back 60 m to the side: a parallel path, not the same path
+    out = np.column_stack([np.linspace(0, 5000, 1001), np.zeros(1001)])
+    back = out[::-1] + [0, 60]
+    xy = np.vstack([out, back[1:]])
+    m = metrics(xy, np.zeros(len(xy)), paved_len=0.0, cfg=CFG)
+    assert m["revisit_m"] == 0
+    assert m["parallel_m"] > 3500
+
+
+def test_parallel_band_ignores_path_on_the_same_line():
+    out = np.column_stack([np.linspace(0, 5000, 1001), np.zeros(1001)])
+    back = out[::-1] + [0, 10]  # 10 m: counted as alongside, not parallel
+    xy = np.vstack([out, back[1:]])
+    m = metrics(xy, np.zeros(len(xy)), paved_len=0.0, cfg=CFG)
+    assert m["parallel_m"] == 0
+
+
+def test_scenic_km_is_rewarded_in_score():
+    from hillhike.route import score
+    base = {"gain": 500.0, "km": 20.0, "revisit_m": 0.0, "parallel_m": 0.0,
+            "repeat_climbs": 0, "paved_frac": 0.0, "scenic_km": 0.0}
+    woods = dict(base, scenic_km=10.0)
+    assert score(woods, 0, CFG) - score(base, 0, CFG) == CFG["score"]["per_scenic_km"] * 10.0
+
+
+def test_inside_mask_on_a_square():
+    from hillhike.scenery import inside_mask
+    square = [(0.0, 0.0), (0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)]
+    from shapely.geometry import Polygon
+    mask = inside_mask([0.5, 2.0, 0.1], [0.5, 0.5, 0.9], [Polygon(square)])
+    assert list(mask) == [True, False, True]
