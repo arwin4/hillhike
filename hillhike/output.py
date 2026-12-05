@@ -1,5 +1,6 @@
 """GPX files and an overview map page."""
 import json
+import os
 import re
 from xml.sax.saxutils import escape
 
@@ -33,7 +34,13 @@ def write_index(path, routes, meta=None):
     # the route data goes in its own script file: it can be megabytes for a catalogue,
     # and a <script src> loads from disk too, where fetch() would be blocked
     (path.parent / "routes.js").write_text("window.HH_ROUTES=" + json.dumps(routes, separators=(",", ":")) + ";\n")
+    # read at build time so the token is never stored in the repository; a public (pk.) token
+    # ships in the page anyway, a secret one must never end up there
+    token = os.environ.get("HILLHIKE_MAPBOX_TOKEN", "").strip()
+    if token and not re.fullmatch(r"pk\.[A-Za-z0-9._-]+", token):
+        raise ValueError("HILLHIKE_MAPBOX_TOKEN must be a public token (pk.…), not a secret one")
     html = (INDEX_HTML.replace("__LEAFLET_CSS__", css)
+            .replace("__MAPBOX_TOKEN__", json.dumps(token))
             .replace("__TITLE__", escape(meta["title"])).replace("__SUBTITLE__", escape(meta["subtitle"])))
     path.write_text(html)
     (path.parent / "leaflet.js").write_text((_P(__file__).parent / "static" / "leaflet.js").read_text())
@@ -152,14 +159,26 @@ const topo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
   { maxZoom: 17, subdomains: 'abc', attribution: '© OpenTopoMap (CC-BY-SA), © OpenStreetMap contributors' });
 const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   { maxZoom: 19, attribution: '© OpenStreetMap contributors' });
-builtIn.addTo(map); pathLayers.addTo(map); placeLayers.addTo(map);
-L.control.layers({ 'Relief map (built in)': builtIn, 'OpenTopoMap (online)': topo, 'OpenStreetMap (online)': osm },
-  null, { collapsed: true }).addTo(map);
+// Mapbox covers the whole map, so it is the default when a token was set at build time;
+// the built-in relief only covers the hike areas and stays the fallback (offline, or tiles blocked)
+const mbToken = __MAPBOX_TOKEN__;
+const mapbox = mbToken ? L.tileLayer(`https://api.mapbox.com/styles/v1/mapbox/outdoors-v12/tiles/256/{z}/{x}/{y}?access_token=${mbToken}`,
+  { tileSize: 256, maxZoom: 18, attribution: '© Mapbox © OpenStreetMap contributors' }) : null;
+const showOverlays = () => { const on = map.hasLayer(builtIn); [pathLayers, placeLayers].forEach(l => on ? l.addTo(map) : map.removeLayer(l)); };
+if (mapbox) {
+  let mbOk = 0, mbErr = 0;
+  mapbox.on('tileload', () => mbOk++);
+  mapbox.on('tileerror', () => {
+    if (!mbOk && ++mbErr >= 3 && map.hasLayer(mapbox)) { map.removeLayer(mapbox); builtIn.addTo(map); showOverlays(); }
+  });
+}
+(mapbox || builtIn).addTo(map); pathLayers.addTo(map); placeLayers.addTo(map); showOverlays();
+const bases = {};
+if (mapbox) bases['Mapbox outdoors'] = mapbox;
+Object.assign(bases, { 'Relief map (built in)': builtIn, 'OpenTopoMap (online)': topo, 'OpenStreetMap (online)': osm });
+L.control.layers(bases, null, { collapsed: true }).addTo(map);
 map.attributionControl.addAttribution(attrib);
-map.on('baselayerchange', e => {
-  const on = e.layer === builtIn;
-  [pathLayers, placeLayers].forEach(l => on ? l.addTo(map) : map.removeLayer(l));
-});
+map.on('baselayerchange', showOverlays);
 
 window.HH_AREA = d => {
   const u = L.layerGroup(), g = [];
