@@ -21,6 +21,7 @@ from .graph import Net
 from .output import bundle_index, slug, write_gpx, write_index
 from .route import metrics
 from . import scenery
+from .scan import auto_hotspots, check, detect
 from .search import Searcher
 from .select import cells_of, pick
 
@@ -228,6 +229,9 @@ def run(cfg_path, only=None):
     out_dir = base / cfg["out_dir"]
     cache_dir.mkdir(exist_ok=True)
     out_dir.mkdir(exist_ok=True)
+    if cfg.get("auto_hotspots"):
+        # areas found from the terrain come first; hand-written ones may be added after them
+        cfg["hotspots"] = auto_hotspots(cfg, base, cache_dir) + cfg.get("hotspots", [])
     workers = cfg["search"]["workers"] or os.cpu_count()
     pool_path = cache_dir / "candidates.pkl"
     # loops are stored per area *and* settings fingerprint, so several profiles
@@ -433,6 +437,25 @@ def fetch(cfg_path):
     print("done")
 
 
+def scan_areas(cfg_path):
+    """Print the automatically found areas, and how the hand-picked ones (if the profile
+    lists them under auto_hotspots.reference) would have fared against them."""
+    cfg = load_cfg(cfg_path)
+    base = Path(cfg_path).resolve().parent
+    cache_dir = base / cfg["cache_dir"]
+    cache_dir.mkdir(exist_ok=True)
+    hot, info = detect(cfg, base, cache_dir)
+    print(f"{len(hot)} areas; grid {info['grid']}, {info['eligible_cells']} eligible cells")
+    for h in hot:
+        print(f"  {h['relief_m']:>4} m  {h['lat']:.3f} {h['lon']:.3f}  "
+              f"station {h['station_km']} km  home {h['home_km']} km  {h['name']}")
+    ref = cfg.get("auto_hotspots", {}).get("reference", [])
+    if ref:
+        print("hand-picked areas:")
+        for name, km, found in check(hot, ref):
+            print(f"  {'found' if found else 'MISSED':6} {name} (nearest centre {km:.1f} km)")
+
+
 def main():
     ap = argparse.ArgumentParser(prog="hillhike")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -441,6 +464,8 @@ def main():
     r = sub.add_parser("run")
     r.add_argument("--config", default="config.yaml")
     r.add_argument("--only", help="only hotspots whose name contains this text")
+    sn = sub.add_parser("scan", help="list the hilly areas found from the terrain")
+    sn.add_argument("--config", default="london.yaml")
     sc = sub.add_parser("score")
     sc.add_argument("gpx")
     sc.add_argument("--config", default="config.yaml")
@@ -449,6 +474,8 @@ def main():
         fetch(a.config)
     elif a.cmd == "run":
         run(a.config, a.only)
+    elif a.cmd == "scan":
+        scan_areas(a.config)
     else:
         score_gpx(a.config, a.gpx)
 
