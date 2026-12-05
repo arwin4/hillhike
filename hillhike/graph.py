@@ -7,6 +7,7 @@ from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
 from .geo import resample
+from .scenery import inside_mask
 
 PAVED = {"asphalt", "paved", "concrete", "concrete:plates", "concrete:lanes",
          "paving_stones", "paving_stones:30", "sett", "cobblestone",
@@ -116,7 +117,7 @@ class Net:
         self.wayid.append(wid)
 
     @classmethod
-    def build(cls, ways, proj, dem, weights):
+    def build(cls, ways, proj, dem, weights, scenic=()):
         net = cls(proj)
         kept = []
         for w in ways:
@@ -143,10 +144,10 @@ class Net:
                     if i > start:
                         net._add(nodes[start], nodes[i], xy[start:i + 1], paved, sf, w["id"], pairs)
                     start = i
-        net._finish(dem)
+        net._finish(dem, scenic)
         return net
 
-    def _finish(self, dem):
+    def _finish(self, dem, scenic=()):
         self.nx = np.array(self.nx)
         self.ny = np.array(self.ny)
         self.ea = np.array(self.ea)
@@ -163,6 +164,11 @@ class Net:
         allxy = np.vstack(sxy)
         lat, lon = self.proj.inv(allxy[:, 0], allxy[:, 1])
         ele = np.asarray(dem.sample(lat, lon), dtype=float)
+        # share of each edge inside woods, heath, water or nature reserves (see scenery.py)
+        inside = inside_mask(lon, lat, scenic).astype(float)
+        owner_all = np.concatenate(owner)
+        counts = np.bincount(owner_all, minlength=len(self.ea))
+        self.escen = np.bincount(owner_all, weights=inside, minlength=len(self.ea)) / np.maximum(counts, 1)
         if np.isnan(ele).all():
             raise RuntimeError("DEM returned no data for this area")
         # fill gaps (e.g. water, bridges) by interpolation along the sample order

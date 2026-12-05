@@ -25,16 +25,18 @@ SciPy's Dijkstra.
 3. **Construction** (`search.py`, `construct`). A random circle through the start; 3–5 waypoints on
    it, each snapped to one of the highest nearby junctions; legs routed in sequence. The routing
    cost per metre is the surface factor divided by a bonus for relief (climb plus descent, since
-   a loop descends as much as it climbs). Edges already used are made 200× more expensive, a
-   soft ban, so a leg never fails outright. Edges next to the loop so far cost 4× more.
+   a loop descends as much as it climbs), and is cut by `search.scenery_discount` for the share
+   of an edge inside woods, heath, water or nature reserves. Edges already used are made 200× more
+   expensive, a soft ban, so a leg never fails outright. Edges next to the loop so far cost 4× more.
 4. **Improvement** (`improve`). Repeatedly cut a random stretch of 0.6–3.5 km and rebuild it,
    keeping the change only if the score improves. Three kinds of rebuild:
    1. a detour through a high junction to one side,
    2. a direct reroute,
    3. the GRASP detour described below.
 5. **Score** (`route.py`): climbing − 18 m per km − 0.5 per metre alongside an earlier part of
-   the loop − 40 per repeated summit, with soft penalties for breaking the hard rules during the
-   search. A loop is listed only if it meets the hard rules exactly.
+   the loop − 0.15 per metre running 40–100 m beside one − 40 per repeated summit + 5 m per km
+   through scenery, with soft penalties for breaking the hard rules during the search. A loop is
+   listed only if it meets the hard rules exactly.
 6. **Selection** (`select.py`): greedy by score, with a cap per area, one loop per area per length
    band, and at most 25% overlap with any loop already picked.
 
@@ -47,6 +49,13 @@ SciPy's Dijkstra.
    along the loop, counting only runs longer than 150 m, so plain crossings are free.
 3. **Repeated summit**: climbs of at least 8 m whose top lies within 150 m of an earlier climb's
    top.
+4. **Parallel path**: the same test as "alongside" with an outer radius of 100 m, leaving out what is
+   already within 40 m. This catches a return leg on a path next to the outbound one, which a plain
+   crossing does not do. On the nine London pilot loops it flags five, at 150–500 m each.
+5. **Scenery**: the share of each edge's 5 m samples inside OSM woods (`landuse=forest`,
+   `natural=wood`), heath, water, or `leisure=nature_reserve`, from the same extracts as the
+   paths. Scenic km is that share times length. Where a city's hills are open farmland, this term
+   is near zero, so it only ranks loops; it cannot make a poor loop feasible.
 
 ## Calibration
 
@@ -103,8 +112,13 @@ C++) would help further, but is only worth it for on-demand search.
 
 ## Ideas not done
 
-1. A **curviness** or **scenery** term in the score, for example forest share, viewpoints or
-   distance to roads.
-2. Catching **parallel paths 40–100 m apart** without penalising legitimate near passes.
-3. **Automatic hotspot discovery** from relief instead of a hand-written list.
+1. A **curviness** term, and scenery from viewpoints or distance to busy roads (scenery so far is
+   woods, heath and water only).
+2. ~~**Catching parallel paths 40–100 m apart**~~ (done, see "Parallel path" above).
+3. ~~**Automatic hotspot discovery**~~ (done, `hillhike/scan.py`): relief on a 250 m grid of OS
+   Terrain 50, peaks picked greedily, kept if a railway station is within 8 km and the peak is
+   within 65 km of home. On London it finds four of the five hand-picked areas; Chequers is
+   missed (2 km relief 78 m, below the 90 m threshold) and its Buckinghamshire extract is not
+   in the project files, so its stations are unseen. Terrain 50 is used for detection because it
+   needs no rate-limited service; the search itself still uses the EA 2 m data.
 4. **Reusing the full GRASP construction** for the first loop, not just for rebuilds.
