@@ -45,3 +45,16 @@ def test_bundle_inlines_every_sibling_file(tmp_path, monkeypatch):
     assert '<script src="' not in html
     assert "data:image/jpeg;base64," in html
     assert html.count("</script>") == html.count("<script")  # the payload's </script> is escaped
+
+
+def test_font_css_embeds_both_klima_weights_unmodified():
+    import base64
+    from hillhike.output import font_css
+    from pathlib import Path
+    css = font_css()
+    assert css.count("@font-face") == 2
+    for weight, name in ((400, "regular"), (700, "bold")):
+        assert f"font-weight:{weight}" in css
+        raw = (Path(__file__).resolve().parent.parent / "hillhike" / "static" / "fonts" / f"klima-{name}-web.woff2").read_bytes()
+        assert raw[:4] == b"wOF2"
+        assert base64.b64encode(raw).decode() in css
