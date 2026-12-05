@@ -26,7 +26,8 @@ margin_km: 7
 # reports whether each one is still found. Lower min_relief_m to find more areas.
 auto_hotspots:
   region: [50.85, -1.00, 52.00, 0.90]   # south, west, north, east: where to look
-  dem: [ea, os50]                       # elevation for the search; detection uses OS Terrain 50
+  dem: [os50]                           # elevation for the search (EA 2 m rate-limits the cloud run with HTTP 429; ea,os50 would retry for hours)
+  # dem: [ea, os50]                     # the first choice where EA answers; detection always uses OS Terrain 50
   radius_km: 5                          # each area is a disc of this radius around its peak
   min_relief_m: 90                      # hill strength needed (mean height range, see scan.py)
   max_home_km: 65                       # straight-line limit from Charing Cross

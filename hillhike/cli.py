@@ -195,9 +195,19 @@ def _work(args):
     return res
 
 
+def _extracts(cfg, base):
+    """The configured .osm.pbf extracts that are on disk. A missing one is skipped with a note
+    (scan.py says so too): its roads and land cover are simply not read."""
+    files = [base / f for f in cfg.get("pbf_files", [])]
+    missing = [f.name for f in files if not f.exists()]
+    if missing:
+        print(f"  note: skipping missing map extract(s): {', '.join(missing)}")
+    return [f for f in files if f.exists()]
+
+
 def extract_pbf(cfg, base, cache_dir):
     """If .osm.pbf extracts are configured, read paths and starts for all hotspots in one pass."""
-    files = [base / f for f in cfg.get("pbf_files", [])]
+    files = _extracts(cfg, base)
     if not files:
         return
     todo = {area_key(h, cfg): (bbox_around(h["lat"], h["lon"], h["r_km"] + margin_km(cfg)),
@@ -306,7 +316,7 @@ def write_basemap(cfg, chosen, out_dir):
         dlat = pad * KM_LAT
         dlon = pad / (111.32 * math.cos(math.radians((s + n) / 2)))
         bounds[k] = (round(s - dlat, 4), round(w - dlon, 4), round(n + dlat, 4), round(e + dlon, 4))
-    files = [base / f for f in cfg.get("pbf_files", [])]
+    files = _extracts(cfg, base)
     print("Building background map...")
     cover = basemap.extract_cover(files, bounds, cache_dir / "landcover.json") if files else {}
     hot = {slug(h["name"]): h for h in cfg["hotspots"]}
@@ -407,7 +417,11 @@ def score_gpx(cfg_path, path):
     # scenery: use the cached woods/heath/water areas of the first hotspot that covers the route
     lat0, lon0 = float(lat.mean()), float(lon.mean())
     base = Path(cfg_path).resolve().parent / cfg["cache_dir"]
-    for h in cfg["hotspots"]:
+    if cfg.get("auto_hotspots"):
+        # the same areas run() uses; scan results are cached, so this is quick after a run
+        root = Path(cfg_path).resolve().parent
+        cfg["hotspots"] = auto_hotspots(cfg, root, base) + cfg.get("hotspots", [])
+    for h in cfg.get("hotspots", []):
         if abs(h["lat"] - lat0) < 0.12 and abs(h["lon"] - lon0) < 0.2:
             polys = scenery.load_polygons(base / f"scenic_{area_key(h, cfg)}.json")
             if polys:

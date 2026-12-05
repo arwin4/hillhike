@@ -214,6 +214,9 @@ class Searcher:
                 return None
             used += self.edges_of(seg)
             route += seg[1:]
+        # every waypoint snapped to the start node: nothing to walk (and no edges to measure)
+        if len(route) < 2:
+            return None
         return route
 
     # ---- improvement -------------------------------------------------------------
