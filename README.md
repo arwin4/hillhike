@@ -76,7 +76,9 @@ All settings are in `config.yaml`, with a comment on each. The groups:
 4. **`metrics`**: how climbing, "alongside", "parallel path" (`parallel_radius_m`) and "same
    summit" are measured. `search.scenery_discount` makes the router prefer scenic edges.
 5. **`surface_weights`**: how strongly the router prefers unpaved paths.
-6. **`search`**: how much effort goes into each area.
+6. **`search`**: how much effort goes into each area. `search.grasp_construct` (off by default)
+   builds the first loop with GRASP legs as well; `scripts/bench_grasp.py` compares it with the
+   default on the same starts and seeds.
 7. **`selection`**: how the final list is picked from all loops found.
 8. **Map background** (environment, not `config.yaml`): set `HILLHIKE_MAPBOX_TOKEN` to a Mapbox public
    (`pk.`) token when running `python -m hillhike run`. The overview page then uses Mapbox outdoors tiles

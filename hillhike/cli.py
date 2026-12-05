@@ -90,8 +90,11 @@ def net_path(h, cfg, cache_dir):
 
 def search_fp(h, cfg):
     """Fingerprint of everything that affects the loops found in one area."""
+    search = cfg["search"]
+    if not search.get("grasp_construct", False):   # only when on, so existing caches keep their keys
+        search = {k: v for k, v in search.items() if k != "grasp_construct"}
     return _h([net_path(h, cfg, Path(".")).name, cfg["constraints"], cfg["score"],
-               cfg["search"], cfg["metrics"]])
+               search, cfg["metrics"]])
 
 
 # ---- per-hotspot preparation ----------------------------------------------------
