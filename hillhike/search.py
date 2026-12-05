@@ -273,6 +273,10 @@ class Searcher:
                 if seg is None:
                     continue
             new = route[:i] + seg + route[j + 1:]
+            if len(new) < 2:
+                # A splice that leaves one node has no edges to measure (it crashed the
+                # London run in route_geometry); it can't be a loop, so skip it.
+                continue
             mt2, reuse2, sc2, _, _ = evaluate(net, new, self.cfg)
             sc2 -= self._len_pen(mt2, target_m)
             if sc2 > best:

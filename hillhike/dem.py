@@ -1,9 +1,11 @@
-"""Elevation from WCS services (AHN for the Netherlands, DGM for North Rhine-Westphalia).
+"""Elevation: WCS services (AHN for the Netherlands, DGM for North Rhine-Westphalia,
+the Environment Agency's LIDAR composite for England) and OS Terrain 50 for Great Britain.
 
-Tiles are requested on a fixed grid in the service's own CRS, downsampled
+WCS tiles are requested on a fixed grid in the service's own CRS, downsampled
 server-side where the service supports it, and cached as .npy files.
 """
 import io
+import zipfile
 import logging
 import math
 import re
@@ -31,7 +33,44 @@ PROVIDERS = {
         "coverage_hint": "dgm",
         "native_res": 1.0,
     },
+    # England: EA LIDAR composite DTM (bare earth, open licence). The 2 m composite is
+    # used rather than the 1 m one because 5 m samples are enough (docs/design.md) and
+    # it halves the work if the server refuses to downsample.
+    "ea": {
+        "url": "https://environment.data.gov.uk/spatialdata/lidar-composite-digital-terrain-model-dtm-2m/wcs",
+        "epsg": 27700,
+        "coverage_hint": "dtm",
+        "native_res": 2.0,
+    },
+    "ea1m": {
+        "url": "https://environment.data.gov.uk/spatialdata/lidar-composite-digital-terrain-model-dtm-1m/wcs",
+        "epsg": 27700,
+        "coverage_hint": "dtm",
+        "native_res": 1.0,
+    },
 }
+
+# Credits shown on the overview page, per provider.
+CREDITS = {
+    "ahn": "AHN", "nrw": "Geobasis NRW",
+    "ea": "Environment Agency LIDAR (OGL)", "ea1m": "Environment Agency LIDAR (OGL)",
+    "os50": "OS Terrain 50 © Crown copyright",
+}
+
+
+# Sources that gave up during this process (rate limits). Rasters are made per hotspot,
+# so this is what stops every hotspot from waiting out the same retries again.
+UNAVAILABLE = set()
+
+
+def make_raster(name, cache_dir, res=5.0):
+    """The raster for one provider name as used in config.yaml (`dem:` lists)."""
+    if name == "os50":
+        r = Terrain50Raster(cache_dir)
+    else:
+        r = WCSRaster(name, cache_dir, res=res)
+    r.failed = name in UNAVAILABLE
+    return r
 
 logging.getLogger("tifffile").setLevel(logging.ERROR)
 
@@ -39,6 +78,9 @@ AXIS_LABEL_PAIRS = [("x", "y"), ("X", "Y"), ("E", "N"), ("Long", "Lat")]
 
 
 class WCSRaster:
+    pause_s = 1.0       # seconds between requests to the same service
+    failed = False      # set by DEM when the service stays unavailable for this run
+
     def __init__(self, name, cache_dir, res=5.0, tile_m=2000.0):
         p = PROVIDERS[name]
         self.name = name
@@ -59,14 +101,23 @@ class WCSRaster:
 
     # ---- service discovery -------------------------------------------------
     def _get(self, params, timeout=120):
-        for attempt in range(4):
+        # Rate limits (429) and server errors are retried with a long back-off. They must
+        # not reach _read, which would read them as "no data here" and cache empty tiles.
+        for attempt in range(6):
             try:
                 r = requests.get(self.url, params=params, timeout=timeout,
                                  headers={"User-Agent": USER_AGENT})
+                if r.status_code == 429 or r.status_code >= 500:
+                    print(f"  [{self.name}] HTTP {r.status_code}, waiting before retry")
+                    time.sleep(30 * (attempt + 1))
+                    continue
+                # A short pause between requests keeps a 169-tile area under the
+                # services' rate limits (the EA service answered 429 after a burst).
+                time.sleep(self.pause_s)
                 return r
             except requests.RequestException:
                 time.sleep(5 * (attempt + 1))
-        raise RuntimeError(f"{self.name}: service unreachable")
+        raise RuntimeError(f"{self.name}: service unreachable or rate-limited")
 
     def _discover(self):
         if self.coverage:
@@ -165,6 +216,9 @@ class WCSRaster:
             p = self._tile_path(i, j)
             if p.exists():
                 a = np.load(p)
+            elif self.failed:
+                # The service gave up earlier in this run: leave the tile empty, not cached.
+                return np.full((self.n, self.n), np.nan, np.float32)
             else:
                 a = self._fetch_tile(i, j)
                 np.save(p, a)
@@ -213,6 +267,97 @@ class WCSRaster:
         return out
 
 
+OS_DOWNLOADS = "https://api.os.uk/downloads/v1/products/Terrain50/downloads"
+
+
+def os_tile_name(e, n):
+    """OS National Grid 10 km square name, e.g. 'tq15', for easting/northing in metres."""
+    e100, n100 = int(e // 100000), int(n // 100000)
+    l1 = (19 - n100) - (19 - n100) % 5 + (e100 + 10) // 5
+    l2 = (19 - n100) * 5 % 25 + e100 % 5
+    l1 += l1 > 7     # the grid alphabet skips I
+    l2 += l2 > 7
+    return f"{chr(97 + l1)}{chr(97 + l2)}{int(e % 100000) // 10000}{int(n % 100000) // 10000}"
+
+
+class Terrain50Raster(WCSRaster):
+    """OS Terrain 50 (50 m, Great Britain, open data): the fallback where the laser
+    composite has gaps. The whole of GB is one ~160 MB zip of nested per-10 km zips with
+    ASCII grids, downloaded once; tiles are read from it on demand."""
+
+    def __init__(self, cache_dir):
+        self.name = "os50"
+        self.epsg = 27700
+        self.tile_m = 10000.0
+        self.res = 50.0
+        self.n = 200
+        self.dir = Path(cache_dir) / "dem_os50"
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.to_crs = Transformer.from_crs(4326, self.epsg, always_xy=True)
+        self.tiles = {}
+        self._zip = None
+        self._index = None
+
+    def _archive(self):
+        if self._zip is not None:
+            return self._zip
+        path = self.dir / "terrain50_gb_asc.zip"
+        if not path.exists():
+            r = requests.get(OS_DOWNLOADS, timeout=60, headers={"User-Agent": USER_AGENT})
+            r.raise_for_status()
+            files = [f for f in r.json() if f.get("area") == "GB" and "ASCII" in f.get("format", "")]
+            if not files:
+                raise RuntimeError("os50: no ASCII grid download listed by the OS Downloads API")
+            print(f"  [os50] downloading OS Terrain 50 ({files[0].get('size', 0) // 2**20} MB, once)")
+            tmp = path.with_suffix(".part")
+            with requests.get(files[0]["url"], stream=True, timeout=120,
+                              headers={"User-Agent": USER_AGENT}) as d:
+                d.raise_for_status()
+                with open(tmp, "wb") as f:
+                    for chunk in d.iter_content(1 << 20):
+                        f.write(chunk)
+            tmp.rename(path)
+        self._zip = zipfile.ZipFile(path)
+        self._index = {}
+        for nm in self._zip.namelist():
+            base = nm.rsplit("/", 1)[-1].lower()
+            if base.endswith(".zip"):
+                self._index[base.split("_")[0]] = nm
+        return self._zip
+
+    def _fetch_tile(self, i, j):
+        nan = np.full((self.n, self.n), np.nan, np.float32)
+        z = self._archive()
+        inner = self._index.get(os_tile_name(i * self.tile_m + 1, j * self.tile_m + 1))
+        if inner is None:
+            return nan          # sea, or outside GB
+        with zipfile.ZipFile(io.BytesIO(z.read(inner))) as iz:
+            asc = [m for m in iz.namelist() if m.lower().endswith(".asc")]
+            if not asc:
+                return nan
+            return read_asc(iz.read(asc[0]).decode("ascii"), self.n)
+
+
+def read_asc(text, n):
+    """ESRI ASCII grid to an (n, n) float32 array, row 0 at the north edge."""
+    lines = text.splitlines()
+    head, k = {}, 0
+    while k < len(lines) and lines[k].split() and lines[k].split()[0].replace("_", "").isalpha():
+        key, val = lines[k].split()[:2]
+        head[key.lower()] = float(val)
+        k += 1
+    a = np.array(" ".join(lines[k:]).split(), dtype=np.float32)
+    rows, cols = int(head["nrows"]), int(head["ncols"])
+    a = a[:rows * cols].reshape(rows, cols)
+    if "nodata_value" in head:
+        a[a == head["nodata_value"]] = np.nan
+    if a.shape != (n, n):
+        out = np.full((n, n), np.nan, np.float32)
+        out[:min(n, rows), :min(n, cols)] = a[:n, :n]
+        a = out
+    return a
+
+
 class DEM:
     """Tries each raster in order, using the first non-NaN value."""
 
@@ -221,7 +366,16 @@ class DEM:
 
     def ensure_bbox(self, bbox, budget=None):
         for r in self.rasters:
-            r.ensure_bbox(bbox, budget)
+            if r.failed:
+                continue
+            try:
+                r.ensure_bbox(bbox, budget)
+            except RuntimeError as e:
+                # A rate-limited or unreachable service must not stop the run: the
+                # next source in the list (e.g. OS Terrain 50) covers the gap.
+                print(f"  [{r.name}] unavailable for this run, using the next source: {e}")
+                r.failed = True
+                UNAVAILABLE.add(r.name)
 
     def sample(self, lat, lon):
         out = None
