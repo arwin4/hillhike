@@ -18,7 +18,7 @@ from . import osm
 from .dem import DEM, make_raster
 from .geo import LocalProj, haversine, resample
 from .graph import Net
-from .output import slug, write_gpx, write_index
+from .output import bundle_index, slug, write_gpx, write_index
 from .route import metrics
 from .search import Searcher
 from .select import cells_of, pick
@@ -359,6 +359,7 @@ def export(cfg, pool_all, out_dir):
         "title": cfg.get("title", "Hilly loops"),
         "subtitle": (f"{c['min_km']:g}–{c['max_km']:g} km loops, at most {c['max_paved_frac'] * 100:g}% paved, "
                      "no section walked twice. Numbers rank the loops by score and match the pins on the map.")})
+    bundle_index(out_dir / "index.html")  # one file to open anywhere, phones included
     print(f"\nWrote {len(chosen)} routes to {out_dir}")
     for r in index:
         print(f"  {r['file']}  {r['gain_per_km']:.0f} m/km, {r['paved_frac'] * 100:.0f}% paved, {r['start']}")
