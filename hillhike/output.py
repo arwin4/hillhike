@@ -54,6 +54,8 @@ def write_index(path, routes, meta=None):
     if token and not re.fullmatch(r"pk\.[A-Za-z0-9._-]+", token):
         raise ValueError("HILLHIKE_MAPBOX_TOKEN must be a public token (pk.…), not a secret one")
     html = (INDEX_HTML.replace("__LEAFLET_CSS__", css).replace("__FONT_CSS__", font)
+            .replace("__RELIEF_TEXT__", escape(meta.get("relief_source", "AHN and NRW")))
+            .replace("__RELIEF__", escape("Relief: " + meta.get("relief_source", "AHN, Geobasis NRW")))
             .replace("__MAPBOX_TOKEN__", json.dumps(token))
             .replace("__TITLE__", escape(meta["title"])).replace("__SUBTITLE__", escape(meta["subtitle"])))
     path.write_text(html)
@@ -158,13 +160,15 @@ header p{margin:0;color:var(--mute);font-size:14px;line-height:19px}
 .pick-list i{width:12px;height:12px;border-radius:50%;flex:none}
 .leaflet-container.hh-hit{cursor:pointer}
 .leaflet-container{font:inherit}
+.leaflet-control-attribution{font-size:10px!important;line-height:13px!important;max-width:64%;background:rgba(255,255,255,.75)!important;padding:1px 4px}
+@media (max-width:600px){.leaflet-control-attribution{max-width:70%}}
 .leaflet-control-layers-toggle{background-image:none!important;width:auto!important;height:auto!important;padding:8px 12px;font-size:13px;color:var(--ink);text-decoration:none}
 .leaflet-control-layers-toggle::after{content:"Background"}
 @media(max-width:700px){body{grid-template-columns:1fr;grid-template-rows:48dvh minmax(0,1fr)}#map{grid-row:1}#side{grid-row:2;border:0}}
 </style></head><body>
 <div id="side"><a class="brand" href="../" aria-label="Too Flat home"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M2 22 L10 10 L15 17 L19 12 L26 22 Z" fill="#1E2B22"></path><circle cx="21" cy="7" r="3" fill="#E9A23B"></circle></svg>Too Flat</a><header><h1>__TITLE__</h1>
 <p>__SUBTITLE__
-Background: relief from AHN/NRW elevation data, land cover and paths from OpenStreetMap
+Background: relief from __RELIEF_TEXT__ elevation data, land cover and paths from OpenStreetMap
 (brown dashes unpaved, grey paved). Paths appear when you zoom in.</p></header>
 <details class="fbox" open><summary>Filters</summary>
 <form class="flt" id="flt" onsubmit="return false">
@@ -198,7 +202,7 @@ const asset = p => bundled[p] || p;
 const loadJs = p => { const s = document.createElement('script');
   if (bundled[p]) s.textContent = bundled[p]; else s.src = p; document.head.appendChild(s); };
 const map = L.map('map', { preferCanvas: true, zoomSnap: 0.5 });
-map.attributionControl.addAttribution('Font: Klima by Matthew Hinders-Anderson, CC BY-NC-ND 4.0');
+map.attributionControl.addAttribution('Klima © M. Hinders-Anderson, CC BY-NC-ND 4.0');
 const canvas = L.canvas({ padding: 0.3 });
 
 // ---- background layers ----
@@ -208,7 +212,7 @@ const loaded = {}, pathLayers = L.layerGroup(), placeLayers = L.layerGroup();
 for (const [k, b] of Object.entries(areas)) {
   L.imageOverlay(asset(`basemap/${k}.jpg`), b, { opacity: 1, interactive: false }).addTo(builtIn);
 }
-const attrib = 'Relief: AHN, Geobasis NRW · Map data © OpenStreetMap contributors';
+const attrib = '__RELIEF__ · Map data © OpenStreetMap contributors';
 builtIn.getAttribution = () => attrib;
 const topo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
   { maxZoom: 17, subdomains: 'abc', attribution: '© OpenTopoMap (CC-BY-SA), © OpenStreetMap contributors' });
