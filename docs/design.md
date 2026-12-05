@@ -106,5 +106,10 @@ C++) would help further, but is only worth it for on-demand search.
 1. A **curviness** or **scenery** term in the score, for example forest share, viewpoints or
    distance to roads.
 2. Catching **parallel paths 40–100 m apart** without penalising legitimate near passes.
-3. **Automatic hotspot discovery** from relief instead of a hand-written list.
+3. ~~**Automatic hotspot discovery**~~ (done, `hillhike/scan.py`): relief on a 250 m grid of OS
+   Terrain 50, peaks picked greedily, kept if a railway station is within 8 km and the peak is
+   within 65 km of home. On London it finds four of the five hand-picked areas; Chequers is
+   missed (2 km relief 78 m, below the 90 m threshold) and its Buckinghamshire extract is not
+   in the project files, so its stations are unseen. Terrain 50 is used for detection because it
+   needs no rate-limited service; the search itself still uses the EA 2 m data.
 4. **Reusing the full GRASP construction** for the first loop, not just for rebuilds.

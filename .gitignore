@@ -6,3 +6,4 @@ out_*/
 __pycache__/
 .venv/
 config_test*.yaml
+cache_*/
