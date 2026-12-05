@@ -5,6 +5,7 @@ home: {lat: 51.9850, lon: 5.8987}     # Arnhem Centraal, for the record only (dr
 cache_dir: cache_twoday
 out_dir: out_twoday
 drive_times: false                    # candidate areas are picked by straight-line distance instead
+max_drive_min: null                   # no drive-time limit (drive_times is off)
 geofabrik:
   europe/netherlands/limburg: data/limburg.osm.pbf
   europe/germany/nordrhein-westfalen/koeln-regbez: data/koeln-regbez.osm.pbf
