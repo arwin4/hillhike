@@ -1,6 +1,7 @@
 # London pilot profile: loops from central London out to the Chilterns, the North Downs and
-# the Surrey Hills. Run: python -m hillhike run --config london.yaml --only Box
-# Needs the England extract and the EA/OS elevation services to be reachable.
+# the Surrey Hills.
+# Areas are found from the terrain (see auto_hotspots below). Try one: --only Tring
+# Needs the England extracts and the EA/OS elevation services to be reachable.
 title: Hilly loops near London
 home: {lat: 51.5080, lon: -0.1247}      # Charing Cross; distances are measured from here
 max_drive_min: null                     # no drive limit: the OSRM drive times are not used for the UK
@@ -20,12 +21,25 @@ pbf_files:
   - data/buckinghamshire.osm.pbf
   - data/hertfordshire.osm.pbf
 margin_km: 7
-hotspots:
-  - {name: Box Hill / Surrey Hills,    lat: 51.251, lon: -0.322, r_km: 5, dem: [ea, os50], max_drive_min: null}
-  - {name: Leith Hill / Holmbury,      lat: 51.168, lon: -0.354, r_km: 5, dem: [ea, os50], max_drive_min: null}
-  - {name: Chilterns / Ivinghoe,       lat: 51.863, lon: -0.636, r_km: 5, dem: [ea, os50], max_drive_min: null}
-  - {name: Chilterns / Chequers,       lat: 51.708, lon: -0.775, r_km: 5, dem: [ea, os50], max_drive_min: null}
-  - {name: North Downs / Westerham,    lat: 51.267, lon: 0.080, r_km: 5, dem: [ea, os50], max_drive_min: null}
+# Hilly areas are found from the terrain (hillhike/scan.py), not listed by hand. The
+# reference list is the five areas picked by hand before that; `scan --config london.yaml`
+# reports whether each one is still found. Lower min_relief_m to find more areas.
+auto_hotspots:
+  region: [50.85, -1.00, 52.00, 0.90]   # south, west, north, east: where to look
+  dem: [ea, os50]                       # elevation for the search; detection uses OS Terrain 50
+  radius_km: 5                          # each area is a disc of this radius around its peak
+  min_relief_m: 90                      # hill strength needed (mean height range, see scan.py)
+  max_home_km: 65                       # straight-line limit from Charing Cross
+  station_within_km: 8                  # a railway station this close to the peak is the way in
+  suppress_km: 8                        # peaks closer than this to a chosen one are skipped
+  max_count: 16                         # the strongest areas only (the search takes time per area)
+  reference:
+    - {name: Box Hill / Surrey Hills,    lat: 51.251, lon: -0.322}
+    - {name: Leith Hill / Holmbury,      lat: 51.168, lon: -0.354}
+    - {name: Chilterns / Ivinghoe,       lat: 51.863, lon: -0.636}
+    - {name: Chilterns / Chequers,       lat: 51.708, lon: -0.775}
+    - {name: North Downs / Westerham,    lat: 51.267, lon: 0.080}
+
 dem_resolution_m: 5
 constraints: {min_km: 15, max_km: 30, max_paved_frac: 0.10}
 
