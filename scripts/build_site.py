@@ -83,7 +83,7 @@ for name, title in PAGES.items():
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         shutil.copytree(src / "basemap", tmp / "basemap")
-        shutil.copytree(src / "gpx", tmp / "gpx")
+        shutil.copytree(src / "gpx", tmp / "gpx") if (src / "gpx").exists() else (tmp / "gpx").mkdir()
         shutil.copy(src / "leaflet.js", tmp / "leaflet.js")
         index = tmp / "index.html"
         write_index(index, routes, {"title": title, "subtitle": ""})
