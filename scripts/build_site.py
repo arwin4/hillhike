@@ -15,17 +15,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from hillhike.output import bundle_index, write_index  # noqa: E402
+from hillhike.output import bundle_index, font_css, write_index  # noqa: E402
 
 LANDING = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Too Flat · hilly loops</title>
 <style>
+__FONT_CSS__
 /* Too Flat, "Ink and sun". Deliberately plain for now; the landing page gets its own design later. */
 :root{color-scheme:light;--bg:#F7F8FA;--surface:#FFFFFF;--line:#DFE2E6;--ink:#1E2B22;--ink2:#44484F;--sun:#E9A23B;--sunink:#A65F12}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/22px Clima,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100dvh;display:flex;flex-direction:column}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/22px Klima,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100dvh;display:flex;flex-direction:column}
 .brand{display:flex;align-items:center;gap:10px;height:64px;padding:0 20px;background:var(--surface);border-bottom:1px solid var(--line);font-size:20px;font-weight:700;color:var(--ink);text-decoration:none}
 main{flex:1;width:100%;max-width:640px;margin:0 auto;padding:40px 20px 56px;display:flex;flex-direction:column;gap:20px}
 h1{margin:0;font-size:32px;line-height:38px;font-weight:700;letter-spacing:-.015em}
@@ -36,6 +37,7 @@ a.card:hover{border-color:var(--ink)}
 .card b{display:block;font-size:19px;line-height:24px}
 .card span{display:block;font-size:14px;line-height:19px;color:var(--ink2)}
 .go{flex:none;min-height:40px;display:inline-flex;align-items:center;padding:8px 16px;border-radius:20px;background:var(--sun);color:var(--ink);font-weight:700}
+.credit{font-size:13px;line-height:18px;color:var(--ink2)}
 .soon{flex:none;font-size:14px;font-weight:700;color:var(--sunink)}
 a:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 </style></head><body>
@@ -46,6 +48,7 @@ a:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 <ul>
 __CARDS__
 </ul>
+<p class="credit">Type: Klima by Matthew Hinders-Anderson, CC BY-NC-ND 4.0.</p>
 </main>
 </body></html>
 """
@@ -62,7 +65,7 @@ def write_landing(site, pages):
         else:
             cards.append(f'<li><div class="card" aria-disabled="true"><div><b>{title}</b>'
                          f'<span>Not built yet</span></div><span class="soon">Coming soon</span></div></li>')
-    (site / "index.html").write_text(LANDING.replace("__CARDS__", "\n".join(cards)))
+    (site / "index.html").write_text(LANDING.replace("__FONT_CSS__", font_css()).replace("__CARDS__", "\n".join(cards)))
     print(f"wrote {site / 'index.html'}")
 
 

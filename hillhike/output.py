@@ -28,10 +28,23 @@ def write_gpx(path, name, desc, lat, lon, ele):
 """)
 
 
+def font_css():
+    """@font-face rules for the bundled Klima webfonts, embedded as base64 so the page stays one
+    file. The files are shipped unmodified (CC BY-NC-ND 4.0, see static/fonts/LICENCE-Klima.md)."""
+    from pathlib import Path as _P
+    rules = []
+    for weight, name in ((400, "regular"), (700, "bold")):
+        data = base64.b64encode((_P(__file__).parent / "static" / "fonts" / f"klima-{name}-web.woff2").read_bytes()).decode()
+        rules.append(f'@font-face{{font-family:Klima;font-style:normal;font-weight:{weight};font-display:swap;'
+                     f'src:url(data:font/woff2;base64,{data}) format("woff2")}}')
+    return "".join(rules)
+
+
 def write_index(path, routes, meta=None):
     meta = meta or {"title": "Hilly loops", "subtitle": ""}
     from pathlib import Path as _P
     css = (_P(__file__).parent / "static" / "leaflet.css").read_text()
+    font = font_css()
     # the route data goes in its own script file: it can be megabytes for a catalogue,
     # and a <script src> loads from disk too, where fetch() would be blocked
     (path.parent / "routes.js").write_text("window.HH_ROUTES=" + json.dumps(routes, separators=(",", ":")) + ";\n")
@@ -40,7 +53,7 @@ def write_index(path, routes, meta=None):
     token = os.environ.get("HILLHIKE_MAPBOX_TOKEN", "").strip()
     if token and not re.fullmatch(r"pk\.[A-Za-z0-9._-]+", token):
         raise ValueError("HILLHIKE_MAPBOX_TOKEN must be a public token (pk.…), not a secret one")
-    html = (INDEX_HTML.replace("__LEAFLET_CSS__", css)
+    html = (INDEX_HTML.replace("__LEAFLET_CSS__", css).replace("__FONT_CSS__", font)
             .replace("__MAPBOX_TOKEN__", json.dumps(token))
             .replace("__TITLE__", escape(meta["title"])).replace("__SUBTITLE__", escape(meta["subtitle"])))
     path.write_text(html)
@@ -76,14 +89,16 @@ INDEX_HTML = r"""<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>
 <style>__LEAFLET_CSS__</style>
+<style>__FONT_CSS__</style>
 <style>
 /* Too Flat, "Ink and sun": ground #F7F8FA, surfaces white, ink #1E2B22, sun #E9A23B used for
-   decoration and fills; sun ink #A65F12 carries text accents (4.9:1 on white). Type: Clima,
-   with the system sans as fallback. Cards 10px, buttons and chips 20px. Single file, phone first. */
+   decoration and fills; sun ink #A65F12 carries text accents (4.9:1 on white). Type: Klima
+   (the family the design calls Clima), with the system sans as fallback. Cards 10px, buttons and chips 20px.
+   Single file, phone first. */
 :root{--bg:#F7F8FA;--surface:#FFFFFF;--subtle:#EEF0F2;--line:#DFE2E6;--edge:#C8CCD2;--ink:#1E2B22;--ink2:#44484F;
   --mute:#5E6268;--sun:#E9A23B;--sunink:#A65F12;--suntint:#FCEFD9;--acc:#A65F12;color-scheme:light}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/21px Clima,system-ui,-apple-system,"Segoe UI",sans-serif;
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/21px Klima,system-ui,-apple-system,"Segoe UI",sans-serif;
   display:grid;grid-template-columns:minmax(0,390px) minmax(0,1fr);height:100dvh}
 #side{overflow:auto;border-right:1px solid var(--line);background:var(--surface)}
 .brand{display:flex;align-items:center;gap:10px;height:64px;padding:0 16px;border-bottom:1px solid var(--line);
@@ -132,9 +147,9 @@ header p{margin:0;color:var(--mute);font-size:14px;line-height:19px}
 .prof{display:none;width:100%;height:56px;margin-top:8px}
 .r.on .prof{display:block}
 .prof path{fill:#F3D9A8;stroke:var(--sunink);stroke-width:1.2}
-.place{font:600 12px/1 Clima,system-ui,sans-serif;color:var(--ink2);text-shadow:0 0 3px #fff,0 0 3px #fff;white-space:nowrap}
+.place{font:600 12px/1 Klima,system-ui,sans-serif;color:var(--ink2);text-shadow:0 0 3px #fff,0 0 3px #fff;white-space:nowrap}
 .place.v{font-size:13px}
-.pin{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;color:#fff;font:700 12px/1 Clima,system-ui,sans-serif;border:2px solid #fff;box-shadow:0 1px 3px #0006;cursor:pointer}
+.pin{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;color:#fff;font:700 12px/1 Klima,system-ui,sans-serif;border:2px solid #fff;box-shadow:0 1px 3px #0006;cursor:pointer}
 .pin.on{transform:scale(1.25)}
 .hh-tip{font-size:13px}
 .pick-list{display:grid;gap:4px;min-width:210px}
@@ -183,6 +198,7 @@ const asset = p => bundled[p] || p;
 const loadJs = p => { const s = document.createElement('script');
   if (bundled[p]) s.textContent = bundled[p]; else s.src = p; document.head.appendChild(s); };
 const map = L.map('map', { preferCanvas: true, zoomSnap: 0.5 });
+map.attributionControl.addAttribution('Font: Klima by Matthew Hinders-Anderson, CC BY-NC-ND 4.0');
 const canvas = L.canvas({ padding: 0.3 });
 
 // ---- background layers ----
