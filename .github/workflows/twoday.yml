@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -46,3 +46,15 @@ jobs:
         with:
           name: two-day-loops
           path: out_twoday/
+
+      - name: Commit the loops to this branch (skip CI, so no new run starts)
+        if: always()
+        run: |
+          mkdir -p two-day-out && cp -r out_twoday/. two-day-out/ 2>/dev/null || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f two-day-out
+          if git diff --cached --quiet; then echo "nothing new"; else
+            git commit -m "Two-day loop outputs from the cloud build [skip ci]"
+            git push origin HEAD:${GITHUB_REF_NAME}
+          fi
