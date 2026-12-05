@@ -161,7 +161,12 @@ header p{margin:0;color:var(--mute);font-size:14px;line-height:19px}
 .leaflet-container.hh-hit{cursor:pointer}
 .leaflet-container{font:inherit}
 .leaflet-control-attribution{font-size:10px!important;line-height:13px!important;max-width:64%;background:rgba(255,255,255,.75)!important;padding:1px 4px}
-@media (max-width:600px){.leaflet-control-attribution{max-width:70%}}
+.hh-attr-btn{display:none;position:absolute;left:8px;bottom:8px;z-index:1000;width:30px;height:30px;border-radius:50%;
+  border:1px solid var(--edge);background:var(--surface);color:var(--ink);font:700 15px/1 Georgia,serif;cursor:pointer;box-shadow:0 1px 3px #0003}
+.hh-attr-btn:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+@media (max-width:600px){.leaflet-control-attribution{max-width:70%}
+  .hh-attr-btn{display:block}
+  .hh-attr-closed .leaflet-control-attribution{font-size:0!important;line-height:0!important;padding:0!important;background:none!important}}
 .leaflet-control-layers-toggle{background-image:none!important;width:auto!important;height:auto!important;padding:8px 12px;font-size:13px;color:var(--ink);text-decoration:none}
 .leaflet-control-layers-toggle::after{content:"Background"}
 @media(max-width:700px){body{grid-template-columns:1fr;grid-template-rows:48dvh minmax(0,1fr)}#map{grid-row:1}#side{grid-row:2;border:0}}
@@ -237,6 +242,17 @@ if (mapbox) bases['Mapbox outdoors'] = mapbox;
 Object.assign(bases, { 'Relief map (built in)': builtIn, 'OpenTopoMap (online)': topo, 'OpenStreetMap (online)': osm });
 L.control.layers(bases, null, { collapsed: true }).addTo(map);
 map.attributionControl.addAttribution(attrib);
+// on phones the credits fold behind an info button; on wider screens the class has no effect
+const attrBtn = document.createElement('button');
+attrBtn.type = 'button'; attrBtn.className = 'hh-attr-btn'; attrBtn.textContent = 'i';
+attrBtn.setAttribute('aria-label', 'Map credits');
+const setAttrOpen = open => {
+  map.getContainer().classList.toggle('hh-attr-closed', !open);
+  attrBtn.setAttribute('aria-expanded', String(open));
+};
+attrBtn.addEventListener('click', e => { e.stopPropagation(); setAttrOpen(map.getContainer().classList.contains('hh-attr-closed')); });
+map.getContainer().appendChild(attrBtn);
+setAttrOpen(false);
 map.on('baselayerchange', showOverlays);
 
 window.HH_AREA = d => {
