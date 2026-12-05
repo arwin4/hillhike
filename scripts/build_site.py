@@ -73,6 +73,11 @@ PAGES = {
     "london": "Hilly loops near London",
     "arnhem": "Hilly loops near Arnhem",
 }
+# the relief credit names the elevation data each city actually uses
+RELIEF = {
+    "london": "Environment Agency LIDAR, OS Terrain 50 © Crown copyright",
+    "arnhem": "AHN, Geobasis NRW",
+}
 
 if not os.environ.get("HILLHIKE_MAPBOX_TOKEN", "").strip():
     print("HILLHIKE_MAPBOX_TOKEN is not set: building without the Mapbox basemap")
@@ -89,7 +94,7 @@ for name, title in PAGES.items():
         shutil.copytree(src / "gpx", tmp / "gpx") if (src / "gpx").exists() else (tmp / "gpx").mkdir()
         shutil.copy(src / "leaflet.js", tmp / "leaflet.js")
         index = tmp / "index.html"
-        write_index(index, routes, {"title": title, "subtitle": ""})
+        write_index(index, routes, {"title": title, "subtitle": "", "relief_source": RELIEF[name]})
         bundle_index(index)
         out = ROOT / "site" / name
         out.mkdir(parents=True, exist_ok=True)
