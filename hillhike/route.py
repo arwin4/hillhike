@@ -44,24 +44,40 @@ def extrema(e, h):
     return pts
 
 
+def _near_earlier(tree, cum, radius, gap):
+    """Flags for points within `radius` of a part of the route more than `gap` m earlier."""
+    flag = np.zeros(len(cum), dtype=bool)
+    pairs = tree.query_pairs(radius, output_type="ndarray")
+    if len(pairs):
+        i, j = pairs[:, 0], pairs[:, 1]
+        far = np.abs(cum[j] - cum[i]) > gap
+        flag[np.maximum(i, j)[far]] = True
+    return flag
+
+
+def _run_metres(flag, cum, min_run):
+    """Total length of the flagged runs that are at least `min_run` metres long."""
+    d = np.diff(np.concatenate([[0], flag.astype(np.int8), [0]]))
+    starts, ends = np.where(d == 1)[0], np.where(d == -1)[0] - 1
+    runs = cum[ends] - cum[starts]
+    return float(runs[runs >= min_run].sum())
+
+
 def revisit_length(xy, cum, radius, gap, min_run):
     """Metres of route lying within `radius` of an earlier part of the route that is
     more than `gap` metres back, counting only runs longer than `min_run`
     (so plain crossings are free)."""
+    return _run_metres(_near_earlier(cKDTree(xy), cum, radius, gap), cum, min_run)
+
+
+def parallel_length(xy, cum, inner, outer, gap, min_run):
+    """Metres of route that run back `inner`..`outer` metres from an earlier part of the
+    route (a path beside the outbound leg, not on it). Runs already counted as
+    alongside (within `inner`) are left out."""
     tree = cKDTree(xy)
-    pairs = tree.query_pairs(radius, output_type="ndarray")
-    flag = np.zeros(len(xy), dtype=bool)
-    if len(pairs):
-        i, j = pairs[:, 0], pairs[:, 1]
-        far = np.abs(cum[j] - cum[i]) > gap
-        later = np.maximum(i, j)[far]
-        flag[later] = True
-    # lengths of the flagged runs, vectorised
-    d = np.diff(np.concatenate([[0], flag.astype(np.int8), [0]]))
-    starts, ends = np.where(d == 1)[0], np.where(d == -1)[0] - 1
-    runs = cum[ends] - cum[starts]
-    total = float(runs[runs >= min_run].sum())
-    return total
+    near_outer = _near_earlier(tree, cum, outer, gap)
+    near_inner = _near_earlier(tree, cum, inner, gap)
+    return _run_metres(near_outer & ~near_inner, cum, min_run)
 
 
 def repeated_climbs(xy, cum, e, h, radius, gap):
@@ -86,6 +102,8 @@ def metrics(xy, ele, paved_len, cfg):
     e = smooth(np.asarray(ele, dtype=float), max(1, int(round(m["smooth_m"] / step))))
     gain, loss = hysteresis_gain(e, m["gain_threshold_m"])
     revisit = revisit_length(xy, cum, m["revisit_radius_m"], m["revisit_gap_m"], m["revisit_min_run_m"])
+    parallel = parallel_length(xy, cum, m["revisit_radius_m"], m.get("parallel_radius_m", 0),
+                               m["revisit_gap_m"], m["revisit_min_run_m"])
     rep, climbs = repeated_climbs(xy, cum, e, m["climb_min_m"], m["summit_radius_m"], m["revisit_gap_m"])
     return {
         "km": dist / 1000.0,
@@ -93,6 +111,8 @@ def metrics(xy, ele, paved_len, cfg):
         "gain_per_km": gain / max(dist / 1000.0, 0.1),
         "paved_frac": paved_len / max(dist, 1.0),
         "revisit_m": revisit,
+        "parallel_m": parallel,
+        "scenic_km": 0.0,      # filled in by evaluate(), which knows the network
         "repeat_climbs": rep,
         "climbs": climbs,
         "max_ele": float(e.max()),
@@ -111,7 +131,9 @@ def score(mt, reuse, cfg):
     c = cfg["constraints"]
     v = (mt["gain"] - s["per_km"] * mt["km"]
          - s["per_revisit_m"] * mt["revisit_m"]
-         - s["per_repeat_climb"] * mt["repeat_climbs"])
+         - s.get("per_parallel_m", 0.0) * mt.get("parallel_m", 0.0)
+         - s["per_repeat_climb"] * mt["repeat_climbs"]
+         + s.get("per_scenic_km", 0.0) * mt.get("scenic_km", 0.0))
     # soft versions of the hard constraints, so the search can climb toward feasibility
     v -= 300 * reuse
     v -= 60 * max(0.0, c["min_km"] - mt["km"]) + 60 * max(0.0, mt["km"] - c["max_km"])
@@ -141,5 +163,7 @@ def route_geometry(net, nodes):
 def evaluate(net, nodes, cfg):
     xy, ele, eids, paved = route_geometry(net, nodes)
     mt = metrics(xy, ele, paved, cfg)
+    if hasattr(net, "escen"):
+        mt["scenic_km"] = float(net.elen[eids] @ net.escen[eids]) / 1000.0
     reuse = len(eids) - len(set(eids))
     return mt, reuse, score(mt, reuse, cfg), xy, ele

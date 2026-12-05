@@ -67,8 +67,11 @@ All settings are in `config.yaml`, with a comment on each. The groups:
    elevation sources to use and optionally its own drive-time limit.
 2. **`constraints`**: hard rules (length range, paved share). Loops breaking them are never listed.
 3. **`score`**: how loops are ranked. Score = climbing − `per_km` × km − penalties for walking
-   alongside an earlier part of the loop and for climbing the same summit twice.
-4. **`metrics`**: how climbing, "alongside" and "same summit" are measured.
+   alongside an earlier part of the loop, for running 40–100 m beside one (`per_parallel_m`), and
+   for climbing the same summit twice, plus `per_scenic_km` for each km through woods, heath,
+   water or nature reserves (from OpenStreetMap areas in the extracts).
+4. **`metrics`**: how climbing, "alongside", "parallel path" (`parallel_radius_m`) and "same
+   summit" are measured. `search.scenery_discount` makes the router prefer scenic edges.
 5. **`surface_weights`**: how strongly the router prefers unpaved paths.
 6. **`search`**: how much effort goes into each area.
 7. **`selection`**: how the final list is picked from all loops found.
@@ -139,7 +142,8 @@ at the cost of a full first run.
 | `hillhike/dem.py` | elevation tiles from the AHN and NRW WCS services |
 | `hillhike/graph.py` | path network: surfaces, elevation profiles, spatial index |
 | `hillhike/search.py` | loop construction and improvement, including the GRASP detour move |
-| `hillhike/route.py` | metrics (climbing, paved share, revisits, repeated summits) and score |
+| `hillhike/route.py` | metrics (climbing, paved share, revisits, parallel paths, scenery, repeated summits) and score |
+| `hillhike/scenery.py` | woods, heath, water and nature-reserve areas from the extracts, and the point-in-area test |
 | `hillhike/select.py` | picks the varied final list |
 | `hillhike/basemap.py`, `output.py` | background map, GPX files and the overview page |
 
@@ -160,9 +164,10 @@ If Claude runs in a sandbox, it will probably need the four data hosts above all
    `dem.py` (`PROVIDERS`). A global model such as Copernicus 30 m is a poor substitute in forests,
    because it measures treetops.
 3. **Climbing is smoothed** (25 m window), so totals read somewhat lower than a GPS watch.
-4. **Parallel paths more than 40 m apart** are not caught by the "alongside" penalty
-   (`metrics.revisit_radius_m`). Raising it also penalises loops that legitimately pass close
-   to themselves.
+4. **Parallel paths** 40–100 m apart are penalised at a lower rate (`score.per_parallel_m`), so
+   a loop that passes close to itself on a legitimate crossing pays little. Paths further apart
+   are not caught. Scenery uses OSM landuse and natural tags, which are patchy in places, and it
+   only exists where a `.osm.pbf` extract is configured (the Overpass fallback has none).
 5. **Drive times** come from a route planner without traffic, so they are optimistic.
 6. **The GPX download on the published page** is zipped, because the page viewer only allows
    certain file types. Opened from disk, the page offers the plain GPX.

@@ -35,6 +35,8 @@ score:
   per_km: 18             # each km must earn 18 m of climbing to be worth adding
   per_revisit_m: 0.5     # per metre walked alongside or over an earlier part of the loop
   per_repeat_climb: 40   # per climb to a summit already visited
+  per_parallel_m: 0.15   # per metre running 40-100 m beside an earlier part (a parallel path)
+  per_scenic_km: 5       # climbing credit per km through woods, heath, water or nature reserve
 
 metrics:
   smooth_m: 25           # elevation smoothing window before counting climbing
@@ -44,6 +46,7 @@ metrics:
   revisit_min_run_m: 150 # ...for at least this long (so plain crossings are free)
   climb_min_m: 8         # smallest rise counted as a separate climb
   summit_radius_m: 150   # two climbs ending this close together reach the same summit
+  parallel_radius_m: 100 # outer edge of the 'parallel path' band (between revisit_radius_m and this)
 
 surface_weights:         # routing cost multipliers per metre
   unpaved: 1.0
@@ -60,6 +63,7 @@ search:
   waypoint_radius_m: 450
   workers: 0             # parallel processes; 0 = all CPU cores
   grasp_prob: 0.5        # share of improvement moves using the GRASP detour (see docs/design.md)
+  scenery_discount: 0.25 # routing cost cut by this share for a metre inside woods, heath or water
 
 selection:
   count: 50              # at most this many loops in the list

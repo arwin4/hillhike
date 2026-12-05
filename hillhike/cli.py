@@ -20,6 +20,7 @@ from .geo import LocalProj, haversine, resample
 from .graph import Net
 from .output import bundle_index, slug, write_gpx, write_index
 from .route import metrics
+from . import scenery
 from .search import Searcher
 from .select import cells_of, pick
 
@@ -79,7 +80,7 @@ def area_key(h, cfg):
 def net_path(h, cfg, cache_dir):
     parts = [area_key(h, cfg), cfg["surface_weights"], cfg["dem_resolution_m"], h["dem"],
              h.get("max_drive_min", cfg["max_drive_min"]), cfg["home"],
-             cfg["search"]["starts_per_hotspot"]]
+             cfg["search"]["starts_per_hotspot"], scenery.SCENERY_VERSION]
     if not cfg.get("drive_times", True):   # only when off, so existing caches keep their keys
         parts.append(False)
     k = _h(parts)
@@ -112,7 +113,8 @@ def prepare(h, cfg, cache_dir):
     dem = DEM(rasters)
     dem.ensure_bbox(bbox)
     proj = LocalProj(h["lat"], h["lon"])
-    net = Net.build(ways, proj, dem, cfg["surface_weights"])
+    polys = scenery.load_polygons(cache_dir / f"scenic_{key}.json")
+    net = Net.build(ways, proj, dem, cfg["surface_weights"], scenic=polys)
     print(f"  network: {net.stats()}")
     sb = bbox_around(h["lat"], h["lon"], h["r_km"])
     sfile = cache_dir / f"starts_{key}.json"
@@ -200,13 +202,23 @@ def extract_pbf(cfg, base, cache_dir):
     todo = {area_key(h, cfg): (bbox_around(h["lat"], h["lon"], h["r_km"] + margin_km(cfg)),
                                bbox_around(h["lat"], h["lon"], h["r_km"]))
             for h in cfg["hotspots"] if not (cache_dir / f"ways_{area_key(h, cfg)}.json").exists()}
-    if not todo:
+    # areas cached before scenery was added get their scenery pass on their own
+    scenic_todo = {area_key(h, cfg): bbox_around(h["lat"], h["lon"], h["r_km"] + margin_km(cfg))
+                   for h in cfg["hotspots"]
+                   if not (cache_dir / f"scenic_{area_key(h, cfg)}.json").exists()}
+    if not todo and not scenic_todo:
         return
     from .pbf import extract
-    print(f"Reading {len(files)} map extracts for {len(todo)} areas...")
     t0 = time.time()
-    extract(files, todo, cache_dir)
-    print(f"  done in {time.time() - t0:.0f}s")
+    if todo:
+        print(f"Reading {len(files)} map extracts for {len(todo)} areas...")
+        extract(files, todo, cache_dir)
+        print(f"  done in {time.time() - t0:.0f}s")
+    if scenic_todo:
+        print(f"Reading scenery (woods, heath, water) from {len(files)} extracts...")
+        t0 = time.time()
+        scenery.extract(files, scenic_todo, cache_dir)
+        print(f"  done in {time.time() - t0:.0f}s")
 
 
 def run(cfg_path, only=None):
@@ -388,6 +400,16 @@ def score_gpx(cfg_path, path):
     rcum = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(rs, axis=0).T))])
     rele = np.interp(rcum, cum, ele)
     m = metrics(rs, rele, 0.0, cfg)
+    # scenery: use the cached woods/heath/water areas of the first hotspot that covers the route
+    lat0, lon0 = float(lat.mean()), float(lon.mean())
+    base = Path(cfg_path).resolve().parent / cfg["cache_dir"]
+    for h in cfg["hotspots"]:
+        if abs(h["lat"] - lat0) < 0.12 and abs(h["lon"] - lon0) < 0.2:
+            polys = scenery.load_polygons(base / f"scenic_{area_key(h, cfg)}.json")
+            if polys:
+                rlat, rlon = proj.inv(rs[:, 0], rs[:, 1])
+                m["scenic_km"] = scenery.scenic_share(rlon, rlat, polys) * m["km"]
+            break
     from .route import score
     m["score_excl_paved"] = score(m, 0, cfg)
     for k, v in m.items():
