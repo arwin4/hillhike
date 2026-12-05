@@ -480,6 +480,9 @@ def main():
     r.add_argument("--only", help="only hotspots whose name contains this text")
     sn = sub.add_parser("scan", help="list the hilly areas found from the terrain")
     sn.add_argument("--config", default="london.yaml")
+    tw = sub.add_parser("twoday", help="two-day loops (40-60 km) with an overnight stop")
+    tw.add_argument("--config", default="twoday.yaml")
+    tw.add_argument("--only", help="only hotspots whose name contains this text")
     sc = sub.add_parser("score")
     sc.add_argument("gpx")
     sc.add_argument("--config", default="config.yaml")
@@ -488,6 +491,9 @@ def main():
         fetch(a.config)
     elif a.cmd == "run":
         run(a.config, a.only)
+    elif a.cmd == "twoday":
+        from .twoday import run as run_twoday
+        run_twoday(a.config, a.only)
     elif a.cmd == "scan":
         scan_areas(a.config)
     else:
