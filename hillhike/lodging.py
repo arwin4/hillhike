@@ -32,13 +32,15 @@ def extract(pbf_files, boxes, out_dir):
                 continue
             if o.is_node():
                 lat, lon = o.location.lat, o.location.lon
-            else:
+            elif o.is_area():
                 rings = list(o.outer_rings())
                 if not rings:
                     continue
                 pts = [(n.lat, n.lon) for n in rings[0]]
                 lat = sum(p[0] for p in pts) / len(pts)
                 lon = sum(p[1] for p in pts) / len(pts)
+            else:
+                continue          # an open way is not a building or a place to stay
             name = tags.get("name", tags["tourism"])
             for k, b in boxes.items():
                 if b[0] <= lat <= b[2] and b[1] <= lon <= b[3]:
