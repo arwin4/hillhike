@@ -6,8 +6,10 @@ are each 20-30 km, has a lodging within a short walk. Start points are the same 
 and stations as for day loops, so the car stays at the start; the overnight stop is where the
 walker sleeps, not where the car is parked.
 """
+import hashlib
 import json
 import os
+import pickle
 import time
 from multiprocessing import Pool
 from pathlib import Path
@@ -150,11 +152,24 @@ def run(cfg_path, only=None):
     cli.extract_pbf(cfg, base, cache_dir)
     lodging_pass(cfg, base, cache_dir)
     found = []
+    pool_path = cache_dir / "twoday_pool.pkl"
+    pool = pickle.loads(pool_path.read_bytes()) if pool_path.exists() else {}
     for h in cfg["hotspots"]:
         if only and only.lower() not in h["name"].lower():
             continue
         print(f"== {h['name']}")
-        net, starts = cli.prepare(h, cfg, cache_dir)
+        # a hotspot may raise the search effort on its own (its `search:` block)
+        hcfg = {**cfg, "search": {**cfg["search"], **h.get("search", {})}}
+        sig = hashlib.sha1(json.dumps(
+            [h, hcfg["search"], cfg["constraints"], tw, cfg["score"], cfg["metrics"],
+             cfg["surface_weights"], lodging.LODGING_VERSION], sort_keys=True, default=str
+        ).encode()).hexdigest()[:12]
+        key = f"{h['name']}|{sig}"
+        if key in pool:
+            print(f"  {len(pool[key])} two-day candidates cached")
+            found.extend(pool[key])
+            continue
+        net, starts = cli.prepare(h, hcfg, cache_dir)
         lodges = lodging.load(cache_dir / f"lodging_{cli.area_key(h, cfg)}_v{lodging.LODGING_VERSION}.json")
         lodge_xy = None
         if lodges:
@@ -165,9 +180,10 @@ def run(cfg_path, only=None):
             continue
         t0 = time.time()
         jobs = [(s, 1000 + i) for i, s in enumerate(starts)]
-        with Pool(min(workers, len(jobs)), initializer=cli._init, initargs=(net, cfg)) as p:
+        with Pool(min(workers, len(jobs)), initializer=cli._init, initargs=(net, hcfg)) as p:
             results = p.map(cli._work, jobs)
         n_loops = n_fit = 0
+        mine = []
         for res in results:
             for r in res:
                 n_loops += 1
@@ -176,12 +192,15 @@ def run(cfg_path, only=None):
                     continue
                 n_fit += 1
                 lat, lon = net.proj.inv(r["xy"][:, 0], r["xy"][:, 1])
-                found.append({
+                mine.append({
                     "region": h["name"], "score": r["score"], "metrics": r["metrics"],
                     "start": {k: v for k, v in r["start"].items() if k != "node"},
                     "xy": r["xy"], "ele": r["ele"], "lat": lat, "lon": lon, "split": split,
                 })
         print(f"  {n_loops} loops, {n_fit} with a bed at the right point, {time.time() - t0:.0f}s")
+        found.extend(mine)
+        pool[key] = mine
+        pool_path.write_bytes(pickle.dumps(pool))
     chosen = select(found, tw)
     export(cfg, chosen, out_dir)
 

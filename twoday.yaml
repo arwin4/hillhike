@@ -29,9 +29,19 @@ hotspots:
   # Sauerland, in NRW
   - {name: Winterberg / Sauerland,    lat: 51.190, lon: 8.520, r_km: 5, dem: [nrw]}
   # Belgian Ardennes edge (Hautes Fagnes, Malmedy): no national model in config, so Copernicus
-  - {name: Malmedy / Hautes Fagnes,   lat: 50.450, lon: 6.050, r_km: 5, dem: [cop30]}
+  - name: Malmedy / Hautes Fagnes
+    lat: 50.450
+    lon: 6.050
+    r_km: 5
+    dem: [cop30]
+    search: {starts_per_hotspot: 20, trials_per_start: 40}
   # Teutoburger Wald, Osnabrueck side (Lower Saxony): Copernicus, no Lower Saxony model in config
-  - {name: Teutoburger Wald / Osnabrueck, lat: 52.190, lon: 8.100, r_km: 5, dem: [cop30]}
+  - name: Teutoburger Wald / Osnabrueck
+    lat: 52.190
+    lon: 8.100
+    r_km: 5
+    dem: [cop30]
+    search: {starts_per_hotspot: 20, trials_per_start: 40}
 dem_resolution_m: 5
 constraints:
   min_km: 40                # both days together
