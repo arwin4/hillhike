@@ -394,7 +394,6 @@ class CopernicusRaster:
     measures the surface, treetops included, so it reads high in forest; use it last in `dem:`.
     """
     URL = "https://copernicus-dem-30m.s3.eu-central-1.amazonaws.com/{n}/{n}.tif"
-    SIZE = 3600             # pixels per degree
     failed = False
     name = "cop30"
 
@@ -450,7 +449,10 @@ class CopernicusRaster:
                 continue
             if arr is None:
                 continue
-            row = np.clip(((a + 1 - lat[m]) * self.SIZE).astype(int), 0, self.SIZE - 1)
-            col = np.clip(((lon[m] - b) * self.SIZE).astype(int), 0, self.SIZE - 1)
+            # the tile's own shape: 3600 rows per degree of latitude, 2400 columns per degree of
+            # longitude (1.5 arc-seconds), so the two axes are scaled separately
+            nr, nc = arr.shape
+            row = np.clip(((a + 1 - lat[m]) * nr).astype(int), 0, nr - 1)
+            col = np.clip(((lon[m] - b) * nc).astype(int), 0, nc - 1)
             out[m] = arr[row, col]
         return out
