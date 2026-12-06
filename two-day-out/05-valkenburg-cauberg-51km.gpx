@@ -2,7 +2,7 @@
 <gpx version="1.1" creator="hillhike" xmlns="http://www.topografix.com/GPX/1/1">
   <metadata><name>Valkenburg / Cauberg two-day 5</name></metadata>
   <wpt lat="50.847819" lon="5.867706"><name>Start (car park)</name></wpt>
-  <wpt lat="50.801986" lon="5.873492"><name>Overnight: 't Ysvogeltje Vakantiewoningen</name></wpt>
+  <wpt lat="50.799987" lon="5.865630"><name>Overnight: Camping Groenendaal</name></wpt>
   <trk>
     <name>Valkenburg / Cauberg two-day 5 day 1</name>
     <trkseg>
@@ -5253,12 +5253,6 @@
       <trkpt lat="50.796822" lon="5.865782"><ele>116.7</ele></trkpt>
       <trkpt lat="50.796791" lon="5.865731"><ele>116.6</ele></trkpt>
       <trkpt lat="50.796760" lon="5.865680"><ele>116.7</ele></trkpt>
-    </trkseg>
-  </trk>
-  <trk>
-    <name>Valkenburg / Cauberg two-day 5 day 2</name>
-    <trkseg>
-      <trkpt lat="50.796760" lon="5.865680"><ele>116.7</ele></trkpt>
       <trkpt lat="50.796729" lon="5.865629"><ele>116.4</ele></trkpt>
       <trkpt lat="50.796695" lon="5.865583"><ele>116.4</ele></trkpt>
       <trkpt lat="50.796660" lon="5.865538"><ele>116.5</ele></trkpt>
@@ -5268,6 +5262,12 @@
       <trkpt lat="50.796535" lon="5.865340"><ele>115.6</ele></trkpt>
       <trkpt lat="50.796522" lon="5.865272"><ele>115.4</ele></trkpt>
       <trkpt lat="50.796478" lon="5.865287"><ele>115.6</ele></trkpt>
+      <trkpt lat="50.796435" lon="5.865301"><ele>115.9</ele></trkpt>
+    </trkseg>
+  </trk>
+  <trk>
+    <name>Valkenburg / Cauberg two-day 5 day 2</name>
+    <trkseg>
       <trkpt lat="50.796435" lon="5.865301"><ele>115.9</ele></trkpt>
       <trkpt lat="50.796390" lon="5.865298"><ele>116.4</ele></trkpt>
       <trkpt lat="50.796348" lon="5.865273"><ele>116.8</ele></trkpt>
