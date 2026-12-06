@@ -1,8 +1,50 @@
 [
  {
-  "name": "Winterberg / Sauerland two-day 1",
-  "file": "01-winterberg-sauerland-59km.gpx",
-  "preview": "01-winterberg-sauerland-59km.svg",
+  "name": "Malmedy / Hautes Fagnes two-day 1",
+  "file": "01-malmedy-hautes-fagnes-53km.gpx",
+  "preview": "01-malmedy-hautes-fagnes-53km.svg",
+  "start": "parking near Trois H\u00eatres",
+  "km": 52.9,
+  "gain_m": 3711,
+  "paved_frac": 0.091,
+  "day1": {
+   "km": 26.4,
+   "gain": 1290
+  },
+  "day2": {
+   "km": 26.4,
+   "gain": 2420
+  },
+  "overnight": "Tero Lodge",
+  "overnight_kind": "hotel",
+  "overnight_walk_m": 913,
+  "score": 2973.9
+ },
+ {
+  "name": "Malmedy / Hautes Fagnes two-day 2",
+  "file": "02-malmedy-hautes-fagnes-44km.gpx",
+  "preview": "02-malmedy-hautes-fagnes-44km.svg",
+  "start": "parking near Noupr\u00e9",
+  "km": 44.5,
+  "gain_m": 2557,
+  "paved_frac": 0.073,
+  "day1": {
+   "km": 22.2,
+   "gain": 1046
+  },
+  "day2": {
+   "km": 22.2,
+   "gain": 1512
+  },
+  "overnight": "H\u00f4tel Le Mont Rigi",
+  "overnight_kind": "hotel",
+  "overnight_walk_m": 1326,
+  "score": 1861.5
+ },
+ {
+  "name": "Winterberg / Sauerland two-day 3",
+  "file": "03-winterberg-sauerland-59km.gpx",
+  "preview": "03-winterberg-sauerland-59km.svg",
   "start": "Wanderparkplatz Ehrenscheider M\u00fchle, Ronsfeld",
   "km": 58.8,
   "gain_m": 2463,
@@ -21,9 +63,9 @@
   "score": 1639.7
  },
  {
-  "name": "Winterberg / Sauerland two-day 2",
-  "file": "02-winterberg-sauerland-58km.gpx",
-  "preview": "02-winterberg-sauerland-58km.svg",
+  "name": "Winterberg / Sauerland two-day 4",
+  "file": "04-winterberg-sauerland-58km.gpx",
+  "preview": "04-winterberg-sauerland-58km.svg",
   "start": "parking near Hoher Knochen",
   "km": 58.2,
   "gain_m": 2400,
@@ -42,9 +84,9 @@
   "score": 1617.1
  },
  {
-  "name": "Winterberg / Sauerland two-day 3",
-  "file": "03-winterberg-sauerland-60km.gpx",
-  "preview": "03-winterberg-sauerland-60km.svg",
+  "name": "Winterberg / Sauerland two-day 5",
+  "file": "05-winterberg-sauerland-60km.gpx",
+  "preview": "05-winterberg-sauerland-60km.svg",
   "start": "parking near Elkeringhausen",
   "km": 59.6,
   "gain_m": 2304,
@@ -63,9 +105,9 @@
   "score": 1487.5
  },
  {
-  "name": "Monschau / Hohes Venn two-day 4",
-  "file": "04-monschau-hohes-venn-50km.gpx",
-  "preview": "04-monschau-hohes-venn-50km.svg",
+  "name": "Monschau / Hohes Venn two-day 6",
+  "file": "06-monschau-hohes-venn-50km.gpx",
+  "preview": "06-monschau-hohes-venn-50km.svg",
   "start": "parking near Widdau",
   "km": 50.1,
   "gain_m": 1913,
@@ -84,9 +126,9 @@
   "score": 1225.4
  },
  {
-  "name": "Valkenburg / Cauberg two-day 5",
-  "file": "05-valkenburg-cauberg-51km.gpx",
-  "preview": "05-valkenburg-cauberg-51km.svg",
+  "name": "Valkenburg / Cauberg two-day 7",
+  "file": "07-valkenburg-cauberg-51km.gpx",
+  "preview": "07-valkenburg-cauberg-51km.svg",
   "start": "parking near Schin op Geul",
   "km": 51.5,
   "gain_m": 1072,
