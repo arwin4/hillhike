@@ -2,7 +2,7 @@
 <gpx version="1.1" creator="hillhike" xmlns="http://www.topografix.com/GPX/1/1">
   <metadata><name>Winterberg / Sauerland two-day 1</name></metadata>
   <wpt lat="51.189805" lon="8.570821"><name>Start (car park)</name></wpt>
-  <wpt lat="51.162258" lon="8.450723"><name>Overnight: Berghotel Hoher Knochen</name></wpt>
+  <wpt lat="51.172086" lon="8.442727"><name>Overnight: Waldhaus Ohlenbach</name></wpt>
   <trk>
     <name>Winterberg / Sauerland two-day 1 day 1</name>
     <trkseg>
@@ -5983,6 +5983,12 @@
       <trkpt lat="51.171090" lon="8.457355"><ele>627.0</ele></trkpt>
       <trkpt lat="51.171085" lon="8.457284"><ele>626.6</ele></trkpt>
       <trkpt lat="51.171078" lon="8.457214"><ele>626.3</ele></trkpt>
+    </trkseg>
+  </trk>
+  <trk>
+    <name>Winterberg / Sauerland two-day 1 day 2</name>
+    <trkseg>
+      <trkpt lat="51.171078" lon="8.457214"><ele>626.3</ele></trkpt>
       <trkpt lat="51.171067" lon="8.457145"><ele>626.0</ele></trkpt>
       <trkpt lat="51.171054" lon="8.457078"><ele>625.7</ele></trkpt>
       <trkpt lat="51.171038" lon="8.457011"><ele>625.6</ele></trkpt>
@@ -6045,12 +6051,6 @@
       <trkpt lat="51.169204" lon="8.454367"><ele>617.8</ele></trkpt>
       <trkpt lat="51.169168" lon="8.454324"><ele>618.4</ele></trkpt>
       <trkpt lat="51.169133" lon="8.454281"><ele>618.5</ele></trkpt>
-      <trkpt lat="51.169097" lon="8.454238"><ele>618.9</ele></trkpt>
-    </trkseg>
-  </trk>
-  <trk>
-    <name>Winterberg / Sauerland two-day 1 day 2</name>
-    <trkseg>
       <trkpt lat="51.169097" lon="8.454238"><ele>618.9</ele></trkpt>
       <trkpt lat="51.169061" lon="8.454195"><ele>619.1</ele></trkpt>
       <trkpt lat="51.169025" lon="8.454152"><ele>619.1</ele></trkpt>

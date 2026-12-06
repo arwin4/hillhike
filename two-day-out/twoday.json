@@ -8,22 +8,43 @@
   "gain_m": 2463,
   "paved_frac": 0.081,
   "day1": {
-   "km": 29.7,
+   "km": 29.4,
    "gain": 1438
   },
   "day2": {
-   "km": 29.1,
-   "gain": 1024
+   "km": 29.4,
+   "gain": 1025
   },
-  "overnight": "Berghotel Hoher Knochen",
+  "overnight": "Waldhaus Ohlenbach",
   "overnight_kind": "hotel",
-  "overnight_walk_m": 799,
+  "overnight_walk_m": 1016,
   "score": 1639.7
  },
  {
   "name": "Winterberg / Sauerland two-day 2",
-  "file": "02-winterberg-sauerland-60km.gpx",
-  "preview": "02-winterberg-sauerland-60km.svg",
+  "file": "02-winterberg-sauerland-58km.gpx",
+  "preview": "02-winterberg-sauerland-58km.svg",
+  "start": "parking near Hoher Knochen",
+  "km": 58.2,
+  "gain_m": 2400,
+  "paved_frac": 0.064,
+  "day1": {
+   "km": 29.9,
+   "gain": 1282
+  },
+  "day2": {
+   "km": 28.2,
+   "gain": 1118
+  },
+  "overnight": "Pension Hof Dambach",
+  "overnight_kind": "guest_house",
+  "overnight_walk_m": 1496,
+  "score": 1617.1
+ },
+ {
+  "name": "Winterberg / Sauerland two-day 3",
+  "file": "03-winterberg-sauerland-60km.gpx",
+  "preview": "03-winterberg-sauerland-60km.svg",
   "start": "parking near Elkeringhausen",
   "km": 59.6,
   "gain_m": 2304,
@@ -40,27 +61,6 @@
   "overnight_kind": "hotel",
   "overnight_walk_m": 677,
   "score": 1487.5
- },
- {
-  "name": "Winterberg / Sauerland two-day 3",
-  "file": "03-winterberg-sauerland-60km.gpx",
-  "preview": "03-winterberg-sauerland-60km.svg",
-  "start": "Wagenschmier, K\u00fcstelberg",
-  "km": 59.9,
-  "gain_m": 2296,
-  "paved_frac": 0.095,
-  "day1": {
-   "km": 30.0,
-   "gain": 1192
-  },
-  "day2": {
-   "km": 30.0,
-   "gain": 1104
-  },
-  "overnight": "Parkhotel",
-  "overnight_kind": "hotel",
-  "overnight_walk_m": 669,
-  "score": 1429.3
  },
  {
   "name": "Monschau / Hohes Venn two-day 4",
@@ -92,16 +92,16 @@
   "gain_m": 1072,
   "paved_frac": 0.098,
   "day1": {
-   "km": 25.7,
+   "km": 25.8,
    "gain": 617
   },
   "day2": {
-   "km": 25.8,
+   "km": 25.7,
    "gain": 454
   },
-  "overnight": "'t Ysvogeltje Vakantiewoningen",
-  "overnight_kind": "guest_house",
-  "overnight_walk_m": 799,
+  "overnight": "Camping Groenendaal",
+  "overnight_kind": "camp_site",
+  "overnight_walk_m": 396,
   "score": 250.4
  }
 ]
