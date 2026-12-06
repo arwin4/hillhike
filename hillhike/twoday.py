@@ -159,9 +159,10 @@ def run(cfg_path, only=None):
             continue
         print(f"== {h['name']}")
         # a hotspot may raise the search effort on its own (its `search:` block)
-        hcfg = {**cfg, "search": {**cfg["search"], **h.get("search", {})}}
+        hcfg = {**cfg, "search": {**cfg["search"], **h.get("search", {})},
+                "constraints": {**cfg["constraints"], **h.get("constraints", {})}}
         sig = hashlib.sha1(json.dumps(
-            [h, hcfg["search"], cfg["constraints"], tw, cfg["score"], cfg["metrics"],
+            [h, hcfg["search"], hcfg["constraints"], tw, cfg["score"], cfg["metrics"],
              cfg["surface_weights"], lodging.LODGING_VERSION], sort_keys=True, default=str
         ).encode()).hexdigest()[:12]
         key = f"{h['name']}|{sig}"

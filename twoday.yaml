@@ -39,9 +39,18 @@ hotspots:
   - name: Teutoburger Wald / Osnabrueck
     lat: 52.190
     lon: 8.100
-    r_km: 5
+    r_km: 8
     dem: [cop30]
-    search: {starts_per_hotspot: 20, trials_per_start: 40}
+    search: {starts_per_hotspot: 30, trials_per_start: 40}
+  # Test only, not for the list: the same ridge with the paved cap at 20%, to see whether the
+  # 10% rule is what leaves Teutoburger Wald empty. Loops from this area are marked TEST.
+  - name: TEST Teutoburger Wald paved 20
+    lat: 52.190
+    lon: 8.100
+    r_km: 8
+    dem: [cop30]
+    search: {starts_per_hotspot: 30, trials_per_start: 40}
+    constraints: {max_paved_frac: 0.20}
 dem_resolution_m: 5
 constraints:
   min_km: 40                # both days together
