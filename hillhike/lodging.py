@@ -8,9 +8,9 @@ import json
 from pathlib import Path
 
 # Bump when the extraction changes, so cached lists are rebuilt.
-LODGING_VERSION = 1
+LODGING_VERSION = 2   # 2: alpine huts, chalets and campsites added
 
-LODGING = ("hotel", "hostel", "guest_house", "motel")
+LODGING = ("hotel", "hostel", "guest_house", "motel", "alpine_hut", "chalet", "camp_site")
 
 
 def is_lodging(tags):
@@ -52,7 +52,7 @@ def extract(pbf_files, boxes, out_dir):
                                      "name": name, "kind": tags["tourism"]})
     out_dir = Path(out_dir)
     for k in boxes:
-        (out_dir / f"lodging_{k}.json").write_text(json.dumps(found[k]))
+        (out_dir / f"lodging_{k}_v{LODGING_VERSION}.json").write_text(json.dumps(found[k]))
 
 
 def load(path):

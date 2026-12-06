@@ -10,10 +10,14 @@ geofabrik:
   europe/netherlands/limburg: data/limburg.osm.pbf
   europe/germany/nordrhein-westfalen/koeln-regbez: data/koeln-regbez.osm.pbf
   europe/germany/nordrhein-westfalen/arnsberg-regbez: data/arnsberg-regbez.osm.pbf
+  europe/belgium: data/belgium.osm.pbf
+  europe/germany/niedersachsen: data/niedersachsen.osm.pbf
 pbf_files:
   - data/limburg.osm.pbf
   - data/koeln-regbez.osm.pbf
   - data/arnsberg-regbez.osm.pbf
+  - data/belgium.osm.pbf
+  - data/niedersachsen.osm.pbf
 margin_km: 7
 hotspots:
   # South Limburg is in, as Arwin asked (no exclusions for this search)
@@ -24,6 +28,10 @@ hotspots:
   - {name: Monschau / Hohes Venn,     lat: 50.550, lon: 6.250, r_km: 5, dem: [nrw]}
   # Sauerland, in NRW
   - {name: Winterberg / Sauerland,    lat: 51.190, lon: 8.520, r_km: 5, dem: [nrw]}
+  # Belgian Ardennes edge (Hautes Fagnes, Malmedy): no national model in config, so Copernicus
+  - {name: Malmedy / Hautes Fagnes,   lat: 50.450, lon: 6.050, r_km: 5, dem: [cop30]}
+  # Teutoburger Wald, Osnabrueck side (Lower Saxony): Copernicus, no Lower Saxony model in config
+  - {name: Teutoburger Wald / Osnabrueck, lat: 52.190, lon: 8.100, r_km: 5, dem: [cop30]}
 dem_resolution_m: 5
 constraints:
   min_km: 40                # both days together
@@ -32,7 +40,7 @@ constraints:
 two_day:
   day_min_km: 20            # each day
   day_max_km: 30
-  lodging_radius_m: 800     # the bed must be within this walk of the route
+  lodging_radius_m: 1500    # the bed may be up to this far off the route (Naturfreundehaus, campsite cabins)
   max_per_region: 3
   max_overlap: 0.25
 score:

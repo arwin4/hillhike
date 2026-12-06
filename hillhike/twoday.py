@@ -117,7 +117,7 @@ def lodging_pass(cfg, base, cache_dir):
     files = cli._extracts(cfg, base)
     todo = {cli.area_key(h, cfg): cli.bbox_around(h["lat"], h["lon"], h["r_km"] + cli.margin_km(cfg))
             for h in cfg["hotspots"]
-            if not (cache_dir / f"lodging_{cli.area_key(h, cfg)}.json").exists()}
+            if not (cache_dir / f"lodging_{cli.area_key(h, cfg)}_v{lodging.LODGING_VERSION}.json").exists()}
     if todo and files:
         print(f"Reading overnight places from {len(files)} extracts for {len(todo)} areas...")
         lodging.extract(files, todo, cache_dir)
@@ -155,7 +155,7 @@ def run(cfg_path, only=None):
             continue
         print(f"== {h['name']}")
         net, starts = cli.prepare(h, cfg, cache_dir)
-        lodges = lodging.load(cache_dir / f"lodging_{cli.area_key(h, cfg)}.json")
+        lodges = lodging.load(cache_dir / f"lodging_{cli.area_key(h, cfg)}_v{lodging.LODGING_VERSION}.json")
         lodge_xy = None
         if lodges:
             lx, ly = net.proj.fwd([p["lat"] for p in lodges], [p["lon"] for p in lodges])

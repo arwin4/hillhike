@@ -67,6 +67,8 @@ def make_raster(name, cache_dir, res=5.0):
     """The raster for one provider name as used in config.yaml (`dem:` lists)."""
     if name == "os50":
         r = Terrain50Raster(cache_dir)
+    elif name == "cop30":
+        r = CopernicusRaster(cache_dir)
     else:
         r = WCSRaster(name, cache_dir, res=res)
     r.failed = name in UNAVAILABLE
@@ -382,4 +384,73 @@ class DEM:
         for r in self.rasters:
             v = r.sample(lat, lon)
             out = v if out is None else np.where(np.isnan(out), v, out)
+        return out
+
+
+class CopernicusRaster:
+    """Copernicus GLO-30 (30 m, global, open): one 1-degree GeoTIFF per tile from the public bucket.
+
+    A fallback for countries without a national model in config (Belgium, Lower Saxony). It
+    measures the surface, treetops included, so it reads high in forest; use it last in `dem:`.
+    """
+    URL = "https://copernicus-dem-30m.s3.eu-central-1.amazonaws.com/{n}/{n}.tif"
+    SIZE = 3600             # pixels per degree
+    failed = False
+    name = "cop30"
+
+    def __init__(self, cache_dir):
+        self.dir = Path(cache_dir) / "cop30"
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self._tiles = {}
+
+    @staticmethod
+    def tile_name(la, lo):
+        return (f"Copernicus_DSM_COG_10_{'N' if la >= 0 else 'S'}{abs(la):02d}_00_"
+                f"{'E' if lo >= 0 else 'W'}{abs(lo):03d}_00_DEM")
+
+    def _tile(self, la, lo):
+        key = (la, lo)
+        if key in self._tiles:
+            return self._tiles[key]
+        n = self.tile_name(la, lo)
+        path = self.dir / f"{n}.tif"
+        if not path.exists():
+            r = requests.get(self.URL.format(n=n), timeout=300)
+            if r.status_code == 404:          # open sea: no tile
+                self._tiles[key] = None
+                return None
+            if r.status_code != 200:
+                raise RuntimeError(f"Copernicus tile {n} answered HTTP {r.status_code}")
+            path.write_bytes(r.content)
+        import tifffile
+        arr = tifffile.imread(path).astype(np.float32)
+        arr[arr < -1000] = np.nan
+        self._tiles[key] = arr
+        return arr
+
+    def ensure_bbox(self, bbox, budget=None):
+        s, w, n, e = bbox
+        for la in range(math.floor(s), math.floor(n) + 1):
+            for lo in range(math.floor(w), math.floor(e) + 1):
+                if budget:
+                    budget.need(15)
+                self._tile(la, lo)
+
+    def sample(self, lat, lon):
+        lat = np.atleast_1d(np.asarray(lat, dtype=float))
+        lon = np.atleast_1d(np.asarray(lon, dtype=float))
+        out = np.full(lat.shape, np.nan)
+        la = np.floor(lat).astype(int)
+        lo = np.floor(lon).astype(int)
+        for a, b in set(zip(la.tolist(), lo.tolist())):
+            m = (la == a) & (lo == b)
+            try:
+                arr = self._tile(a, b)
+            except RuntimeError:
+                continue
+            if arr is None:
+                continue
+            row = np.clip(((a + 1 - lat[m]) * self.SIZE).astype(int), 0, self.SIZE - 1)
+            col = np.clip(((lon[m] - b) * self.SIZE).astype(int), 0, self.SIZE - 1)
+            out[m] = arr[row, col]
         return out
