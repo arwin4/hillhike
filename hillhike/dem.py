@@ -69,6 +69,8 @@ def make_raster(name, cache_dir, res=5.0):
         r = Terrain50Raster(cache_dir)
     elif name == "cop30":
         r = CopernicusRaster(cache_dir)
+    elif name == "wal":
+        r = ArcGISRaster(cache_dir)
     else:
         r = WCSRaster(name, cache_dir, res=res)
     r.failed = name in UNAVAILABLE
@@ -454,5 +456,70 @@ class CopernicusRaster:
             nr, nc = arr.shape
             row = np.clip(((a + 1 - lat[m]) * nr).astype(int), 0, nr - 1)
             col = np.clip(((lon[m] - b) * nc).astype(int), 0, nc - 1)
+            out[m] = arr[row, col]
+        return out
+
+
+class ArcGISRaster:
+    """Wallonia's LiDAR terrain model (MNT, bare earth, 2021-2022), served as an ArcGIS image
+    service. Fetched in 0.02-degree tiles at 1500 px (about 1.3 m). A tile that fails raises, and
+    the DEM falls back to the next source in `dem:`, so a blocked service costs nothing else.
+    """
+    SERVICE = ("https://geoservices.wallonie.be/arcgis/rest/services/RELIEF/"
+               "WALLONIE_MNT_2021_2022/MapServer/exportImage")
+    STEP = 0.02
+    PX = 1500
+    failed = False
+    name = "wal"
+
+    def __init__(self, cache_dir):
+        self.dir = Path(cache_dir) / "wal"
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self._tiles = {}
+
+    def _tile(self, a, b):
+        key = (a, b)
+        if key in self._tiles:
+            return self._tiles[key]
+        lat0, lon0 = a * self.STEP, b * self.STEP
+        path = self.dir / f"{a}_{b}.tif"
+        if not path.exists():
+            params = {"bbox": f"{lon0},{lat0},{lon0 + self.STEP},{lat0 + self.STEP}",
+                      "bboxSR": 4326, "imageSR": 4326, "size": f"{self.PX},{self.PX}",
+                      "format": "tiff", "pixelType": "F32", "f": "image"}
+            r = requests.get(self.SERVICE, params=params, timeout=300)
+            if r.status_code != 200 or r.content[:2] not in (b"II", b"MM"):
+                raise RuntimeError(f"Wallonia MNT tile {a},{b}: HTTP {r.status_code}, "
+                                   f"{r.headers.get('Content-Type', '?')}, not a GeoTIFF")
+            path.write_bytes(r.content)
+        import tifffile
+        arr = tifffile.imread(path).astype(np.float32)
+        arr[arr < -999] = np.nan
+        self._tiles[key] = (arr, lat0, lon0)
+        return self._tiles[key]
+
+    def ensure_bbox(self, bbox, budget=None):
+        s, w, n, e = bbox
+        for a in range(math.floor(s / self.STEP), math.floor(n / self.STEP) + 1):
+            for b in range(math.floor(w / self.STEP), math.floor(e / self.STEP) + 1):
+                if budget:
+                    budget.need(15)
+                self._tile(a, b)
+
+    def sample(self, lat, lon):
+        lat = np.atleast_1d(np.asarray(lat, dtype=float))
+        lon = np.atleast_1d(np.asarray(lon, dtype=float))
+        out = np.full(lat.shape, np.nan)
+        a = np.floor(lat / self.STEP).astype(int)
+        b = np.floor(lon / self.STEP).astype(int)
+        for ka, kb in set(zip(a.tolist(), b.tolist())):
+            m = (a == ka) & (b == kb)
+            try:
+                arr, lat0, lon0 = self._tile(ka, kb)
+            except RuntimeError:
+                continue
+            nr, nc = arr.shape
+            row = np.clip(((lat0 + self.STEP - lat[m]) / self.STEP * nr).astype(int), 0, nr - 1)
+            col = np.clip(((lon[m] - lon0) / self.STEP * nc).astype(int), 0, nc - 1)
             out[m] = arr[row, col]
         return out
