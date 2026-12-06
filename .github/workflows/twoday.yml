@@ -6,6 +6,7 @@ name: Build two-day loops
 on:
   push:
     branches: [claude/two-day-loops]
+    paths: ["hillhike/**", "twoday.yaml", "tests/**", ".github/workflows/twoday.yml"]
   workflow_dispatch:
 
 permissions:

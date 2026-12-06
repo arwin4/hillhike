@@ -46,7 +46,6 @@ x1, y1 = to_31370.transform(lon0 + step, lat0 + step)
 bbox31370 = f"{min(x0, x1)},{min(y0, y1)},{max(x0, x1)},{max(y0, y1)}"
 
 get("MapServer ?f=json", f"{BASE}/MapServer?f=json")
-get("ImageServer ?f=json", f"{BASE}/ImageServer?f=json")
 r = get("MapServer/layers ?f=json", f"{BASE}/MapServer/layers?f=json")
 get("WMS GetCapabilities", f"{BASE}/MapServer/WMSServer?service=WMS&request=GetCapabilities")
 get("WCS GetCapabilities", f"{BASE}/MapServer/WCSServer?service=WCS&request=GetCapabilities")
@@ -61,8 +60,8 @@ for label, params in [
 ]:
     p = {**common, **params}
     p.pop("imageSR", None) if "imageSR" in params else None
-    get(f"MapServer {label}", f"{BASE}/MapServer/exportImage", params=p)
-    get(f"ImageServer {label}", f"{BASE}/ImageServer/exportImage", params=p)
+    p["layers"] = "show:0"
+    get(f"MapServer export {label}", f"{BASE}/MapServer/export", params=p)
 
 # FABDEM on Zenodo: which files does the record hold?
 try:
