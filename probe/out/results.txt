@@ -1,0 +1,35 @@
+MapServer ?f=json
+    HTTP 200, application/json;charset=UTF-8, 3188 bytes, kind=other {"currentVersion":11.5,"cimVersion":"3.5.0","serviceDescription":"<div style='text-align:Left;font-size:12pt'><div><p><span>Ce service permet de consulter la do
+ImageServer ?f=json
+    HTTP 200, application/json;charset=UTF-8, 65 bytes, kind=other {"error":{"code":404,"message":"Service not found","details":[]}}
+MapServer/layers ?f=json
+    HTTP 200, application/json;charset=UTF-8, 2468 bytes, kind=other {"layers":[{"currentVersion":11.5,"cimVersion":"3.5.0","id":0,"name":"Relief Wallonie - MNT 2021-2022 - 50cm","type":"Raster Layer","description":"Modèle Numéri
+WMS GetCapabilities
+    HTTP 400, text/html;charset=utf-8, 655 bytes, kind=other <html lang="en"> <head> <title> Error: Invalid URL</title> <link href="/arcgis/rest/static/main.css" rel="stylesheet" type="text/css"/> </head> <body> <t
+WCS GetCapabilities
+    HTTP 400, text/html;charset=utf-8, 655 bytes, kind=other <html lang="en"> <head> <title> Error: Invalid URL</title> <link href="/arcgis/rest/static/main.css" rel="stylesheet" type="text/css"/> </head> <body> <t
+MapServer exportImage tiff 4326 F32
+    HTTP 400, text/html;charset=utf-8, 655 bytes, kind=other <html lang="en"> <head> <title> Error: Invalid URL</title> <link href="/arcgis/rest/static/main.css" rel="stylesheet" type="text/css"/> </head> <body> <t
+ImageServer exportImage tiff 4326 F32
+    HTTP 404, text/html;charset=utf-8, 667 bytes, kind=other <html lang="en"> <head> <title> Error: Service not found</title> <link href="/arcgis/rest/static/main.css" rel="stylesheet" type="text/css"/> </head> <bod
+MapServer exportImage tiff 4326 no pixelType
+    HTTP 400, text/html;charset=utf-8, 655 bytes, kind=other <html lang="en"> <head> <title> Error: Invalid URL</title> <link href="/arcgis/rest/static/main.css" rel="stylesheet" type="text/css"/> </head> <body> <t
+ImageServer exportImage tiff 4326 no pixelType
+    HTTP 404, text/html;charset=utf-8, 667 bytes, kind=other <html lang="en"> <head> <title> Error: Service not found</title> <link href="/arcgis/rest/static/main.css" rel="stylesheet" type="text/css"/> </head> <bod
+MapServer exportImage png32 4326
+    HTTP 400, text/html;charset=utf-8, 655 bytes, kind=other <html lang="en"> <head> <title> Error: Invalid URL</title> <link href="/arcgis/rest/static/main.css" rel="stylesheet" type="text/css"/> </head> <body> <t
+ImageServer exportImage png32 4326
+    HTTP 404, text/html;charset=utf-8, 667 bytes, kind=other <html lang="en"> <head> <title> Error: Service not found</title> <link href="/arcgis/rest/static/main.css" rel="stylesheet" type="text/css"/> </head> <bod
+MapServer exportImage tiff 3812 F32
+    HTTP 400, text/html;charset=utf-8, 655 bytes, kind=other <html lang="en"> <head> <title> Error: Invalid URL</title> <link href="/arcgis/rest/static/main.css" rel="stylesheet" type="text/css"/> </head> <body> <t
+ImageServer exportImage tiff 3812 F32
+    HTTP 404, text/html;charset=utf-8, 667 bytes, kind=other <html lang="en"> <head> <title> Error: Service not found</title> <link href="/arcgis/rest/static/main.css" rel="stylesheet" type="text/css"/> </head> <bod
+MapServer exportImage tiff 31370 F32
+    HTTP 400, text/html;charset=utf-8, 655 bytes, kind=other <html lang="en"> <head> <title> Error: Invalid URL</title> <link href="/arcgis/rest/static/main.css" rel="stylesheet" type="text/css"/> </head> <body> <t
+ImageServer exportImage tiff 31370 F32
+    HTTP 404, text/html;charset=utf-8, 667 bytes, kind=other <html lang="en"> <head> <title> Error: Service not found</title> <link href="/arcgis/rest/static/main.css" rel="stylesheet" type="text/css"/> </head> <bod
+zenodo 14511570 title: FathomDEM v1-0 Eurasia and Africa
+LGLN portal https://opengeodata.lgln.niedersachsen.de/
+    HTTP 200, text/html, 2367 bytes, kind=other <!DOCTYPE html><html lang="de"><head>   <meta charset="utf-8">   <title> OpenGeoData.NI</title>   <base href="/">   <meta name="viewport" content="width=device-
+LGLN portal https://opendata.lgln.niedersachsen.de/doku.php?id=start
+    HTTP 404, text/html; charset=iso-8859-1, 236 bytes, kind=other <!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd"> <html><head> <title>404 Not Found</title> </head><body> <h1>Not Found
