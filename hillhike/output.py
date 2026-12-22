@@ -89,110 +89,158 @@ def bundle_index(path):
 INDEX_HTML = r"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>__TITLE__</title>
+<meta name="theme-color" content="#FFFFFF">
+<title>__TITLE__ · Too Flat</title>
 <style>__LEAFLET_CSS__</style>
 <style>__FONT_CSS__</style>
 <style>
-/* Too Flat, "Ink and sun": ground #F7F8FA, surfaces white, ink #1E2B22, sun #E9A23B used for
-   decoration and fills; sun ink #A65F12 carries text accents (4.9:1 on white). Type: Klima
-   (the family the design calls Clima), with the system sans as fallback. Cards 10px, buttons and chips 20px.
-   Single file, phone first. */
+/* Too Flat, "Ink and sun" (docs/site/BRIEF.md): ground #F7F8FA, surfaces white, ink #1E2B22,
+   sun #E9A23B for fills and the one primary action, sun ink #A65F12 for text accents (4.9:1 on
+   white). Type: Klima. Cards 10px, buttons and chips 20px, touch targets 44px. Phone first. */
 :root{--bg:#F7F8FA;--surface:#FFFFFF;--subtle:#EEF0F2;--line:#DFE2E6;--edge:#C8CCD2;--ink:#1E2B22;--ink2:#44484F;
-  --mute:#5E6268;--sun:#E9A23B;--sunink:#A65F12;--suntint:#FCEFD9;--acc:#A65F12;color-scheme:light}
+  --mute:#5E6268;--sun:#E9A23B;--sunink:#A65F12;--suntint:#FCEFD9;--shadow:0 1px 2px rgba(30,43,34,.08);color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/21px Klima,system-ui,-apple-system,"Segoe UI",sans-serif;
-  display:grid;grid-template-columns:minmax(0,390px) minmax(0,1fr);height:100dvh}
-#side{overflow:auto;border-right:1px solid var(--line);background:var(--surface)}
-.brand{display:flex;align-items:center;gap:10px;height:64px;padding:0 16px;border-bottom:1px solid var(--line);
-  font-size:20px;font-weight:700;letter-spacing:-.01em;color:var(--ink);text-decoration:none}
+  display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);grid-template-rows:56px minmax(0,1fr);
+  grid-template-areas:"head map" "side map";height:100dvh}
+button,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.top{grid-area:head;display:flex;align-items:center;gap:8px;padding:0 16px;background:var(--surface);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:8px;min-height:44px;font-size:18px;font-weight:700;letter-spacing:-.01em;color:var(--ink);text-decoration:none}
 .brand svg{flex:none}
-header{padding:16px 16px 12px}
-h1{font-size:28px;line-height:34px;font-weight:700;letter-spacing:-.015em;margin:0 0 6px}
-header p{margin:0;color:var(--mute);font-size:14px;line-height:19px}
-#map{height:100%;background:#E6E9EE}
-.sort{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 16px 14px;font-size:13px;color:var(--mute)}
-.sort button{font:inherit;font-size:14px;color:var(--ink);background:var(--surface);border:1px solid var(--edge);border-radius:20px;padding:6px 14px;min-height:40px;cursor:pointer}
-.sort button[aria-pressed=true]{background:var(--ink);color:#FFFFFF;border-color:var(--ink)}
-.sort .dir{min-width:40px;padding:6px 0}
-.fbox{padding:0 16px 4px}
-.fbox summary{cursor:pointer;font-weight:700;font-size:15px;padding:6px 0 10px;min-height:40px}
-.flt{display:grid;gap:10px;padding:0 0 14px;font-size:13px;line-height:16px;color:var(--mute)}
-.flt label{display:grid;gap:4px}
-.flt output{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
-.flt input[type=range]{width:100%;accent-color:var(--sun);min-height:32px}
-.flt .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.areas{display:flex;flex-wrap:wrap;gap:6px}
-.areas button{font:inherit;font-size:13px;color:var(--ink);background:var(--surface);border:1px solid var(--edge);border-radius:20px;padding:4px 12px;min-height:34px;cursor:pointer}
+.top .where{margin-left:auto;font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#side{grid-area:side;overflow:auto;background:var(--bg);border-right:1px solid var(--line);overscroll-behavior:contain}
+#map{grid-area:map;height:100%;background:#E6E9EE}
+.intro{padding:16px 16px 4px}
+h1{font-size:24px;line-height:30px;font-weight:700;letter-spacing:-.01em;margin:0}
+.intro p{margin:2px 0 0;color:var(--ink2);font-size:14px;line-height:19px}
+.tools{position:sticky;top:0;z-index:2;display:flex;gap:8px;align-items:center;padding:10px 16px;background:var(--bg)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:20px;
+  border:1px solid var(--edge);background:var(--surface);color:var(--ink);font-size:15px;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn:hover{border-color:var(--ink)}
+.btn.primary{background:var(--sun);border-color:var(--sun)}
+.btn.primary:hover{background:#DD9530;border-color:#DD9530}
+.btn svg{flex:none}
+.badge{min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--sun);font-size:13px;line-height:22px;text-align:center}
+.badge[hidden]{display:none}
+.sortsel{position:relative;margin-left:auto}
+.sortsel select{appearance:none;-webkit-appearance:none;min-height:44px;padding:0 36px 0 14px;border-radius:20px;border:1px solid var(--edge);
+  background:var(--surface);font-size:15px;font-weight:600;cursor:pointer;max-width:100%}
+.sortsel::after{content:"";position:absolute;right:15px;top:50%;width:7px;height:7px;margin-top:-6px;border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+.flt{margin:0 16px 8px;padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:10px;display:grid;gap:16px}
+.flt[hidden]{display:none}
+.fl{display:grid;gap:2px}
+.fl .lab{display:flex;justify-content:space-between;gap:8px;font-size:14px;line-height:19px;color:var(--ink2)}
+.fl output{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+.rng{position:relative;height:44px}
+.rng .track,.rng .fill{position:absolute;top:20px;height:4px;border-radius:2px}
+.rng .track{left:11px;right:11px;background:var(--line)}
+.rng .fill{background:var(--sun)}
+.rng input{position:absolute;inset:0;width:100%;height:44px;margin:0;background:none;appearance:none;-webkit-appearance:none;pointer-events:none}
+.rng input::-webkit-slider-runnable-track{height:44px;background:none}
+.rng input::-moz-range-track{height:44px;background:none}
+.rng input::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:24px;height:24px;margin-top:10px;border-radius:50%;background:var(--surface);border:2px solid var(--ink);box-shadow:var(--shadow);cursor:pointer}
+.rng input::-moz-range-thumb{pointer-events:auto;width:20px;height:20px;border-radius:50%;background:var(--surface);border:2px solid var(--ink);cursor:pointer}
+.rng input:focus-visible{outline:none}
+.rng input:focus-visible::-webkit-slider-thumb{outline:3px solid var(--sun);outline-offset:2px}
+.rng input:focus-visible::-moz-range-thumb{outline:3px solid var(--sun);outline-offset:2px}
+.areas{display:flex;flex-wrap:wrap;gap:8px}
+.areas button{min-height:44px;padding:0 14px;border-radius:20px;border:1px solid var(--edge);background:var(--surface);font-size:14px;font-weight:600;cursor:pointer}
 .areas button[aria-pressed=true]{background:var(--suntint);border-color:var(--sun)}
-.frow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.frow span{flex:1;color:var(--ink);font-weight:600}
-.frow button{font:inherit;font-size:14px;padding:8px 14px;min-height:40px;border-radius:20px;border:1px solid var(--edge);background:var(--surface);color:var(--ink);cursor:pointer}
+.areas button[aria-pressed=false]{color:var(--mute);text-decoration:line-through}
+.frow{display:flex;gap:8px;justify-content:flex-end}
+#list{display:grid;gap:10px;padding:4px 16px 16px}
 .r[hidden]{display:none}
-.r{padding:14px 16px;border-top:1px solid var(--line);cursor:pointer;display:grid;grid-template-columns:32px minmax(0,1fr);gap:0 10px}
-.r:hover{background:var(--subtle)}
-.r.on{background:var(--suntint)}
-.r:focus-visible{outline:3px solid var(--sun);outline-offset:-3px}
-.n{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;font-size:17px;line-height:24px}
-.r b{display:block;font-size:19px;line-height:24px;font-weight:700;letter-spacing:-.005em}
-.stats{margin:8px 0 4px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.stats div{padding:8px 0 8px 8px;border-right:1px solid var(--line)}
-.stats div:first-child{padding-left:0}
-.stats div:last-child{border-right:0}
-.stats dt{font-size:12px;line-height:16px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
-.stats dd{margin:2px 0 0;font-size:16px;line-height:20px;font-weight:700;font-variant-numeric:tabular-nums}
-.st{color:var(--mute);font-size:13px;line-height:18px}
-.st span{white-space:nowrap}
-.acts{display:none;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:14px}
+.r{position:relative;padding:14px 16px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);cursor:pointer;
+  display:grid;grid-template-columns:28px minmax(0,1fr);gap:0 12px}
+.r:hover{border-color:var(--edge)}
+.r{scroll-margin:72px 0 16px}
+.r.on{border-color:var(--sun);box-shadow:0 0 0 1px var(--sun),var(--shadow);cursor:default}
+.r:focus-visible{outline-offset:2px}
+.n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.r h2{margin:2px 0 0;font-size:18px;line-height:23px;font-weight:700}
+.r .sub{margin:2px 0 0;font-size:14px;line-height:19px;color:var(--ink2)}
+.stats{margin:10px 0 0;display:grid;grid-template-columns:repeat(4,auto);justify-content:start;gap:4px 18px}
+.stats dt{font-size:13px;line-height:16px;color:var(--mute)}
+.stats dd{margin:0;font-size:18px;line-height:23px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.prof{display:block;width:100%;height:32px;margin-top:10px}
+.prof .a{fill:var(--suntint)}
+.prof .l{fill:none;stroke:var(--ink);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.r.on .prof{height:64px}
+.pax{display:none;justify-content:space-between;font-size:12px;line-height:16px;color:var(--mute);font-variant-numeric:tabular-nums}
+.r.on .pax{display:flex}
+.acts{display:none;grid-column:1/-1;gap:8px;flex-wrap:wrap;margin-top:12px}
 .r.on .acts{display:flex}
-.acts a{color:var(--ink);font-weight:600}
-.acts button{font:inherit;font-size:14px;padding:8px 14px;min-height:40px;border-radius:20px;border:1px solid var(--edge);background:var(--surface);color:var(--ink);cursor:pointer}
-.prof{display:none;width:100%;height:56px;margin-top:8px}
-.r.on .prof{display:block}
-.prof path{fill:#F3D9A8;stroke:var(--sunink);stroke-width:1.2}
+.acts .primary{flex:1 1 100%}
+.acts .btn:not(.primary){flex:1 1 0}
+.empty{padding:24px 16px;text-align:center;color:var(--ink2)}
+.empty[hidden]{display:none}
+.about{margin:8px 16px 24px;font-size:13px;line-height:18px;color:var(--mute)}
+.about summary{min-height:44px;display:flex;align-items:center;font-size:14px;font-weight:600;color:var(--ink2);cursor:pointer}
+.about p{margin:0 0 8px}
 .place{font:600 12px/1 Klima,system-ui,sans-serif;color:var(--ink2);text-shadow:0 0 3px #fff,0 0 3px #fff;white-space:nowrap}
 .place.v{font-size:13px}
 .pin{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;color:#fff;font:700 12px/1 Klima,system-ui,sans-serif;border:2px solid #fff;box-shadow:0 1px 3px #0006;cursor:pointer}
 .pin.on{transform:scale(1.25)}
 .hh-tip{font-size:13px}
 .pick-list{display:grid;gap:4px;min-width:210px}
-.pick-list button{all:unset;cursor:pointer;padding:6px 8px;border-radius:10px;display:flex;gap:8px;align-items:center;font-size:13px}
+.pick-list button{all:unset;cursor:pointer;min-height:44px;padding:0 8px;border-radius:10px;display:flex;gap:8px;align-items:center;font-size:13px}
 .pick-list button:hover,.pick-list button:focus-visible{background:var(--subtle)}
 .pick-list i{width:12px;height:12px;border-radius:50%;flex:none}
 .leaflet-container.hh-hit{cursor:pointer}
 .leaflet-container{font:inherit}
-.leaflet-control-attribution{font-size:10px!important;line-height:13px!important;max-width:64%;background:rgba(255,255,255,.75)!important;padding:1px 4px}
-.hh-attr-btn{display:none;position:absolute;left:8px;bottom:8px;z-index:1000;width:30px;height:30px;border-radius:50%;
-  border:1px solid var(--edge);background:var(--surface);color:var(--ink);font:700 15px/1 Georgia,serif;cursor:pointer;box-shadow:0 1px 3px #0003}
-.hh-attr-btn:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
-@media (max-width:600px){.leaflet-control-attribution{max-width:70%}
+/* map controls in the site's own style */
+.leaflet-bar{border:0!important;box-shadow:var(--shadow)!important;border-radius:20px!important;overflow:hidden}
+.leaflet-bar a,.leaflet-bar a:hover{width:44px!important;height:44px!important;line-height:44px!important;font-size:22px!important;color:var(--ink)!important;border-color:var(--line)!important}
+.leaflet-control-layers{border:1px solid var(--edge)!important;border-radius:20px!important;box-shadow:var(--shadow)!important}
+.leaflet-control-layers-expanded{border-radius:10px!important;padding:8px 12px!important}
+.leaflet-control-layers-toggle{background-image:none!important;width:auto!important;height:44px!important;display:flex!important;align-items:center;padding:0 16px;font-size:14px;font-weight:600;color:var(--ink)!important;text-decoration:none}
+.leaflet-control-layers-toggle::after{content:"Background"}
+.leaflet-control-layers label{min-height:36px;display:flex;align-items:center}
+.leaflet-control-attribution{font-size:10px!important;line-height:13px!important;max-width:64%;background:rgba(255,255,255,.8)!important;padding:1px 4px}
+.leaflet-control-attribution a{color:var(--ink2)!important}
+.hh-attr-btn{display:none;position:absolute;left:8px;bottom:8px;z-index:1000;width:44px;height:44px;border-radius:50%;
+  border:1px solid var(--edge);background:var(--surface);color:var(--ink);font:700 16px/1 Georgia,serif;cursor:pointer;box-shadow:var(--shadow)}
+@media (max-width:700px){
+  body{grid-template-columns:1fr;grid-template-rows:56px 40dvh minmax(0,1fr);grid-template-areas:"head" "map" "side"}
+  .top{border-right:0}
+  #side{border:0}
+  .leaflet-control-zoom{display:none}
+  .leaflet-control-attribution{max-width:70%}
   .hh-attr-btn{display:block}
   .hh-attr-closed .leaflet-control-attribution{font-size:0!important;line-height:0!important;padding:0!important;background:none!important}}
-.leaflet-control-layers-toggle{background-image:none!important;width:auto!important;height:auto!important;padding:8px 12px;font-size:13px;color:var(--ink);text-decoration:none}
-.leaflet-control-layers-toggle::after{content:"Background"}
-@media(max-width:700px){body{grid-template-columns:1fr;grid-template-rows:48dvh minmax(0,1fr)}#map{grid-row:1}#side{grid-row:2;border:0}}
 </style></head><body>
-<div id="side"><a class="brand" href="../" aria-label="Too Flat home"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M2 22 L10 10 L15 17 L19 12 L26 22 Z" fill="#1E2B22"></path><circle cx="21" cy="7" r="3" fill="#E9A23B"></circle></svg>Too Flat</a><header><h1>__TITLE__</h1>
-<p>__SUBTITLE__
-Background: relief from __RELIEF_TEXT__ elevation data, land cover and paths from OpenStreetMap
-(brown dashes unpaved, grey paved). Paths appear when you zoom in.</p></header>
-<details class="fbox" open><summary>Filters</summary>
-<form class="flt" id="flt" onsubmit="return false">
-  <label>Length <output id="o-len"></output>
-    <span class="two"><input type="range" id="f-kmin" step="1" aria-label="Minimum length (km)"><input type="range" id="f-kmax" step="1" aria-label="Maximum length (km)"></span></label>
-  <label>Paved at most <output id="o-pav"></output><input type="range" id="f-pav" step="1"></label>
-  <label>Climbing at least <output id="o-gain"></output><input type="range" id="f-gain" step="25"></label>
-  <label>Climbing per km at least <output id="o-gpk"></output><input type="range" id="f-gpk" step="1"></label>
-  <div class="areas" id="f-areas" role="group" aria-label="Areas"></div>
-  <div class="frow"><span id="o-count"></span><button type="button" id="f-zoom">Zoom to results</button><button type="button" id="f-reset">Reset</button></div>
-</form></details>
-<div class="sort" role="group" aria-label="Sort routes">
-  <span>Sort by</span>
-  <button type="button" data-k="gain_per_km" aria-pressed="true">Climbing per km</button>
-  <button type="button" data-k="gain" aria-pressed="false">Climbing</button>
-  <button type="button" data-k="km" aria-pressed="false">Distance</button>
-  <button type="button" class="dir" aria-label="Reverse order" title="Reverse order">↓</button>
+<header class="top"><a class="brand" href="../" aria-label="Too Flat, all areas"><svg width="24" height="24" viewBox="0 0 28 28" aria-hidden="true"><path d="M2 22 L10 10 L15 17 L19 12 L26 22 Z" fill="#1E2B22"></path><circle cx="21" cy="7" r="3" fill="#E9A23B"></circle></svg>Too Flat</a>
+<span class="where">Loops only · at most 10% paved</span></header>
+<main id="side">
+<div class="intro"><h1>__TITLE__</h1><p id="o-count" aria-live="polite"></p></div>
+<div class="tools">
+  <button type="button" class="btn" id="f-open" aria-expanded="false" aria-controls="flt">Filters <span class="badge" id="f-n" hidden></span></button>
+  <label class="sortsel"><select id="sort" aria-label="Sort loops">
+    <option value="gain_per_km,1">Steepest first</option><option value="gain,1">Most climbing</option>
+    <option value="km,0">Shortest first</option><option value="km,1">Longest first</option></select></label>
 </div>
-<div id="list"></div></div><div id="map"></div>
+<form class="flt" id="flt" hidden onsubmit="return false">
+  <div class="fl"><span class="lab">Length <output id="o-len"></output></span>
+    <div class="rng" id="r-len"><span class="track"></span><span class="fill"></span>
+    <input type="range" id="f-kmin" step="1" aria-label="Shortest length, km"><input type="range" id="f-kmax" step="1" aria-label="Longest length, km"></div></div>
+  <div class="fl"><span class="lab">Climbing at least <output id="o-gain"></output></span>
+    <div class="rng"><span class="track"></span><span class="fill"></span><input type="range" id="f-gain" step="25" aria-label="Climbing at least, m"></div></div>
+  <div class="fl"><span class="lab">Climbing per km at least <output id="o-gpk"></output></span>
+    <div class="rng"><span class="track"></span><span class="fill"></span><input type="range" id="f-gpk" step="1" aria-label="Climbing per km at least, m"></div></div>
+  <div class="fl"><span class="lab">Paved at most <output id="o-pav"></output></span>
+    <div class="rng"><span class="track"></span><span class="fill"></span><input type="range" id="f-pav" step="1" aria-label="Paved at most, percent"></div></div>
+  <div class="fl"><span class="lab">Areas</span><div class="areas" id="f-areas" role="group" aria-label="Areas"></div></div>
+  <div class="frow"><button type="button" class="btn" id="f-reset">Reset</button><button type="button" class="btn primary" id="f-done">Show loops</button></div>
+</form>
+<div id="list"></div>
+<div class="empty" id="empty" hidden><p>No loops match these filters.</p><button type="button" class="btn" id="e-reset">Reset filters</button></div>
+<details class="about"><summary>About this map</summary>
+<p>Every loop is a circuit over paths, never out and back, with at most 10% on tarmac. Numbers on the map match the list.</p>
+<p>The built-in background shows relief from __RELIEF_TEXT__ elevation data, with land cover and paths from OpenStreetMap
+(brown dashes unpaved, grey paved). Paths appear when you zoom in. __SUBTITLE__</p>
+<p>Type: Klima by Matthew Hinders-Anderson, CC BY-NC-ND 4.0.</p></details>
+</main><div id="map" role="region" aria-label="Map of the loops"></div>
 <script src="leaflet.js"></script>
 <script src="basemap/areas.js"></script>
 <script src="routes.js"></script>
@@ -289,7 +337,7 @@ function refresh() {
 }
 map.on('moveend zoomend', refresh);
 
-// ---- downloads (published page only; .gpx is not an allowed type, so wrap it in a zip) ----
+// ---- downloads inside a Claude viewer (.gpx is not an allowed type there, so it is wrapped in a zip) ----
 const dlReady = (!local && window.claude && window.claude.use)
   ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null);
 const crcT = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
@@ -314,17 +362,33 @@ function zip(files) {  // minimal "stored" zip, no compression
   return new Blob([...parts, ...cen, new Uint8Array(e.buffer)]);
 }
 
+
 // ---- routes ----
 const colors = ['#A65F12','#1E2B22','#2E6F95','#7A4E9A','#2F7D5B','#B23B3B','#4E6B1F','#5B6B7A'];
-const layers = [], picks = [], els = [], list = document.getElementById('list'), gpx = {};
-window.HH_GPX = (file, text) => { gpx[file] = text; };
+const layers = [], picks = [], els = [], list = document.getElementById('list'), gpx = {}, waiting = {};
+window.HH_GPX = (file, text) => { gpx[file] = text; (waiting[file] || []).forEach(f => f(text)); delete waiting[file]; };
+const getGpx = file => gpx[file] ? Promise.resolve(gpx[file]) : new Promise(res => {
+  // a bundled file runs at once, inside loadJs, so register before loading
+  const first = !waiting[file]; (waiting[file] = waiting[file] || []).push(res);
+  if (first) loadJs(`gpx/${file}.js`);
+});
 const all = L.latLngBounds();
-function profile(ele) {
-  const W = 300, H = 56, lo = Math.min(...ele), hi = Math.max(...ele), n = ele.length - 1;
-  const y = v => H - 4 - (v - lo) / Math.max(hi - lo, 1) * (H - 10);
-  let d = `M0 ${H}`; ele.forEach((v, i) => d += ` L${(i / n * W).toFixed(1)} ${y(v).toFixed(1)}`);
-  return `<svg class="prof" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Elevation ${lo}–${hi} m"><path d="${d} L${W} ${H} Z"/></svg>`;
+function profile(r) {
+  const ele = r.ele, W = 300, H = 64, lo = Math.min(...ele), hi = Math.max(...ele), n = ele.length - 1;
+  const y = v => H - 3 - (v - lo) / Math.max(hi - lo, 1) * (H - 8);
+  let d = ''; ele.forEach((v, i) => d += `${i ? 'L' : 'M'}${(i / n * W).toFixed(1)} ${y(v).toFixed(1)}`);
+  return `<svg class="prof" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Elevation profile, ${Math.round(lo)} to ${Math.round(hi)} m">` +
+    `<path class="a" d="${d}L${W} ${H}L0 ${H}Z"/><path class="l" d="${d}"/></svg>` +
+    `<div class="pax"><span>0 km · ${Math.round(lo)}–${Math.round(hi)} m</span><span>${r.km.toFixed(1)} km</span></div>`;
 }
+// "parking near Aldbury (parking)" reads as "Aldbury"; the kind goes in the line below
+function startName(r) {
+  const s = String(r.start), kind = (s.match(/\(([^)]+)\)\s*$/) || [])[1] || '';
+  const name = s.replace(/\s*\([^)]*\)\s*$/, '').replace(/^parking near\s+/i, '').replace(/,.*$/, '');
+  return { name: name || s, kind: kind === 'parking' ? 'car park' : kind };
+}
+const dlIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
+function flash(b, text, back, ms = 2000) { b.textContent = text; setTimeout(() => { b.innerHTML = back; }, ms); }
 routes.forEach((r, i) => {
   const color = colors[i % colors.length];
   const casing = L.polyline(r.path, { color: '#fff', weight: 6, opacity: .7, interactive: false });
@@ -333,85 +397,73 @@ routes.forEach((r, i) => {
   all.extend(line.getBounds());
   const lay = { casing, line, grp, color, r, ll: r.path.map(p => L.latLng(p)), visible: true };
   layers.push(lay);
+  const st = startName(r);
   const pin = L.marker(r.path[0], { keyboard: false, riseOnHover: true, zIndexOffset: 1000 - i,
     icon: L.divIcon({ className: '', html: `<span class="pin" style="background:${color}">${i + 1}</span>`, iconSize: [26, 26], iconAnchor: [13, 13] }) })
-    .bindTooltip(`${i + 1}. ${esc(r.name)} · ${r.km.toFixed(1)} km · ${Math.round(r.gain)} m`, { direction: 'top', offset: [0, -12] })
+    .bindTooltip(`${i + 1}. ${esc(st.name)} · ${r.km.toFixed(1)} km · ${Math.round(r.gain)} m`, { direction: 'top', offset: [0, -12] })
     .addTo(map);
   lay.pin = pin;
-  const d = document.createElement('div'); d.className = 'r'; d.tabIndex = 0;
-  d.innerHTML = `<span class="n">${i + 1}</span><div><b>${esc(r.name)}</b>
+  const d = document.createElement('article'); d.className = 'r'; d.tabIndex = 0; d.dataset.route = i + 1;
+  d.setAttribute('aria-label', `Loop ${i + 1}, from ${st.name}`);
+  const dlLabel = `${dlIcon}Download GPX`;
+  d.innerHTML = `<span class="n" style="background:${color}" aria-hidden="true">${i + 1}</span><div>
+    <h2>${esc(st.name)}</h2>
+    <p class="sub">${esc(r.name)}${st.kind ? ` · ${esc(st.kind)}` : ''}${r.drive_min ? ` · ${Math.round(r.drive_min)} min drive` : ''}</p>
     <dl class="stats"><div><dt>Length</dt><dd>${r.km.toFixed(1)} km</dd></div>
     <div><dt>Climbing</dt><dd>${Math.round(r.gain)} m</dd></div>
-    <div><dt>Paved</dt><dd>${Math.round(r.paved_frac * 100)}%</dd></div>
-    <div><dt>Per km</dt><dd>${Math.round(r.gain_per_km)} m</dd></div></dl>
-    <div class="st">Start: ${esc(r.start)}${r.drive_min ? ` · ${Math.round(r.drive_min)} min drive` : ''}</div>
-    ${profile(r.ele)}
-    <div class="acts"><button type="button" class="copy">Copy GPX</button>
-    ${local ? `<button type="button" class="dlg">Download GPX</button>` : `<button type="button" class="dl" hidden>Download GPX (zip)</button>`}
-    <a href="https://www.google.com/maps/dir/?api=1&destination=${r.start_ll[0]},${r.start_ll[1]}">Directions to start</a></div></div>`;
+    <div><dt>Per km</dt><dd>${Math.round(r.gain_per_km)} m</dd></div>
+    <div><dt>Paved</dt><dd>${Math.round(r.paved_frac * 100)}%</dd></div></dl>
+    ${profile(r)}</div>
+    <div class="acts"><button type="button" class="btn primary" data-action="download">${dlLabel}</button>
+    <a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=${r.start_ll[0]},${r.start_ll[1]}" target="_blank" rel="noopener">Directions to start</a>
+    <button type="button" class="btn" data-action="copy">Copy GPX</button></div>`;
   const pick = picks[i] = () => {
-    document.querySelectorAll('.pin').forEach((p, j) => p.classList.toggle('on', j === i));
-    document.querySelectorAll('.r').forEach(x => x.classList.remove('on')); d.classList.add('on');
+    document.querySelectorAll('.pin').forEach(p => p.classList.toggle('on', p.textContent === String(i + 1)));
+    els.forEach(x => x.classList.remove('on')); d.classList.add('on');
     layers.forEach((l, j) => { const on = j === i;
       l.line.setStyle({ weight: on ? 5 : 2.5, opacity: on ? 1 : .45 }); l.casing.setStyle({ opacity: on ? .9 : .3 }); });
     layers[i].casing.bringToFront(); layers[i].line.bringToFront();
     map.fitBounds(line.getBounds(), { padding: [24, 24] });
-    if (!gpx[r.file]) loadJs(`gpx/${r.file}.js`);
+    getGpx(r.file);
+    // keep the whole card, with its download button, on screen
+    requestAnimationFrame(() => d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
   };
   d.addEventListener('click', e => { if (!e.target.closest('a,button')) pick(); });
-  d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === d) pick(); });
-  d.querySelector('.copy').addEventListener('click', async e => {
-    const b = e.currentTarget;
-    if (!gpx[r.file]) { b.textContent = 'Loading, tap again'; return; }
-    try { await navigator.clipboard.writeText(gpx[r.file]); b.textContent = 'Copied'; }
-    catch { b.textContent = 'Copy blocked by browser'; }
-    setTimeout(() => b.textContent = 'Copy GPX', 2000);
+  d.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === d) { e.preventDefault(); pick(); } });
+  d.querySelector('[data-action=copy]').addEventListener('click', async e => {
+    const b = e.currentTarget, text = await getGpx(r.file);
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy GPX'); }
+    catch { flash(b, 'Copy blocked by browser', 'Copy GPX'); }
   });
-  const dlg = d.querySelector('.dlg');
-  if (dlg) dlg.addEventListener('click', e => {  // a blob link: works from a single file, and on phones
-    const b = e.currentTarget;
-    if (!gpx[r.file]) { loadJs(`gpx/${r.file}.js`); b.textContent = 'Loading, tap again'; setTimeout(() => b.textContent = 'Download GPX', 1500); return; }
-    const a = document.createElement('a'), url = URL.createObjectURL(new Blob([gpx[r.file]], { type: 'application/gpx+xml' }));
+  d.querySelector('[data-action=download]').addEventListener('click', async e => {
+    const b = e.currentTarget, text = await getGpx(r.file), ns = await dlReady;
+    if (ns) {  // inside a Claude viewer: downloads go through its save prompt, and .gpx must be zipped
+      try { await ns.save({ filename: r.file.replace(/\.gpx$/, '.zip'), data: zip([[r.file, text]]) }); flash(b, 'Saved', dlLabel); }
+      catch (err) { if (!(err && err.code === 'declined')) flash(b, 'Download unavailable', dlLabel); }
+      return;
+    }
+    // a blob link works on the hosted page, from a single file, and on phones
+    const a = document.createElement('a'), url = URL.createObjectURL(new Blob([text], { type: 'application/gpx+xml' }));
     a.href = url; a.download = r.file; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
   });
-  const dl = d.querySelector('.dl');
-  if (dl) {
-    dlReady.then(ns => { if (ns) dl.hidden = false; });
-    dl.addEventListener('click', async e => {
-      const b = e.currentTarget, ns = await dlReady;
-      if (!gpx[r.file]) { b.textContent = 'Loading, tap again'; return; }
-      try {
-        await ns.save({ filename: r.file.replace(/\.gpx$/, '.zip'), data: zip([[r.file, gpx[r.file]]]) });
-        b.textContent = 'Saved';
-      } catch (err) {
-        b.textContent = err && err.code === 'declined' ? 'Download GPX (zip)' : 'Download unavailable';
-      }
-      setTimeout(() => b.textContent = 'Download GPX (zip)', 2500);
-    });
-  }
-  pin.on('click', () => { pick(); d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+  pin.on('click', () => pick());
   list.appendChild(d); els[i] = d;
 });
 map.fitBounds(all, { padding: [20, 20] });
 
 // ---- sorting (numbers stay fixed, so they keep matching the pins on the map) ----
 let sortKey = 'gain_per_km', desc = true;
-const sortBtns = document.querySelectorAll('.sort [data-k]'), dirBtn = document.querySelector('.sort .dir');
+const sortSel = document.getElementById('sort');
 function applySort() {
   const order = routes.map((r, i) => i).sort((a, b) => (routes[a][sortKey] - routes[b][sortKey]) * (desc ? -1 : 1));
   order.forEach(i => list.appendChild(els[i]));
-  sortBtns.forEach(b => b.setAttribute('aria-pressed', b.dataset.k === sortKey));
-  dirBtn.textContent = desc ? '↓' : '↑';
-  dirBtn.setAttribute('aria-label', desc ? 'Highest first; reverse' : 'Lowest first; reverse');
+  sortSel.value = `${sortKey},${desc ? 1 : 0}`;
   try { localStorage.setItem('hh-sort', JSON.stringify([sortKey, desc])); } catch {}
 }
-sortBtns.forEach(b => b.addEventListener('click', () => {
-  if (b.dataset.k === sortKey) desc = !desc; else { sortKey = b.dataset.k; desc = sortKey !== 'km'; }
-  applySort();
-}));
-dirBtn.addEventListener('click', () => { desc = !desc; applySort(); });
-try { const v = JSON.parse(localStorage.getItem('hh-sort')); if (v && routes[0][v[0]] !== undefined) [sortKey, desc] = v; } catch {}
+sortSel.addEventListener('change', () => { const [k, dsc] = sortSel.value.split(','); sortKey = k; desc = dsc === '1'; applySort(); });
+try { const v = JSON.parse(localStorage.getItem('hh-sort'));
+  if (v && routes[0] && routes[0][v[0]] !== undefined && [...sortSel.options].some(o => o.value === `${v[0]},${v[1] ? 1 : 0}`)) [sortKey, desc] = v; } catch {}
 applySort();
 
 // ---- filters ----
@@ -435,12 +487,20 @@ function pass(r) {
   return r.km >= F.kmin && r.km <= F.kmax + 0.05 && r.paved_frac * 100 <= F.pav + 0.05 &&
     r.gain >= F.gain && r.gain_per_km >= F.gpk && !F.off.includes(r.name);
 }
+// the sun fill shows the part of each range that passes
+function fill(input, from, to) {
+  const f = input.parentNode.querySelector('.fill'), lo = +input.min, span = Math.max(+input.max - lo, 1);
+  const at = v => `calc(11px + (100% - 22px) * ${(v - lo) / span})`;
+  f.style.left = at(from); f.style.width = `calc((100% - 22px) * ${(to - from) / span})`;
+}
 function applyFilter() {
   if (F.kmin > F.kmax) [F.kmin, F.kmax] = [F.kmax, F.kmin];
   $('f-kmin').value = F.kmin; $('f-kmax').value = F.kmax; $('f-pav').value = F.pav;
   $('f-gain').value = F.gain; $('f-gpk').value = F.gpk;
+  fill($('f-kmin'), F.kmin, F.kmax); fill($('f-pav'), 0, F.pav);
+  fill($('f-gain'), F.gain, gainHi); fill($('f-gpk'), F.gpk, gpkHi);
   $('o-len').textContent = `${F.kmin}–${F.kmax} km`; $('o-pav').textContent = `${F.pav}%`;
-  $('o-gain').textContent = `${F.gain} m`; $('o-gpk').textContent = `${F.gpk} m/km`;
+  $('o-gain').textContent = `${F.gain} m`; $('o-gpk').textContent = `${F.gpk} m`;
   [...areaBox.children].forEach(b => b.setAttribute('aria-pressed', !F.off.includes(b.textContent)));
   let n = 0;
   layers.forEach((l, i) => {
@@ -448,15 +508,26 @@ function applyFilter() {
     if (ok) { if (!map.hasLayer(l.grp)) l.grp.addTo(map); if (!map.hasLayer(l.pin)) l.pin.addTo(map); }
     else { map.removeLayer(l.grp); map.removeLayer(l.pin); }
   });
-  $('o-count').textContent = `${n} of ${routes.length} loops`;
+  const active = (F.kmin !== def.kmin || F.kmax !== def.kmax) + (F.pav !== def.pav) + (F.gain > 0) + (F.gpk > 0) + (F.off.length > 0);
+  $('f-n').hidden = !active; $('f-n').textContent = active;
+  $('f-open').setAttribute('aria-label', active ? `Filters, ${active} active` : 'Filters');
+  $('o-count').textContent = n === routes.length ? `${n} loops · tap one for the GPX` : `${n} of ${routes.length} loops match`;
+  $('f-done').textContent = `Show ${n} loop${n === 1 ? '' : 's'}`;
+  $('empty').hidden = n > 0;
   try { localStorage.setItem('hh-filter', JSON.stringify(F)); } catch {}
 }
 [['f-kmin', 'kmin'], ['f-kmax', 'kmax'], ['f-pav', 'pav'], ['f-gain', 'gain'], ['f-gpk', 'gpk']]
   .forEach(([id, k]) => $(id).addEventListener('input', () => { F[k] = +$(id).value; applyFilter(); }));
-$('f-reset').addEventListener('click', () => { F = { ...def, off: [] }; applyFilter(); });
-$('f-zoom').addEventListener('click', () => {
+const reset = () => { F = { ...def, off: [] }; applyFilter(); };
+$('f-reset').addEventListener('click', reset);
+$('e-reset').addEventListener('click', reset);
+const setOpen = open => { $('flt').hidden = !open; $('f-open').setAttribute('aria-expanded', String(open)); };
+$('f-open').addEventListener('click', () => setOpen($('flt').hidden));
+$('f-done').addEventListener('click', () => {
+  setOpen(false);
   const b = L.latLngBounds(); layers.forEach(l => { if (l.visible) b.extend(l.line.getBounds()); });
   if (b.isValid()) map.fitBounds(b, { padding: [20, 20] });
+  $('f-open').focus();
 });
 applyFilter();
 
