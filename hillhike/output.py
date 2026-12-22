@@ -29,15 +29,12 @@ def write_gpx(path, name, desc, lat, lon, ele):
 
 
 def font_css():
-    """@font-face rules for the bundled Klima webfonts, embedded as base64 so the page stays one
-    file. The files are shipped unmodified (CC BY-NC-ND 4.0, see static/fonts/LICENCE-Klima.md)."""
+    """@font-face rule for Bricolage Grotesque (variable weight, Latin), embedded as base64 so the
+    page stays one file. SIL Open Font License, see static/fonts/OFL-bricolagegrotesque.txt."""
     from pathlib import Path as _P
-    rules = []
-    for weight, name in ((400, "regular"), (700, "bold")):
-        data = base64.b64encode((_P(__file__).parent / "static" / "fonts" / f"klima-{name}-web.woff2").read_bytes()).decode()
-        rules.append(f'@font-face{{font-family:Klima;font-style:normal;font-weight:{weight};font-display:swap;'
-                     f'src:url(data:font/woff2;base64,{data}) format("woff2")}}')
-    return "".join(rules)
+    data = base64.b64encode((_P(__file__).parent / "static" / "fonts" / "bricolage-grotesque-latin.woff2").read_bytes()).decode()
+    return ('@font-face{font-family:"Bricolage Grotesque";font-style:normal;font-weight:200 800;font-display:swap;'
+            f'src:url(data:font/woff2;base64,{data}) format("woff2")}}')
 
 
 def write_index(path, routes, meta=None):
@@ -94,13 +91,13 @@ INDEX_HTML = r"""<!DOCTYPE html>
 <style>__LEAFLET_CSS__</style>
 <style>__FONT_CSS__</style>
 <style>
-/* Too Flat, "Ink and sun" (docs/site/BRIEF.md): ground #F7F8FA, surfaces white, ink #1E2B22,
-   sun #E9A23B for fills and the one primary action, sun ink #A65F12 for text accents (4.9:1 on
-   white). Type: Klima. Cards 10px, buttons and chips 20px, touch targets 44px. Phone first. */
+/* Too Flat, "Ink and sun" (docs/site/BRIEF.md): warm paper ground #F4F1E9, white surfaces, ink #1E2B22,
+   sun #E9A23B for fills and the one primary action, sun ink #93520F for text accents (5.3:1 on
+   paper). Type: Bricolage Grotesque, as in the map app (web/). Touch targets 44px. Phone first. */
 :root{--bg:#F4F1E9;--surface:#FFFFFF;--subtle:#EDE9DF;--line:#E2DCCF;--edge:#CBC3B3;--ink:#1E2B22;--ink2:#46463F;
-  --mute:#5F5D55;--sun:#E9A23B;--sunink:#A65F12;--suntint:#FCEFD9;--moss:#D6E6C5;--sky:#CFE2EA;--heather:#E7D7EA;--clay:#F2D8C2;
+  --mute:#5F5D55;--sun:#E9A23B;--sunink:#93520F;--suntint:#FCEFD9;--moss:#D6E6C5;--sky:#CFE2EA;--heather:#E7D7EA;--clay:#F2D8C2;
   --shadow:0 1px 2px rgba(30,43,34,.08);--lift:0 6px 18px rgba(30,43,34,.10);
-  --font-text:Klima,system-ui,-apple-system,"Segoe UI",sans-serif;--font-display:var(--font-text);color-scheme:light}
+  --font-text:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;--font-display:var(--font-text);color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/21px var(--font-text);
   display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);grid-template-rows:56px minmax(0,1fr);
@@ -250,7 +247,7 @@ h1{font:700 28px/32px var(--font-display);letter-spacing:-.02em;margin:0}
 <p>Every loop is a circuit over paths, never out and back, with at most 10% on tarmac. Numbers on the map match the list.</p>
 <p>The built-in background shows relief from __RELIEF_TEXT__ elevation data, with land cover and paths from OpenStreetMap
 (brown dashes unpaved, grey paved). Paths appear when you zoom in. __SUBTITLE__</p>
-<p>Type: Klima by Matthew Hinders-Anderson, CC BY-NC-ND 4.0.</p></details>
+</details>
 </main><div id="map" role="region" aria-label="Map of the loops"></div>
 <script src="leaflet.js"></script>
 <script src="basemap/areas.js"></script>
@@ -266,7 +263,6 @@ const asset = p => bundled[p] || p;
 const loadJs = p => { const s = document.createElement('script');
   if (bundled[p]) s.textContent = bundled[p]; else s.src = p; document.head.appendChild(s); };
 const map = L.map('map', { preferCanvas: true, zoomSnap: 0.5 });
-map.attributionControl.addAttribution('Klima © M. Hinders-Anderson, CC BY-NC-ND 4.0');
 const canvas = L.canvas({ padding: 0.3 });
 
 // ---- background layers ----

@@ -1,7 +1,8 @@
 # Too Flat site brief
 
-The guide for every change to the hosted pages (`site/`, built by `scripts/build_site.py` from
-`hillhike/output.py`). Read it before a site change; the scorecard and backlog sit beside it.
+The guide for every change to the hosted site: the map app on the home page (`web/`) and the
+per-area loop pages (`hillhike/output.py`), both built by `scripts/build_site.py`. Read it before a
+site change; the scorecard and backlog sit beside it.
 
 ## Who it is for
 
@@ -15,6 +16,13 @@ The guide for every change to the hosted pages (`site/`, built by `scripts/build
 2. Judge it quickly: shape on the map, elevation profile, paved share, where it starts.
 3. Take it along: download the GPX (or copy it), and get directions to the start.
 
+## Look (Arwin, 22 Dec 2026)
+
+Playful and modern, after Gumroad, Mux and Passionfroot: not their colours, but how their
+palettes are built. One warm neutral ground, one near-black ink, one loud accent used sparingly,
+and pale tints for surfaces. Maps should look great and give a real sense of what the hike is
+like. The home page is a big map that asks "Let's find a hilly hike near you".
+
 ## Principles
 
 1. **Phone first.** Every screen is designed at 390 × 844 first, then widened.
@@ -23,33 +31,46 @@ The guide for every change to the hosted pages (`site/`, built by `scripts/build
 3. **The map and the list are one thing.** Tapping either selects the same loop in both.
 4. **Numbers are the content.** Length, climbing and paved share are large, aligned and
    tabular; labels are small.
-5. **Ink and sun.** Ground #F7F8FA, white surfaces, ink #1E2B22, sun #E9A23B for fills and the
-   one primary action per screen, sun ink #A65F12 for text accents. Klima for all type, embedded
-   unmodified (CC BY-NC-ND 4.0: no subsetting, credit kept). Cards 10 px radius, buttons and
-   chips 20 px. Flat: hairlines and at most a 1–2 px shadow.
-6. **Works anywhere.** One self-contained file per area; it must work offline and in sandboxed
-   viewers (CLAUDE.md, "The overview page"). Online tiles are an option, never the only basemap.
+5. **Ink and sun.** Warm paper ground #F4F1E9, white surfaces, ink #1E2B22, sun #E9A23B for the
+   one primary action per screen and the climbing tags, sun ink #93520F for small text accents.
+   Landscape tints for surfaces and relief: moss #D6E6C5, sky #CFE2EA, heather #E7D7EA,
+   clay #F2D8C2. Pill buttons with an ink outline and a hard offset shadow on hover; cards 14 px.
+   Type: Bricolage Grotesque (SIL Open Font License, so commercial use is fine), tight and heavy
+   for headlines, uppercase tracked labels for small headings.
+6. **Works anywhere.** The loop pages stay one self-contained file per area that works offline
+   and in sandboxed viewers (CLAUDE.md). The map app may use online tiles, but never depends on a
+   paid service: without the Mapbox token it draws its own relief from open terrain tiles.
 7. **Accessible by default.** WCAG 2.1 AA contrast, 44 px touch targets, keyboard reachable,
    visible focus, no information carried by colour alone.
-8. **Fast.** No framework, no extra requests on load beyond map tiles.
+8. **Fast.** The loop pages use no framework. The app loads one index (about 40 KB) and fetches
+   a loop's detail only when it is opened.
+
+## Stack (decided with Arwin, 22 Dec 2026)
+
+1. The loop search stays in Python and publishes static data; no backend.
+2. The app: Vite, TypeScript, React, MapLibre GL. Follow the modern-web-guidance skill.
+3. Phones: an installable web app first, Capacitor around the same code for the stores later.
+4. Scope: finding hikes only. On-hike navigation is left to the apps that already do it well.
 
 ## Reference
 
 1. Design artifact "Too Flat design": https://claude.ai/artifact/GY79HVYKakxdcd2qNma1vS
    (Mobile list, flat detail screen, tokens). The flat detail screen is the chosen direction.
-2. `/mnt/project-files/plans/too-flat-plan.md`: an earlier map-first plan. Input only; its
-   open decisions (framework, store apps, commercial use) were never answered.
+2. `/mnt/project-files/plans/too-flat-plan.md`: the map-first plan, sections 1 to 7.
 
 ## Off limits unless Arwin says otherwise
 
 1. New cities or areas (Arwin, 5 Dec 2026: improve the site instead).
 2. Changing the route search or scoring as part of site work.
-3. Swapping the Klima font, the wordmark or the palette.
-4. A framework rewrite (React, MapLibre) or a backend: these are open decisions in the plan.
+3. Swapping the wordmark.
+4. A backend or server-side search.
 5. Tracking or analytics that would need a cookie banner.
 6. Committing the Mapbox token. It lives in the `HILLHIKE_MAPBOX_TOKEN` env var on Render.
 
 ## How changes ship
 
 Render deploys from `main`, so a merge is a release. Work goes on a branch and a pull request
-with before/after screenshots and the scorecard result.
+with before/after screenshots and the scorecard result. Arwin allows merging a change that
+passes. A round is finished only after a clean-up, QA and maintenance pass (dead code, stale
+docs, unused files, the checks below, a look at every screen on a phone and a desktop), the
+merge, and a check that the live site deployed. Arwin hears about a round only then.

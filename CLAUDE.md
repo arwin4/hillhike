@@ -85,6 +85,15 @@ python -m pytest tests                   # metric checks, under a second
 4. An on-demand hosted search (and possibly a Rust/C++ core) only once the catalogue shows
    demand.
 
+## The site
+
+The hosted site is two parts, both built by `scripts/build_site.py` on Render: the per-area loop
+pages from `output.py` (one offline-capable file each) and the map app in `web/` (Vite, TypeScript,
+React, MapLibre GL), which is the home page and reads static JSON from `scripts/export_web_data.py`.
+Agreed with the owner (Dec 2026): the search stays in Python; the app is for finding hikes only,
+not guiding them; an installable web app first, Capacitor for the stores later. Read
+`docs/site/BRIEF.md` before site work and measure changes with `scripts/site_check.js`.
+
 ## Style
 
 Python 3.10+, numpy/scipy, no frameworks. Keep modules small and flat as they are. Comments say

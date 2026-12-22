@@ -44,6 +44,16 @@ function score(R) {
   s.R2_no_overflow = p.horizontal_overflow ? 0 : 5;
   s.R3_load = p.load_ms < 1500 ? 5 : p.load_ms < 3000 ? 2 : 0;
   s.R4_offline = 'manual, 5';
+  if (R.app_phone) {
+    const ap = R.app_phone, ad = R.app_desktop;
+    s.H1_locate_and_list = (ap.locate_on_screen && ap.nearest_listed ? 5 : 0) + (ad.nearest_listed ? 2 : 0);
+    s.H2_loop_link = ap.url_has_loop ? 3 : 0;
+    s.H3_app_download = (ap.download_works ? 4 : 0) + (ad.download_works ? 3 : 0) + (ap.download_on_screen ? 3 : 0);
+    const appAxe = new Set([ap, ad].flatMap(x => [...(x.home_axe || []), ...(x.loop_axe || [])]).map(v => v.split(' ')[0]));
+    s.H4_app_axe = Math.max(0, 5 - 2 * appAxe.size);
+    s.H5_app_targets = Math.max(0, 5 - ap.small_targets.length);
+    s.H6_app_no_errors = ap.js_errors.length + ad.js_errors.length ? 0 : 5;
+  }
   s.total_auto = Object.values(s).filter(v => typeof v === 'number').reduce((a, b) => a + b, 0);
   return s;
 }
@@ -103,6 +113,41 @@ function score(R) {
     }
     r.picked_small_targets = (await smallTargets(page)).length;
     r.picked_axe = await axe(page);
+    r.js_errors = errors;
+    await ctx.close();
+  }
+  // the map app on the home page: find a loop near a London visitor, open it, get the GPX
+  for (const [name, opts] of [['app_phone', { ...devices['iPhone 13'] }], ['app_desktop', { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }]]) {
+    const ctx = await browser.newContext({ ...opts, geolocation: { latitude: 51.5072, longitude: -0.1276 }, permissions: ['geolocation'] });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    const r = result[name] = {};
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForTimeout(2500);
+    await page.screenshot({ path: path.join(out, `${name}-home.png`) });
+    const vh = page.viewportSize().height;
+    const cta = page.getByRole('button', { name: /use my location/i });
+    const cb = await cta.boundingBox();
+    r.locate_on_screen = !!cb && cb.y + cb.height <= vh;
+    await cta.click();
+    await page.waitForTimeout(2500);
+    r.nearest_listed = await page.getByText('Nearest to you').isVisible();
+    r.small_targets = await smallTargets(page);
+    r.home_axe = await axe(page);
+    await page.locator('.card').first().click();
+    await page.waitForTimeout(3000);
+    await page.screenshot({ path: path.join(out, `${name}-loop.png`) });
+    r.url_has_loop = /[?&]loop=/.test(page.url());
+    const dl = page.getByRole('link', { name: /download gpx/i });
+    const db = await dl.boundingBox();
+    r.download_on_screen = !!db && db.y + db.height <= vh;
+    const ev = page.waitForEvent('download', { timeout: 5000 }).catch(() => null);
+    await dl.click();
+    const d = await ev;
+    r.download_works = !!d && /\.gpx$/.test(d.suggestedFilename());
+    r.loop_axe = await axe(page);
     r.js_errors = errors;
     await ctx.close();
   }

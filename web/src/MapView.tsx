@@ -1,0 +1,173 @@
+import { useEffect, useRef } from 'react';
+import { Map as MlMap, NavigationControl, setWorkerUrl, type StyleSpecification, type GeoJSONSource, type Point } from 'maplibre-gl';
+// the map's worker is bundled as its own file; MapLibre would otherwise look for it beside the bundle
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import type { Area, Loop, LoopDetail, LngLat } from './data';
+
+declare const __MAPBOX_TOKEN__: string;
+setWorkerUrl(workerUrl);
+
+// Elevation for relief and 3D terrain: the open Terrarium tiles on AWS (no key). Mapbox outdoors
+// is the background when a token was set at build time; without one the map draws its own
+// relief in the site's palette, so it never depends on a paid service.
+const DEM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
+
+function baseStyle(): StyleSpecification {
+  const token = __MAPBOX_TOKEN__;
+  const sources: StyleSpecification['sources'] = {
+    // two sources over the same tiles: MapLibre renders 3D terrain best from its own source
+    dem: { type: 'raster-dem', tiles: [DEM], tileSize: 256, encoding: 'terrarium', maxzoom: 14,
+      attribution: 'Elevation: Mapzen Terrain Tiles (AWS)' },
+    relief: { type: 'raster-dem', tiles: [DEM], tileSize: 256, encoding: 'terrarium', maxzoom: 14 },
+  };
+  const layers: StyleSpecification['layers'] = [{ id: 'paper', type: 'background', paint: { 'background-color': '#F4F1E9' } }];
+  if (token) {
+    sources.mapbox = { type: 'raster', tileSize: 512, maxzoom: 18,
+      tiles: [`https://api.mapbox.com/styles/v1/mapbox/outdoors-v12/tiles/512/{z}/{x}/{y}@2x?access_token=${token}`],
+      attribution: '© Mapbox © OpenStreetMap contributors' };
+    layers.push({ id: 'mapbox', type: 'raster', source: 'mapbox', paint: { 'raster-saturation': -0.15 } });
+  } else {
+    // low ground in warm paper, hills through moss to heather and stone
+    layers.push({ id: 'relief', type: 'color-relief', source: 'relief', paint: {
+      'color-relief-opacity': 1,
+      'color-relief-color': ['interpolate', ['linear'], ['elevation'],
+        -10, '#CFE2EA', 0, '#EDE9DC', 40, '#E8E6D2', 120, '#D6E6C5', 250, '#BFD7AE', 450, '#D9CFB8', 900, '#C9B9A6', 2000, '#F4F1E9'],
+    } });
+  }
+  layers.push({ id: 'shade', type: 'hillshade', source: 'relief', paint: {
+    'hillshade-method': 'igor', 'hillshade-exaggeration': token ? 0.25 : 0.55,
+    'hillshade-shadow-color': '#1E2B22', 'hillshade-highlight-color': '#FFFFFF', 'hillshade-accent-color': '#1E2B22',
+  } });
+  return { version: 8, sources, layers };
+}
+
+// keep the loop clear of the panel: beside it on wide screens, above the bottom sheet on phones
+function padding() {
+  const panel = document.querySelector('.panel')?.getBoundingClientRect();
+  if (innerWidth < 760) return { top: 70, bottom: (panel ? innerHeight - panel.top : innerHeight * 0.5) + 16, left: 24, right: 24 };
+  return { top: 70, bottom: 60, left: (panel?.right ?? 440) + 30, right: 70 };
+}
+
+const empty = { type: 'FeatureCollection' as const, features: [] };
+
+interface Props {
+  areas: Area[];
+  loops: Loop[];
+  selected: Loop | null;
+  detail: LoopDetail | null;
+  hovered: string | null;
+  me: LngLat | null;
+  focus: { bounds: [LngLat, LngLat]; key: number } | null;
+  onSelect: (id: string) => void;
+  onHover: (id: string | null) => void;
+}
+
+export default function MapView({ areas, loops, selected, detail, hovered, me, focus, onSelect, onHover }: Props) {
+  const box = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<MlMap | null>(null);
+  const ready = useRef(false);
+  const queue = useRef<((m: MlMap) => void)[]>([]);
+  const handlers = useRef({ onSelect, onHover });
+  handlers.current = { onSelect, onHover };
+
+  useEffect(() => {
+    const map = new MlMap({
+      container: box.current!, style: baseStyle(), attributionControl: { compact: true },
+      bounds: areas.length ? [areas[0].bounds[0], areas[0].bounds[1]] : [[-1, 51], [0.5, 52]],
+      fitBoundsOptions: { padding: innerWidth < 760 ? { top: 60, bottom: innerHeight * 0.5, left: 20, right: 20 } : { top: 60, bottom: 40, left: 470, right: 40 } }, maxPitch: 70, dragRotate: true,
+    });
+    mapRef.current = map;
+    map.addControl(new NavigationControl({ visualizePitch: true }), 'top-right');
+    map.on('load', () => {
+      map.setTerrain({ source: 'dem', exaggeration: 1.35 });
+      map.addSource('loops', { type: 'geojson', data: empty, promoteId: 'id' });
+      map.addSource('starts', { type: 'geojson', data: empty, promoteId: 'id' });
+      map.addSource('picked', { type: 'geojson', data: empty });
+      map.addSource('me', { type: 'geojson', data: empty });
+      map.addLayer({ id: 'loops-case', type: 'line', source: 'loops', layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#FFFFFF', 'line-opacity': 0.85, 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 2.5, 13, 6] } });
+      map.addLayer({ id: 'loops', type: 'line', source: 'loops', layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': ['case', ['boolean', ['feature-state', 'hover'], false], '#A65F12', '#1E2B22'],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 7, 1.2, 13, 3],
+          'line-opacity': ['case', ['boolean', ['feature-state', 'dim'], false], 0.25, 0.9] } });
+      map.addLayer({ id: 'picked-case', type: 'line', source: 'picked', layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#FFFFFF', 'line-width': 9 } });
+      map.addLayer({ id: 'picked', type: 'line', source: 'picked', layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#E9A23B', 'line-width': 5 } });
+      map.addLayer({ id: 'starts', type: 'circle', source: 'starts', paint: {
+        'circle-radius': ['case', ['boolean', ['feature-state', 'hover'], false], 9, 7],
+        'circle-color': '#E9A23B', 'circle-stroke-color': '#1E2B22', 'circle-stroke-width': 2.5 } });
+      map.addLayer({ id: 'me', type: 'circle', source: 'me', paint: {
+        'circle-radius': 8, 'circle-color': '#2E6F95', 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 3 } });
+      ready.current = true;
+      queue.current.splice(0).forEach(fn => fn(map));
+    });
+    let hoverId: string | null = null;
+    const setHover = (id: string | null) => {
+      if (id === hoverId) return;
+      hoverId = id;
+      map.getCanvas().style.cursor = id ? 'pointer' : '';
+      handlers.current.onHover(id);
+    };
+    // a generous hit box, so a thin line or a small dot is easy to tap
+    const hit = (p: Point) => {
+      const r = matchMedia('(pointer: coarse)').matches ? 18 : 8;
+      const f = map.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers: ['starts', 'loops'] });
+      return (f[0]?.properties?.id as string | undefined) ?? null;
+    };
+    map.on('mousemove', e => { if (ready.current) setHover(hit(e.point)); });
+    map.on('mouseout', () => setHover(null));
+    map.on('click', e => { const id = ready.current && hit(e.point); if (id) handlers.current.onSelect(id); });
+    return () => { map.remove(); mapRef.current = null; ready.current = false; };
+  }, []);
+
+  // data layers follow the props; each effect waits for the style to load once
+  const whenReady = (fn: (m: MlMap) => void) => {
+    const m = mapRef.current;
+    if (!m) return;
+    if (ready.current) fn(m); else queue.current.push(fn);
+  };
+
+  useEffect(() => whenReady(m => {
+    (m.getSource('loops') as GeoJSONSource).setData({ type: 'FeatureCollection', features: loops.map(l => ({
+      type: 'Feature', properties: { id: l.id }, geometry: { type: 'LineString', coordinates: l.line } })) });
+    (m.getSource('starts') as GeoJSONSource).setData({ type: 'FeatureCollection', features: loops.map(l => ({
+      type: 'Feature', properties: { id: l.id }, geometry: { type: 'Point', coordinates: l.start } })) });
+  }), [loops]);
+
+  useEffect(() => whenReady(m => {
+    loops.forEach(l => m.setFeatureState({ source: 'loops', id: l.id }, { dim: !!selected && l.id !== selected.id }));
+    const line = detail?.line ?? selected?.line;
+    (m.getSource('picked') as GeoJSONSource).setData(line && selected
+      ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } } : empty);
+    if (selected) {
+      const [w, s, e, n] = selected.bbox;
+      // tilt into the terrain so the climbs read as hills; leave room for the panel
+      m.fitBounds([[w, s], [e, n]], { pitch: 52, bearing: -12, maxZoom: 14.5,
+        padding: padding(), duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1800 });
+    }
+  }), [selected, detail, loops]);
+
+  // hover comes from the map or the list; one state, drawn on both the line and its start
+  const shown = useRef<string | null>(null);
+  useEffect(() => whenReady(m => {
+    for (const source of ['loops', 'starts']) {
+      if (shown.current) m.setFeatureState({ source, id: shown.current }, { hover: false });
+      if (hovered) m.setFeatureState({ source, id: hovered }, { hover: true });
+    }
+    shown.current = hovered;
+  }), [hovered]);
+
+  useEffect(() => whenReady(m => {
+    (m.getSource('me') as GeoJSONSource).setData(me ? { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: me } } : empty);
+  }), [me]);
+
+  useEffect(() => whenReady(m => {
+    if (!focus) return;
+    m.fitBounds(focus.bounds, { pitch: 0, bearing: 0, maxZoom: 11.5, padding: padding(),
+      duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1200 });
+  }), [focus]);
+
+  return <div ref={box} className="map" role="region" aria-label="Map of hilly loops" />;
+}

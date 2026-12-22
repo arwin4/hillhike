@@ -27,3 +27,25 @@ landing 2 (no map, which Arwin asked for). Screenshots: `shots/r0-*.jpg` (before
 The automated checks are now near their maximum, so the next rounds need harder measures:
 Arwin's 22 Dec feedback (playful modern look, great maps, a big map homepage asking "let's find a
 hilly hike near you") becomes scorecard v2.
+
+## 22 Dec 2026, round 1: design pass 2 (map app, new look)
+
+Score (version 2, of 135): 131. Loop pages: automated 75 of 75, offline 5 of 5. Map app: 35 of
+35. Visual 16 of 20. Kept.
+
+1. Home page is now the map app (`web/`: Vite, TypeScript, React, MapLibre GL, as agreed with
+   Arwin): a full-screen relief map, "Let's find a hilly hike near you", location on tap (never
+   stored), nearest loops listed, and each loop opened in a tilted 3D terrain view with its
+   profile, GPX download, directions and a share link (`?loop=london-3`).
+2. Data: `scripts/export_web_data.py` writes the index (40 KB), one file per loop and the GPX.
+3. Look: warm paper ground, sun tags for climbing, ink-outlined pills, Bricolage Grotesque
+   (OFL, replacing Klima, which was CC BY-NC-ND). Loop pages got the same palette and font, a
+   relief-map preview on each card, and `#loop-N` links.
+4. Without the Mapbox token the app draws its own colour relief and hillshade from the open
+   Terrarium tiles; with it (on Render) Mapbox outdoors sits under the hillshade.
+5. Clean-up: removed the Klima files and the unused font candidates, ignored build output,
+   updated README, CLAUDE.md, the brief and this scorecard.
+
+Visual grades: hierarchy 4, consistency 4 (app and loop pages now share palette and type; the
+loop pages' Leaflet map still looks older), map 4 (3D terrain reads as hills; no place names
+without the token), home page 4 (the ask is clear; the list below it is plain text cards).
