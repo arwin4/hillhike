@@ -97,10 +97,12 @@ INDEX_HTML = r"""<!DOCTYPE html>
 /* Too Flat, "Ink and sun" (docs/site/BRIEF.md): ground #F7F8FA, surfaces white, ink #1E2B22,
    sun #E9A23B for fills and the one primary action, sun ink #A65F12 for text accents (4.9:1 on
    white). Type: Klima. Cards 10px, buttons and chips 20px, touch targets 44px. Phone first. */
-:root{--bg:#F7F8FA;--surface:#FFFFFF;--subtle:#EEF0F2;--line:#DFE2E6;--edge:#C8CCD2;--ink:#1E2B22;--ink2:#44484F;
-  --mute:#5E6268;--sun:#E9A23B;--sunink:#A65F12;--suntint:#FCEFD9;--shadow:0 1px 2px rgba(30,43,34,.08);color-scheme:light}
+:root{--bg:#F4F1E9;--surface:#FFFFFF;--subtle:#EDE9DF;--line:#E2DCCF;--edge:#CBC3B3;--ink:#1E2B22;--ink2:#46463F;
+  --mute:#5F5D55;--sun:#E9A23B;--sunink:#A65F12;--suntint:#FCEFD9;--moss:#D6E6C5;--sky:#CFE2EA;--heather:#E7D7EA;--clay:#F2D8C2;
+  --shadow:0 1px 2px rgba(30,43,34,.08);--lift:0 6px 18px rgba(30,43,34,.10);
+  --font-text:Klima,system-ui,-apple-system,"Segoe UI",sans-serif;--font-display:var(--font-text);color-scheme:light}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/21px Klima,system-ui,-apple-system,"Segoe UI",sans-serif;
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/21px var(--font-text);
   display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);grid-template-rows:56px minmax(0,1fr);
   grid-template-areas:"head map" "side map";height:100dvh}
 button,select{font:inherit;color:inherit}
@@ -112,7 +114,7 @@ button,select{font:inherit;color:inherit}
 #side{grid-area:side;overflow:auto;background:var(--bg);border-right:1px solid var(--line);overscroll-behavior:contain}
 #map{grid-area:map;height:100%;background:#E6E9EE}
 .intro{padding:16px 16px 4px}
-h1{font-size:24px;line-height:30px;font-weight:700;letter-spacing:-.01em;margin:0}
+h1{font:700 28px/32px var(--font-display);letter-spacing:-.02em;margin:0}
 .intro p{margin:2px 0 0;color:var(--ink2);font-size:14px;line-height:19px}
 .tools{position:sticky;top:0;z-index:2;display:flex;gap:8px;align-items:center;padding:10px 16px;background:var(--bg)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:20px;
@@ -151,22 +153,31 @@ h1{font-size:24px;line-height:30px;font-weight:700;letter-spacing:-.01em;margin:
 .frow{display:flex;gap:8px;justify-content:flex-end}
 #list{display:grid;gap:10px;padding:4px 16px 16px}
 .r[hidden]{display:none}
-.r{position:relative;padding:14px 16px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);cursor:pointer;
-  display:grid;grid-template-columns:28px minmax(0,1fr);gap:0 12px}
-.r:hover{border-color:var(--edge)}
+.r{position:relative;padding:6px 6px 14px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);cursor:pointer;
+  display:grid;grid-template-columns:38px minmax(0,1fr);gap:0 10px;transition:box-shadow .15s,transform .15s}
+.r>.n{justify-self:end}.r>div:not(.pv){padding-right:10px}
+.pv{grid-column:1/-1;position:relative;height:156px;margin-bottom:12px;border-radius:10px;overflow:hidden;background:var(--moss)}
+.pv svg{display:block;width:100%;height:100%}
+.pv .rl{fill:none;stroke-width:3.5;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.pv .rc{fill:none;stroke:#fff;stroke-width:7;stroke-linejoin:round;opacity:.9;vector-effect:non-scaling-stroke}
+.tag{position:absolute;left:0;bottom:12px;display:flex;align-items:center;gap:4px;height:30px;padding:0 16px 0 10px;background:var(--sun);color:var(--ink);
+  font:700 15px/1 var(--font-display);font-variant-numeric:tabular-nums;clip-path:polygon(0 0,100% 0,calc(100% - 10px) 50%,100% 100%,0 100%)}
+.r.on .pv{display:none}
+.r.on{padding-top:14px}
+.r:hover{box-shadow:var(--lift);transform:translateY(-1px)}
 .r{scroll-margin:72px 0 16px}
-.r.on{border-color:var(--sun);box-shadow:0 0 0 1px var(--sun),var(--shadow);cursor:default}
+.r.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink),var(--lift);transform:none;cursor:default}
 .r:focus-visible{outline-offset:2px}
 .n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
-.r h2{margin:2px 0 0;font-size:18px;line-height:23px;font-weight:700}
+.r h2{margin:2px 0 0;font:700 19px/24px var(--font-display);letter-spacing:-.01em}
 .r .sub{margin:2px 0 0;font-size:14px;line-height:19px;color:var(--ink2)}
 .stats{margin:10px 0 0;display:grid;grid-template-columns:repeat(4,auto);justify-content:start;gap:4px 18px}
-.stats dt{font-size:13px;line-height:16px;color:var(--mute)}
+.stats dt{font-size:11px;line-height:16px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
 .stats dd{margin:0;font-size:18px;line-height:23px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-.prof{display:block;width:100%;height:32px;margin-top:10px}
+.prof{display:none;width:100%;height:64px;margin-top:12px}
+.r.on .prof{display:block}
 .prof .a{fill:var(--suntint)}
 .prof .l{fill:none;stroke:var(--ink);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
-.r.on .prof{height:64px}
 .pax{display:none;justify-content:space-between;font-size:12px;line-height:16px;color:var(--mute);font-variant-numeric:tabular-nums}
 .r.on .pax{display:flex}
 .acts{display:none;grid-column:1/-1;gap:8px;flex-wrap:wrap;margin-top:12px}
@@ -178,9 +189,9 @@ h1{font-size:24px;line-height:30px;font-weight:700;letter-spacing:-.01em;margin:
 .about{margin:8px 16px 24px;font-size:13px;line-height:18px;color:var(--mute)}
 .about summary{min-height:44px;display:flex;align-items:center;font-size:14px;font-weight:600;color:var(--ink2);cursor:pointer}
 .about p{margin:0 0 8px}
-.place{font:600 12px/1 Klima,system-ui,sans-serif;color:var(--ink2);text-shadow:0 0 3px #fff,0 0 3px #fff;white-space:nowrap}
+.place{font:600 12px/1 var(--font-text);color:var(--ink2);text-shadow:0 0 3px #fff,0 0 3px #fff;white-space:nowrap}
 .place.v{font-size:13px}
-.pin{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;color:#fff;font:700 12px/1 Klima,system-ui,sans-serif;border:2px solid #fff;box-shadow:0 1px 3px #0006;cursor:pointer}
+.pin{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;color:#fff;font:700 12px/1 var(--font-text);border:2px solid #fff;box-shadow:0 1px 3px #0006;cursor:pointer}
 .pin.on{transform:scale(1.25)}
 .hh-tip{font-size:13px}
 .pick-list{display:grid;gap:4px;min-width:210px}
@@ -387,6 +398,35 @@ function startName(r) {
   const name = s.replace(/\s*\([^)]*\)\s*$/, '').replace(/^parking near\s+/i, '').replace(/,.*$/, '');
   return { name: name || s, kind: kind === 'parking' ? 'car park' : kind };
 }
+// a small map of the loop on its own area's relief image, for the card; the image is
+// turned into one blob URL per area so eleven previews don't each hold a copy of it
+const areaImg = {};
+function areaUrl(k) {
+  if (areaImg[k]) return areaImg[k];
+  const src = asset(`basemap/${k}.jpg`);
+  if (!src.startsWith('data:')) return areaImg[k] = src;
+  const [head, b64] = src.split(','), bin = atob(b64), u8 = new Uint8Array(bin.length);
+  for (let j = 0; j < bin.length; j++) u8[j] = bin.charCodeAt(j);
+  return areaImg[k] = URL.createObjectURL(new Blob([u8], { type: head.slice(5).split(';')[0] }));
+}
+function preview(r, color) {
+  const lat0 = r.path[0][0] * Math.PI / 180, kx = Math.cos(lat0);
+  const X = lo => lo * kx, Y = la => -la;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const [la, lo] of r.path) { x0 = Math.min(x0, X(lo)); x1 = Math.max(x1, X(lo)); y0 = Math.min(y0, Y(la)); y1 = Math.max(y1, Y(la)); }
+  // grow the box to the preview's shape (about 2.2:1) so the whole loop shows
+  const pad = Math.max(x1 - x0, y1 - y0) * .1; x0 -= pad; x1 += pad; y0 -= pad; y1 += pad;
+  const A = 2.2, w = x1 - x0, h = y1 - y0;
+  if (w / h < A) { const g = (h * A - w) / 2; x0 -= g; x1 += g; } else { const g = (w / A - h) / 2; y0 -= g; y1 += g; }
+  const b = areas[r.area];
+  const img = b ? `<image href="${areaUrl(r.area)}" x="${X(b[0][1])}" y="${Y(b[1][0])}" width="${X(b[1][1]) - X(b[0][1])}" height="${b[1][0] - b[0][0]}" preserveAspectRatio="none"/>` : '';
+  const pts = r.path.filter((_, j) => j % 2 === 0 || j === r.path.length - 1).map(([la, lo]) => `${X(lo).toFixed(5)},${Y(la).toFixed(5)}`).join(' ');
+  const [sx, sy] = [X(r.path[0][1]), Y(r.path[0][0])], rad = (x1 - x0) * .018;
+  return `<div class="pv" aria-hidden="true"><svg viewBox="${x0} ${y0} ${x1 - x0} ${y1 - y0}" preserveAspectRatio="xMidYMid slice">${img}` +
+    `<polyline class="rc" points="${pts}"/><polyline class="rl" stroke="${color}" points="${pts}"/>` +
+    `<circle cx="${sx}" cy="${sy}" r="${rad}" fill="#fff" stroke="${color}" stroke-width="${rad * .55}"/></svg>` +
+    `<span class="tag">↑ ${Math.round(r.gain)} m</span></div>`;
+}
 const dlIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
 function flash(b, text, back, ms = 2000) { b.textContent = text; setTimeout(() => { b.innerHTML = back; }, ms); }
 routes.forEach((r, i) => {
@@ -406,7 +446,7 @@ routes.forEach((r, i) => {
   const d = document.createElement('article'); d.className = 'r'; d.tabIndex = 0; d.dataset.route = i + 1;
   d.setAttribute('aria-label', `Loop ${i + 1}, from ${st.name}`);
   const dlLabel = `${dlIcon}Download GPX`;
-  d.innerHTML = `<span class="n" style="background:${color}" aria-hidden="true">${i + 1}</span><div>
+  d.innerHTML = `${preview(r, color)}<span class="n" style="background:${color}" aria-hidden="true">${i + 1}</span><div>
     <h2>${esc(st.name)}</h2>
     <p class="sub">${esc(r.name)}${st.kind ? ` · ${esc(st.kind)}` : ''}${r.drive_min ? ` · ${Math.round(r.drive_min)} min drive` : ''}</p>
     <dl class="stats"><div><dt>Length</dt><dd>${r.km.toFixed(1)} km</dd></div>
@@ -425,6 +465,7 @@ routes.forEach((r, i) => {
     layers[i].casing.bringToFront(); layers[i].line.bringToFront();
     map.fitBounds(line.getBounds(), { padding: [24, 24] });
     getGpx(r.file);
+    try { history.replaceState(null, '', `#loop-${i + 1}`); } catch {}
     // keep the whole card, with its download button, on screen
     requestAnimationFrame(() => d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
   };
@@ -530,6 +571,11 @@ $('f-done').addEventListener('click', () => {
   $('f-open').focus();
 });
 applyFilter();
+// a shared link (#loop-3) opens that loop, also when the filters would hide it
+const fromHash = () => { const m = /^#loop-(\d+)$/.exec(location.hash), k = m && +m[1] - 1;
+  if (m && picks[k]) { if (els[k].hidden) reset(); picks[k](); } };
+window.addEventListener('hashchange', fromHash);
+fromHash();
 
 // ---- picking routes on the map: generous hit area, hover preview, chooser where routes overlap ----
 const coarse = matchMedia('(pointer: coarse)').matches;
