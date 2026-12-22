@@ -7,3 +7,11 @@ __pycache__/
 .venv/
 config_test*.yaml
 cache_*/
+web/node_modules/
+web/dist/
+web/public/data/
+# built by scripts/build_site.py on Render
+site/index.html
+site/assets/
+site/data/
+site/favicon.svg

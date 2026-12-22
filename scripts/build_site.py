@@ -26,9 +26,9 @@ LANDING = """<!DOCTYPE html>
 <style>
 __FONT_CSS__
 /* Too Flat, "Ink and sun" (docs/site/BRIEF.md) */
-:root{color-scheme:light;--bg:#F7F8FA;--surface:#FFFFFF;--line:#DFE2E6;--edge:#C8CCD2;--ink:#1E2B22;--ink2:#44484F;--mute:#5E6268;--sun:#E9A23B;--sunink:#A65F12;--suntint:#FCEFD9}
+:root{color-scheme:light;--bg:#F7F8FA;--surface:#FFFFFF;--line:#DFE2E6;--edge:#C8CCD2;--ink:#1E2B22;--ink2:#44484F;--mute:#5E6268;--sun:#E9A23B;--sunink:#93520F;--suntint:#FCEFD9}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/23px Klima,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100dvh;display:flex;flex-direction:column}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/23px "Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100dvh;display:flex;flex-direction:column}
 .top{display:flex;align-items:center;height:56px;padding:0 20px;background:var(--surface);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:8px;min-height:44px;font-size:18px;font-weight:700;letter-spacing:-.01em;color:var(--ink);text-decoration:none}
 .hero{background:var(--surface);border-bottom:1px solid var(--line);overflow:hidden}
@@ -64,7 +64,7 @@ a.card:hover{border-color:var(--sun)}
 <ul>
 __CARDS__
 </ul>
-<p class="credit">Elevation from Environment Agency LIDAR and OS Terrain 50 (© Crown copyright), AHN and Geobasis NRW. Paths from OpenStreetMap. Type: Klima by Matthew Hinders-Anderson, CC BY-NC-ND 4.0.</p>
+<p class="credit">Elevation from Environment Agency LIDAR and OS Terrain 50 (© Crown copyright), AHN and Geobasis NRW. Paths from OpenStreetMap.</p>
 </main>
 </body></html>
 """
@@ -123,3 +123,29 @@ for name, title in PAGES.items():
     print(f"wrote {out / 'index.html'} ({len(routes)} routes)")
 
 write_landing(ROOT / "site", PAGES, stats)
+
+
+def build_app(site):
+    """The map app (web/) becomes the site's home page. Its data comes from the same inputs.
+    If Node isn't available the plain landing page above stays, so a deploy never breaks on it."""
+    import subprocess
+    web = ROOT / "web"
+    subprocess.run([sys.executable, str(ROOT / "scripts" / "export_web_data.py")], check=True)
+    try:
+        subprocess.run(["npm", "ci", "--no-audit", "--no-fund"], cwd=web, check=True)
+        subprocess.run(["npm", "run", "build"], cwd=web, check=True)
+    except (OSError, subprocess.CalledProcessError) as e:
+        print(f"web app not built ({e}); keeping the plain landing page")
+        return
+    for p in (web / "dist").iterdir():
+        dest = site / p.name
+        if p.is_dir():
+            shutil.rmtree(dest, ignore_errors=True)
+            shutil.copytree(p, dest)
+        else:
+            shutil.copy(p, dest)
+    print(f"wrote the map app into {site}")
+
+
+if "--no-app" not in sys.argv:
+    build_app(ROOT / "site")

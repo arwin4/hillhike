@@ -1,31 +1,31 @@
 # Too Flat site backlog
 
-Ranked by expected score gain per hour of work. Each round takes the top item that is not
-blocked, does it on a branch, measures it with the scorecard, and logs the result in `LOG.md`.
-Re-rank after every round. Items that need Arwin are marked **ask** and are skipped until answered.
+Ranked by expected value per hour of work. Each round takes the top item that is not blocked,
+does it on a branch, measures it with the scorecard, and logs the result in `LOG.md`. Re-rank
+after every round. Items that need Arwin are marked **ask** and are skipped until answered.
 
-## Design pass (round 0, 22 Dec)
+## Done
 
-1. GPX download that works on the hosted page (T2), as the sun primary button. [T2]
-2. Routes first on a phone: compact header, filters folded behind a "Filters" button with an
-   active count, credits moved to the info button. [T1, V1]
-3. Loop cards after the design artifact: start place as the title, area underneath, three big
-   numbers, profile, "Download GPX" and "Directions" in the picked card. [T3, V1, V2]
-4. Map controls in the site's style (zoom, background picker, credits) at 44 px. [A2, V2]
-5. One length control with two handles instead of two sliders. [V2]
-6. Landing page with a short pitch, the area card showing the loop count and range. [V4]
+1. Design pass 1 (22 Dec): working GPX download on the hosted page, routes first on phones.
+2. Design pass 2 (22 Dec): the map app as home page, warm palette, Bricolage Grotesque, map
+   previews on the loop pages, links to single loops.
 
 ## Next rounds
 
-1. Selected loop in the URL (`#loop-3`) so a loop can be shared and the back button works.
-2. Start-point marker distinct from the pins; spread overlapping pins at low zoom.
-3. Elevation profile with distance and height axis labels, and a hover/tap readout linked to a
-   marker on the map.
-4. "Near me": sort by straight-line distance from the visitor, asked only on tap, never stored.
+1. Loop detail in the app gets the map preview treatment on the list cards: a small relief map
+   of each loop's shape, so the list itself shows what the hikes look like.
+2. Elevation profile linked to the map: hovering or dragging along the profile moves a marker
+   along the loop in the 3D view.
+3. A slow fly-along of the loop in 3D (one tap, stops on touch; off with reduced motion).
+4. Filters in the app (length, climbing, paved) as chips above the list.
 5. Clean start names in the pipeline itself ("parking near X (parking)" → "X car park").
-6. Print stylesheet: map, profile and stats for one loop on one A4 page.
-7. Dark map-friendly focus styles and a skip link to the list.
-8. Page weight: the London page is 6.4 MB because the basemap images are inlined. Lazy-decode
-   them, or serve them beside the page on Render while keeping the single-file build. [R3]
-9. Installable PWA (manifest, icon, offline cache of the page). **ask** (plan decision 1)
+6. Installable web app: manifest, icons, offline cache of the index and opened loops.
+7. Spread overlapping start pins at low zoom on the loop pages, or retire those pages' own map
+   in favour of a link into the app.
+8. Print stylesheet for one loop on one A4 page.
+9. Page weight of the loop pages (6.4 MB from the inlined basemap images).
 10. Rebuild Arnhem on the site (needs the "Build Arnhem loops" workflow output committed).
+11. Two looks side by side (for example Fraunces with Instrument Sans as a calmer, editorial
+    alternative), switchable, but only if both are vetted and both look great.
+12. Last: explore a Rust search core with spare budget. Tell the coordinator instead of starting
+    it; it gets its own thread.
