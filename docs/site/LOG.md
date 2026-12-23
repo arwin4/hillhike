@@ -222,3 +222,19 @@ Made loops now get their id from the search module's `shareId` (recipe plus a co
 route), and shared links open through `loopFromShareId`: rebuilt from the recipe while nothing has
 changed, else drawn from the copy and labelled "Shared route" instead of a start. Tested both: a
 fresh link rebuilds; one with an outdated settings version opens from the copy (8.3 mi, 899 ft).
+
+## 23 Dec 2026, round 7: a distinct "make new loops" flow, sharper maps
+
+Arwin: generating should be its own short flow that asks for your choices. "Make new loops" in the
+finder now opens a step in the panel (the map stays in view): From (the picked place, your
+location or the map's centre), Length (short 5–10, medium 10–20, long 20–30 km, in the visitor's
+units), Climbing (any, 30+ or 40+ m per km), then "Make loops", and the loops come in below with
+Stop and Change. The choices start from the list's filters and never change them. The search has
+no climbing target yet, so loops below the choice are skipped and the search keeps going (up to
+80 tries). Outside the covered area the button is disabled with "Show where".
+Arwin: "map looks a little low dpi". 3D terrain drapes the tiles at lower resolution, so the map is
+now flat while browsing and tilts into terrain only for an opened loop; on screens above 2.2x the
+Mapbox tiles are drawn at 384 px instead of 512 (denser); card previews pick the tile zoom at or
+above their size. Mapbox itself can't be reached here: checked with stand-in tiles at 3x.
+Parked by Arwin, then back in as optional: an exact starting point, with nearby loops if it
+yields nothing. Waits on the search side.
