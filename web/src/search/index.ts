@@ -10,7 +10,7 @@
 //   loopFromRecipe(recipe)                           -> the same loop again, or null
 //   recipeToParam(r) / recipeFromParam(s)            -> for ?r=... links
 import wasmUrl from './hillhike_core.wasm?url';
-import type { LngLat, Loop } from '../data';
+import { loadIndex, type LngLat, type Loop, type Relief } from '../data';
 
 /** Tile sets the site serves. Add a name here once its tiles are in site/tiles/<name>/. */
 const SETS = ['london'];
@@ -121,9 +121,27 @@ interface RawLoop {
   start_kind?: 'parking' | 'station' | 'path'; start_name?: string; start_m?: number;
 }
 
-function toLoop(raw: RawLoop, recipe: Recipe): FoundLoop {
+// The hill-area relief images from index.json, for the card preview. Fetched once; without
+// them a card just has the plain background.
+let reliefs: Promise<Record<string, Relief>> | null = null;
+const loadReliefs = () => (reliefs ??= loadIndex().then(i => i.reliefs ?? {}, () => ({})));
+
+/** The smallest relief image that holds the whole loop, or null. */
+function reliefFor(bbox: [number, number, number, number], rs: Record<string, Relief>): string | null {
+  let best: string | null = null, bestArea = Infinity;
+  for (const [key, r] of Object.entries(rs)) {
+    const [[w, s], [e, n]] = r.bounds;
+    if (bbox[0] < w || bbox[1] < s || bbox[2] > e || bbox[3] > n) continue;
+    const area = (e - w) * (n - s);
+    if (area < bestArea) { best = key; bestArea = area; }
+  }
+  return best;
+}
+
+function toLoop(raw: RawLoop, recipe: Recipe, rs: Record<string, Relief>): FoundLoop {
   const line: LngLat[] = raw.track.map(p => [p[1], p[0]]);
   const xs = line.map(p => p[0]), ys = line.map(p => p[1]);
+  const bbox: [number, number, number, number] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
   return {
     id: `r-${recipeToParam(recipe)}`,
     area: recipe.v.split('@')[0],
@@ -137,10 +155,10 @@ function toLoop(raw: RawLoop, recipe: Recipe): FoundLoop {
     paved: Math.round(raw.paved_frac * 100),
     drive_min: null,
     start: line[0],
-    bbox: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
+    bbox,
     line,
     gpx: null,
-    relief: null,
+    relief: reliefFor(bbox, rs),
     ele: raw.track.map(p => p[2]),
     recipe,
     score: raw.score,
@@ -187,7 +205,7 @@ export async function findLoops(
   const want = q.want ?? 5, maxTries = q.maxTries ?? 40, until = performance.now() + (q.maxMs ?? 25000);
   const n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
   const prog: Progress = { tried: 0, found: 0, rejected: { paved: 0, length: 0, reuse: 0, 'no route': 0 }, done: false };
-  const pool = await startPool(q.lat, q.lon, q.minKm, q.maxKm, n, signal);
+  const [pool, rs] = await Promise.all([startPool(q.lat, q.lon, q.minKm, q.maxKm, n, signal), loadReliefs()]);
   const stop = () => pool.workers.forEach(w => w.terminate());
   signal?.addEventListener('abort', stop, { once: true });
   let next = 1;
@@ -200,7 +218,7 @@ export async function findLoops(
         prog.tried++;
         if (r.loop) {
           prog.found++;
-          onLoop(toLoop(r.loop, { ...base, seed }));
+          onLoop(toLoop(r.loop, { ...base, seed }, rs));
         } else if (r.rejected && r.rejected in prog.rejected) {
           prog.rejected[r.rejected as keyof Progress['rejected']]++;
         }
@@ -222,10 +240,10 @@ export async function loopFromRecipe(r: Recipe, signal?: AbortSignal): Promise<F
   await coverageReady;
   const set = setFor(r.lat, r.lon);
   if (!set || `${set.name}@${set.version}` !== r.v || r.s !== SETTINGS) return null;
-  const pool = await startPool(r.lat, r.lon, r.minKm, r.maxKm, 1, signal);
+  const [pool, rs] = await Promise.all([startPool(r.lat, r.lon, r.minKm, r.maxKm, 1, signal), loadReliefs()]);
   try {
     const t = await runTrial(pool.workers[0], r.seed);
-    return t.loop ? toLoop(t.loop, r) : null;
+    return t.loop ? toLoop(t.loop, r, rs) : null;
   } finally {
     pool.workers.forEach(w => w.terminate());
   }
