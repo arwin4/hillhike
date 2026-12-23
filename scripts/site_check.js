@@ -26,6 +26,47 @@ async function smallTargets(page) {
     .map(e => `${e.tagName.toLowerCase()}${e.className && typeof e.className === 'string' ? '.' + e.className.split(' ')[0] : ''} "${(e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 24)}" ${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`));
 }
 
+// controls and cards that are cut off: covered by something else at an edge, clipped by an
+// ancestor that hides overflow, or with text that doesn't fit (Arwin's phone, 23 Dec: a Clear
+// button cut flat, a preview half blank). Only what is on screen and not under the panel's edge.
+async function clipped(page) {
+  return page.evaluate(() => {
+    const out = [];
+    const els = [...document.querySelectorAll('button, a[href], input, select, .card, .pvbox')];
+    for (const e of els) {
+      const b = e.getBoundingClientRect(), st = getComputedStyle(e);
+      if (!b.width || !b.height || st.visibility === 'hidden' || b.top < 0 || b.bottom > innerHeight || b.left < 0 || b.right > innerWidth) continue;
+      const name = `${e.tagName.toLowerCase()}${typeof e.className === 'string' && e.className ? '.' + e.className.split(' ')[0] : ''} "${(e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 20)}"`;
+      // an ancestor that clips: only count it when the element sits inside that ancestor's box
+      let clip = null;
+      for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) {
+        const s = getComputedStyle(a);
+        if (/(hidden|clip|auto|scroll)/.test(s.overflow + s.overflowX + s.overflowY)) {
+          const r = a.getBoundingClientRect();
+          if (b.top < r.top - 1 || b.bottom > r.bottom + 1 || b.left < r.left - 1 || b.right > r.right + 1) {
+            // partly scrolled out of a scroll box is normal; half in, half out of view is skipped
+            if (b.top >= r.top - 1 || b.bottom <= r.bottom + 1) clip = a;
+          }
+          if (clip) break;
+        }
+      }
+      if (clip && !(b.bottom <= clip.getBoundingClientRect().top || b.top >= clip.getBoundingClientRect().bottom)) {
+        const r = clip.getBoundingClientRect();
+        if (!(b.top < r.top && b.bottom > r.top) && !(b.top < r.bottom && b.bottom > r.bottom)) out.push(`${name}: clipped by ${clip.className || clip.tagName}`);
+        continue;
+      }
+      if (/^(button|a|select)$/i.test(e.tagName) && e.scrollWidth > e.clientWidth + 2 && st.overflow !== 'visible') out.push(`${name}: text cut ${e.scrollWidth}>${e.clientWidth}`);
+      // something else painted over an edge (corners skipped for rounded shapes)
+      const pts = [[b.left + b.width / 2, b.top + 2], [b.left + b.width / 2, b.bottom - 2], [b.left + 2, b.top + b.height / 2], [b.right - 2, b.top + b.height / 2]];
+      for (const [x, y] of pts) {
+        const hit = document.elementFromPoint(x, y);
+        if (hit && hit !== e && !e.contains(hit) && !hit.contains(e) && !hit.closest('.maplibregl-canvas-container, .grip, .bar')) { out.push(`${name}: covered by ${hit.tagName.toLowerCase()}.${hit.className && typeof hit.className === 'string' ? hit.className.split(' ')[0] : ''}`); break; }
+      }
+    }
+    return [...new Set(out)];
+  });
+}
+
 // how much of the picked loop is on screen and clear of the panel (0..1)
 async function loopInView(page) {
   return page.evaluate(async () => {
@@ -66,7 +107,8 @@ function score(R) {
   // quality (20)
   const axeTypes = new Set([p, d].flatMap(x => [...(x.home_axe || []), ...(x.loop_axe || [])]).map(v => v.split(' ')[0]));
   s.Q1_axe = Math.max(0, 8 - 3 * axeTypes.size);
-  s.Q2_targets = Math.max(0, 4 - p.small_targets.length - p.loop_small_targets.length);
+  const cut = ['clipped', 'place_clipped', 'located_clipped', 'loop_clipped'].reduce((n, k) => n + (p[k]?.length ?? 0) + (d[k]?.length ?? 0), 0);
+  s.Q2_targets = Math.max(0, 4 - p.small_targets.length - p.loop_small_targets.length - cut);
   s.Q3_no_errors = p.js_errors.length + d.js_errors.length ? 0 : 4;
   s.Q4_overflow_load = (p.horizontal_overflow ? 0 : 2) + (p.load_ms < 2000 ? 2 : 0);
   // maps (25 by script; M6 is judged by eye)
@@ -102,7 +144,8 @@ function score(R) {
     await page.screenshot({ path: path.join(out, `${name}-home.png`) });
     r.horizontal_overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
     r.cards = await page.locator('.card').count();
-    r.cards_with_preview = await page.locator('.card svg.pv:has(image):has(polyline)').count();
+    // previews load their background as they come near the screen: every card has its loop, the first its map
+    r.cards_with_preview = (await page.locator('.card svg.pv:has(polyline)').count()) === r.cards && await page.locator('.card').first().locator('svg.pv image').count() > 0 ? r.cards : 0;
 
     // a place search lists the loops nearest to that place
     // a tap opens a dropdown of the places we have; typing suggests any place, with its loops nearby
@@ -118,6 +161,7 @@ function score(R) {
     const firstAway = await page.locator('.card .meta').first().innerText().catch(() => '');
     r.place_search = await page.getByText('Nearest to Dorking').isVisible() && parseFloat(firstAway) < 15;
     await page.screenshot({ path: path.join(out, `${name}-place.png`) });
+    r.place_clipped = await clipped(page);
     await page.getByRole('button', { name: 'Clear' }).click();
     await page.waitForTimeout(800);
 
@@ -130,7 +174,9 @@ function score(R) {
     const fc = await page.locator('.card').first().boundingBox();
     r.first_card_whole = !!fc && fc.y >= 0 && fc.y + fc.height <= vh;
     await page.screenshot({ path: path.join(out, `${name}-located.png`) });
+    r.located_clipped = await clipped(page);
     r.small_targets = await smallTargets(page);
+    r.clipped = await clipped(page);
     r.home_axe = await axe(page);
 
     await page.locator('.card').first().click();
@@ -157,6 +203,7 @@ function score(R) {
     const d = await ev;
     r.download_works = !!d && /\.gpx$/.test(d.suggestedFilename());
     r.loop_small_targets = await smallTargets(page);
+    r.loop_clipped = await clipped(page);
     r.loop_axe = await axe(page);
     const h1 = await page.locator('h1').innerText();
     await page.reload({ waitUntil: 'load' });

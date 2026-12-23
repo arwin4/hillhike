@@ -99,5 +99,9 @@ controls don't pile up as a row of buttons. This covers what other threads add t
 Example: "Use my location" became "Near me" inside the search box, filters became quiet text, and
 the unit switch went beside the logo.
 
+**Nothing cut off (Arwin, 23 Dec 2026).** QA includes `clipped` in `scripts/site_check.js`: every
+control and card on screen, at phone width, in each state (home, place, located, open loop), must
+not be covered, clipped by an ancestor or have its text cut. A half-blank preview counts too.
+
 **Units.** Kilometres and metres, or miles and feet, with a small switch beside the logo. The
 default follows the browser's region; a choice is remembered on the device.

@@ -199,3 +199,19 @@ The first view now opens on the area nearest the visitor, guessed from the brows
 (no permission, nothing sent), instead of the first area in the index; the place dropdown lists our
 places nearest the map first. Checked with a fake New York area: a New York time zone opens on New
 York in miles, a London one on London in km. "1 loop" is singular.
+
+## 23 Dec 2026, round 6: Arwin's phone feedback
+
+1. "I don't see how I generate trails": the "New loops" action only showed after picking a place in
+   south-east England. Now it is always there: from the picked place, your location, or else the
+   middle of the visible map. Outside the area it is disabled with one line, "Not here yet: only
+   inside the shaded area", and "Show where", which zooms out to the area, shaded on the map
+   (zoomed out only, so close in the view isn't tinted).
+2. Card previews were half blank where the hill area's relief image ended. Previews now draw the
+   same Mapbox outdoors tiles as the big map (Web Mercator, loaded as cards come near the screen),
+   with the relief image as the no-token fallback; the loop keeps clear of the climbing tag.
+3. The small map also shows in an opened loop, under the actions.
+4. The Clear button was clipped by the scroll box's top edge (its negative margin) and touched the
+   card below. Fixed, and `site_check.js` now reports cut-off controls and cards in every state.
+5. The place list hangs from the search box as one shape, with a soft divider.
+Automated 70/80, no clipping, no JS errors, no axe violations.

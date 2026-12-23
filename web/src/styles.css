@@ -101,12 +101,12 @@ h1 { margin: 0; font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.5rem); line-height: 1
   font: inherit; font-size: 15px; font-weight: 600; color: var(--ink); appearance: none; cursor: pointer; }
 .filters select:hover { border-color: var(--ink); }
 .listhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.clear { min-height: 44px; margin: -10px 0; padding: 0 16px; border: 1.5px solid var(--line); border-radius: var(--pill); background: var(--surface);
+.clear { flex: none; min-height: 44px; margin: -6px 0; /* a full-size target in a compact row */ padding: 0 16px; border: 1.5px solid var(--line); border-radius: var(--pill); background: var(--surface);
   font: inherit; font-size: 14px; font-weight: 650; letter-spacing: 0; text-transform: none; color: var(--ink); cursor: pointer; }
 .clear:hover { border-color: var(--ink); }
 
 .note { margin: 8px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--clay); font-size: 14px; line-height: 1.4; }
-.listhead { margin: 20px 0 8px; font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }
+.listhead { min-height: 32px; margin: 10px 0 8px; font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }
 .loops { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 
 /* loop cards, as on the old loop pages: a small relief map of the loop with a notched sun tag for
@@ -116,7 +116,7 @@ h1 { margin: 0; font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.5rem); line-height: 1
   transition: box-shadow 150ms ease-out, border-color 150ms ease-out, translate 150ms ease-out; }
 .card:hover, .card.hot { border-color: var(--ink); box-shadow: 4px 4px 0 var(--ink); translate: -1px -1px; }
 .card:active { translate: 0 0; box-shadow: none; }
-.body { display: grid; gap: 2px; padding: 10px 16px 14px; }
+.body { display: grid; gap: 2px; padding: 8px 16px 10px; }
 .pvbox { position: relative; display: block; aspect-ratio: 2.2; background: var(--moss); }
 .pv { display: block; width: 100%; height: 100%; }
 .pv .rc { fill: none; stroke: #fff; stroke-width: 6px; stroke-opacity: .85; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
@@ -204,3 +204,16 @@ h1 { margin: 0; font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.5rem); line-height: 1
 /* make loops on this device: a quieter, dashed action so it doesn't compete with the search */
 .btn.make { margin: 16px 0 0; border-style: dashed; background: transparent; }
 .btn.make:hover { background: var(--surface); }
+/* the small map in an opened loop, beside the profile */
+.detail-pv { margin: 18px 0 0; border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
+/* the place list hangs from the search box as one shape: shared outline and shadow, a soft divider */
+.find-wrap.open .find { border-radius: 27px 27px 0 0; border-bottom-color: transparent; box-shadow: none; position: relative; z-index: 6; }
+.find-wrap.open .find::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: -1px; height: 1px; background: var(--line); }
+.find-wrap.open .drop { top: 100%; margin-top: -1.5px; border-top: 0; border-radius: 0 0 20px 20px; padding-top: 8px; }
+.find-wrap.open { filter: drop-shadow(0 10px 18px rgba(30, 43, 34, .14)); }
+.find-wrap.open .drop { box-shadow: none; }
+.btn.make:disabled { opacity: .55; cursor: not-allowed; }
+.note.small { font-size: 13px; padding: 8px 12px; }
+.find-wrap.open { z-index: 6; }
+.note.where { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-block: 0; }
+.linkish { flex: none; min-height: 44px; padding: 0 4px; border: 0; background: none; font: inherit; font-weight: 700; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
