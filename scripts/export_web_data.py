@@ -21,6 +21,17 @@ SCHEMA_VERSION = 1
 # a loop is a top pick when its quality score ("q") leads the rest of its length class in
 # view by at least this many points; the app reads it from index.json
 TOP_PICK_MARGIN = 2
+# the site's wording lives in web/src/copy.json, so the GPX files and the page say the same
+DISCLAIMER = json.loads((ROOT / "web" / "src" / "copy.json").read_text())["disclaimer"]
+
+
+def with_disclaimer(gpx):
+    """Add the disclaimer to a GPX file's descriptions (or a metadata description if it has none)."""
+    from xml.sax.saxutils import escape
+    line = escape(DISCLAIMER)
+    if "<desc>" in gpx:
+        return re.sub(r"<desc>(.*?)</desc>", lambda m: f"<desc>{m.group(1)} {line}</desc>" if m.group(1) else f"<desc>{line}</desc>", gpx)
+    return re.sub(r"(<gpx[^>]*>)", lambda m: f"{m.group(1)}\n  <metadata><desc>{line}</desc></metadata>", gpx, count=1)
 
 AREAS = {  # area id -> title; an area is exported when its inputs exist
     "london": "London",
@@ -123,7 +134,7 @@ def main(out=ROOT / "web" / "public" / "data"):
                 # the file is window.HH_GPX("<file>", "<text>") with the text as a JSON string
                 text = gpx_js.read_text()
                 gpx = json.loads(text[text.index(",") + 1:text.rindex(")")])
-                (out / "gpx" / r["file"]).write_text(gpx)
+                (out / "gpx" / r["file"]).write_text(with_disclaimer(gpx))
             la, lo = [p[0] for p in r["path"]], [p[1] for p in r["path"]]
             loops.append({
                 "id": lid, "area": area, "n": i, "name": name, "kind": kind, "region": r["name"],

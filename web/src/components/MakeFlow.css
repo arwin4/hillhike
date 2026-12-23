@@ -19,3 +19,8 @@
 @keyframes arrive { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .spec-line { margin: 4px 0 0; color: var(--ink2); font-size: var(--t-small); font-weight: 650; }
 .seek-title { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); }
+/* outside the areas where generating works: those areas to tap, and a place search */
+.where-box { display: grid; gap: var(--s-2); margin-top: var(--s-3); }
+.where-box .note { margin: 0; }
+.regions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.where-box .find-wrap { margin: 0; }

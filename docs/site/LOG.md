@@ -376,3 +376,16 @@ where hikes already exist people should see those first (they are vetted). Now:
 3. Generating doesn't work in the visible area: the line asks for a place first (focuses the search, with a
    hint); picking a place where it works opens the generate step.
 Checks: site_check 69/80, 40 stories with 0 faults, generate run clean.
+
+## 23 Dec 2026, round 10f: steepness range, disclaimer, generating outside its areas
+
+1. Steepness filter: any mix of the four grades as one row of toggles (none = any), in the Filter popover and
+   in the generate step (Arwin: steeper isn't always better; easier hikes must be findable). The phone search
+   needs no change: found loops outside the picked grades are skipped, as before with a minimum.
+2. Disclaimer (Arwin: own responsibility): "Based on map data. Check the route yourself and hike at your own
+   risk." One quiet line under the buttons of an opened hike, and in every GPX description (published files
+   via export_web_data.py, phone-made files in Detail). The wording lives in web/src/copy.json only.
+3. "Generate your own hikes" always opens the generate step. From Cologne the old "pick a place first" just
+   put Arwin back in the search box; outside the covered areas the step now says so and offers the areas
+   ("Around London", "Around Arnhem") and a place search, then carries on to length and steepness.
+4. Checks: site_check 69/80, 39 stories with 0 faults, keyboard run clean, pytest 29 passed.
