@@ -14,6 +14,10 @@ on:
       cities:
         description: "Cities to build, as a JSON list (empty: the list in cities.json)"
         default: ""
+      surface_only:
+        description: "Only add the surface per stretch to the published loops (no search)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -70,17 +74,26 @@ jobs:
       - name: Download OpenStreetMap extracts
         run: python -m hillhike fetch --config ${{ steps.prof.outputs.file }}
 
+      - name: Surface only, on the published loops (a few minutes instead of a search)
+        if: github.event.inputs.surface_only == 'true'
+        run: |
+          python -m hillhike surface --config ${{ steps.prof.outputs.file }} --routes site/${{ matrix.city }}-src/routes.js
+          mkdir -p pack/site && cp -r site/${{ matrix.city }}-src pack/site/
+
       - name: Find the hilly areas
-        if: matrix.city != 'arnhem'   # Arnhem's areas are listed by hand
+        if: matrix.city != 'arnhem' && github.event.inputs.surface_only != 'true'   # Arnhem's areas are listed by hand
         run: python -m hillhike scan --config ${{ steps.prof.outputs.file }}
 
       - name: Search and export the loops
+        if: github.event.inputs.surface_only != 'true'
         run: python -m hillhike run --config ${{ steps.prof.outputs.file }}
 
       - name: Surface per stretch
+        if: github.event.inputs.surface_only != 'true'
         run: python -m hillhike surface --config ${{ steps.prof.outputs.file }}
 
       - name: Copy the token-free inputs
+        if: github.event.inputs.surface_only != 'true'
         run: |
           mkdir -p pack/site/${{ matrix.city }}-src/basemap pack/site/${{ matrix.city }}-src/gpx
           cp ${{ steps.prof.outputs.out }}/routes.js ${{ steps.prof.outputs.out }}/leaflet.js pack/site/${{ matrix.city }}-src/
