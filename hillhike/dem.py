@@ -60,6 +60,7 @@ CREDITS = {
     "gedtm30": "GEDTM30 (OpenGeoHub, CC BY 4.0)",
     "glo30": "Copernicus DEM GLO-30 © DLR/Airbus",
     "ea10": "Environment Agency LIDAR (OGL)",
+    "mapterhorn": "Mapterhorn (mapterhorn.com/attribution)",
 }
 
 # Worldwide 30 m models, read as Cloud-Optimized GeoTIFFs (windows only, by range requests).
@@ -88,6 +89,9 @@ def make_raster(name, cache_dir, res=5.0):
     elif name == "store" or name.startswith("store:"):
         from .elevstore import StoreRaster
         r = StoreRaster(cache_dir, name.partition(":")[2] or None)
+    elif name.startswith("mapterhorn"):
+        from .elevstore import MapterhornRaster
+        r = MapterhornRaster(cache_dir, int(name.split(":")[1]) if ":" in name else 17)
     elif name in COGS:
         r = COGRaster(name, cache_dir)
     elif name.startswith("terrarium"):

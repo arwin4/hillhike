@@ -351,3 +351,89 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+# ---- Mapterhorn ---------------------------------------------------------------------
+MAPTERHORN = "https://s3.us-west-2.amazonaws.com/us-west-2.opendata.source.coop/mapterhorn/mapterhorn/"
+
+
+class MapterhornRaster:
+    """Mapterhorn terrain tiles (mapterhorn.com) as a `dem:` provider named `mapterhorn`:
+    open national laser data blended with Copernicus GLO-30 where there is none, terrarium
+    encoding, 512 px. Zoom 13+ lives in one archive per zoom-6 square, read by range requests
+    from the source.coop mirror (reachable from the sandbox). Each spot uses the highest
+    zoom that has a tile there, so laser data (z15–17) where it exists, GLO-30 (z12–14)
+    elsewhere; `mapterhorn:<z>` caps the zoom. Check a country against laser data before
+    scoring loops on it: in the Veluwe it is GLO-30 (docs/elevation-store.md)."""
+
+    failed = False
+    px = 512
+
+    def __init__(self, cache_dir, max_zoom=17):
+        self.name = "mapterhorn"
+        self.max_zoom = max_zoom
+        self.dir = Path(cache_dir) / "dem_mapterhorn"
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.readers, self.tiles = {}, {}
+
+    def ensure_bbox(self, bbox, budget=None):
+        pass                                # tiles are read lazily and cached per tile
+
+    def _reader(self, name):
+        from pmtiles.reader import Reader
+        if name not in self.readers:
+            self.readers[name] = Reader(_range_source(MAPTERHORN + name))
+        return self.readers[name]
+
+    def _get(self, z, x, y):
+        """Decoded tile or None; z >= 13 from the zoom-6 square's archive, else planet."""
+        key = (z, x, y)
+        if key in self.tiles:
+            return self.tiles[key]
+        path = self.dir / f"{z}_{x}_{y}.npy"
+        if path.exists():
+            a = np.load(path)
+        else:
+            name = f"6-{x >> (z - 6)}-{y >> (z - 6)}.pmtiles" if z >= 13 else "planet.pmtiles"
+            try:
+                data = self._reader(name).get(z, x, y)
+            except RuntimeError:
+                data = None
+            if data is None:
+                a = np.zeros((0, 0), np.float32)            # remembered as missing
+            else:
+                rgb = np.asarray(Image.open(io.BytesIO(data)).convert("RGB")).astype(np.float32)
+                a = rgb[..., 0] * 256 + rgb[..., 1] + rgb[..., 2] / 256 - 32768
+            np.save(path, a)
+        a = a if a.size else None
+        self.tiles[key] = a
+        return a
+
+    def sample(self, lat, lon):
+        lat, lon = np.atleast_1d(lat).astype(float), np.atleast_1d(lon).astype(float)
+        out = np.full(lat.shape, np.nan)
+        if not len(lat):
+            return out
+        # highest zoom first; points without a tile there drop to the next zoom down
+        for z in range(self.max_zoom, 11, -1):
+            m = np.isnan(out)
+            if not m.any():
+                break
+            gx, gy = lonlat_to_px(lon[m], lat[m], z)
+            gx, gy = gx * 2 - 0.5, gy * 2 - 0.5     # 512 px tiles: twice the 256 px counts
+            x0, y0 = np.floor(gx).astype(np.int64), np.floor(gy).astype(np.int64)
+            dx, dy = gx - x0, gy - y0
+            acc = np.zeros(m.sum())
+            for ox, oy, w in ((0, 0, (1 - dx) * (1 - dy)), (1, 0, dx * (1 - dy)),
+                              (0, 1, (1 - dx) * dy), (1, 1, dx * dy)):
+                px, py = x0 + ox, y0 + oy
+                tx, ty = px // self.px, py // self.px
+                v = np.full(m.sum(), np.nan)
+                for t in set(zip(tx.tolist(), ty.tolist())):
+                    a = self._get(z, *t)
+                    if a is not None:
+                        k = (tx == t[0]) & (ty == t[1])
+                        v[k] = a[py[k] - t[1] * self.px, px[k] - t[0] * self.px]
+                acc += w * v
+            out[m] = acc
+        return out
