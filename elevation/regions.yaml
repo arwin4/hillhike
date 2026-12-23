@@ -10,4 +10,5 @@ gelderland:
     - {name: ahn}
     - {name: nrw, bbox: [51.70, 5.85, 52.30, 6.25]}
     - {name: gedtm30}
+  release: elevation-v1
   credits: "AHN (CC0), Geobasis NRW (dl-de/zero-2.0), GEDTM30 (CC BY 4.0)"

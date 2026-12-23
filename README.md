@@ -67,7 +67,9 @@ All settings are in `config.yaml`, with a comment on each. The groups:
    elevation sources to use and optionally its own drive-time limit. A profile can instead find
    them from the terrain with **`auto_hotspots`** (region, relief threshold, station and distance
    limits; see `hillhike/scan.py`). `python -m hillhike scan --config london.yaml` lists the areas
-   found, and checks any hand-picked `reference` areas against them.
+   found, and checks any hand-picked `reference` areas against them. The elevation source
+   `store` reads our own prepared heights (`elevation/regions.yaml`, docs/elevation-store.md)
+   instead of asking the national services during a build.
 2. **`constraints`**: hard rules (length range, paved share). Loops breaking them are never listed.
 3. **`score`**: how loops are ranked. Score = climbing − `per_km` × km − penalties for walking
    alongside an earlier part of the loop, for running 40–100 m beside one (`per_parallel_m`), and
@@ -142,7 +144,8 @@ at the cost of a full first run.
 | `hillhike/cli.py` | commands, per-area pipeline, caching, start-point choice, export |
 | `hillhike/pbf.py` | reads paths, car parks, stations and places from the `.osm.pbf` extracts |
 | `hillhike/osm.py` | Overpass fallback when no extracts are configured |
-| `hillhike/dem.py` | elevation tiles from the AHN, NRW and EA WCS services, and OS Terrain 50 |
+| `hillhike/dem.py` | elevation tiles from the AHN, NRW and EA WCS services, OS Terrain 50, GEDTM30 and our store |
+| `hillhike/elevstore.py` | the elevation store: builds a region's PMTiles archive, reads it back (`store`) |
 | `hillhike/scan.py` | finds hilly areas from OS Terrain 50 and the railway stations, for `auto_hotspots` |
 | `hillhike/graph.py` | path network: surfaces, elevation profiles, spatial index |
 | `hillhike/search.py` | loop construction and improvement, including the GRASP detour move |

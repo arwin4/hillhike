@@ -30,7 +30,8 @@ ZOOM = 15
 PX = 256
 NODATA_BELOW = -9000.0
 REGIONS = Path(__file__).resolve().parent.parent / "elevation" / "regions.yaml"
-RELEASE_URL = "https://github.com/arwin4/hillhike/releases/download/{tag}/elevation-{region}.pmtiles"
+REPO = "arwin4/hillhike"
+RELEASE_URL = "https://github.com/" + REPO + "/releases/download/{tag}/elevation-{region}.pmtiles"
 
 
 # ---- tile maths ---------------------------------------------------------------------
@@ -164,10 +165,28 @@ def _bbox_km2(bbox):
 
 
 # ---- reading ------------------------------------------------------------------------
-def _range_source(url):
+def _release_asset(tag, region):
+    """URL and headers for a release asset. The repository is private, so with a token
+    (GITHUB_TOKEN in Actions, GH_TOKEN elsewhere) assets go through the API, which redirects
+    to a signed URL that honours range requests; without one, the public download URL."""
+    import os
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if not token:
+        return RELEASE_URL.format(tag=tag, region=region), {}
+    auth = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}
+    r = requests.get(f"https://api.github.com/repos/{REPO}/releases/tags/{tag}",
+                     headers=auth, timeout=60)
+    r.raise_for_status()
+    name = f"elevation-{region}.pmtiles"
+    asset = next(a for a in r.json()["assets"] if a["name"] == name)
+    return asset["url"], {"Authorization": f"Bearer {token}", "Accept": "application/octet-stream"}
+
+
+def _range_source(url, headers=None):
     """PMTiles byte source over HTTP range requests, with the directories cached."""
     sess = requests.Session()
     memo = {}
+    headers = headers or {}
 
     def get_bytes(offset, length):
         key = (offset, length)
@@ -175,7 +194,8 @@ def _range_source(url):
             return memo[key]
         for attempt in range(5):
             try:
-                r = sess.get(url, headers={"Range": f"bytes={offset}-{offset + length - 1}"},
+                r = sess.get(url, headers={**headers,
+                                           "Range": f"bytes={offset}-{offset + length - 1}"},
                              timeout=60)
                 if r.status_code in (200, 206):
                     data = r.content if r.status_code == 206 else r.content[offset:offset + length]
@@ -213,7 +233,7 @@ class StoreRaster:
             if local.exists():
                 src = MmapSource(open(local, "rb"))
             elif reg.get("release"):
-                src = _range_source(RELEASE_URL.format(tag=reg["release"], region=name))
+                src = _range_source(*_release_asset(reg["release"], name))
             else:
                 continue
             self.readers.append((name, reg["bbox"], Reader(src)))
