@@ -194,5 +194,6 @@ don't count toward the set (`progress.published`), as the published one is on th
 
 North America and Brussels (23 Dec), loops per 12 tries at 5-12/12-20/20-30 km: Blue Hills
 7/6/3, Great Falls 5/2/0, Sugarloaf 0/2/0, Catoctin 1/3/0, Bromont 4/4/3, Sutton 2/4/4, Mont
-Saint-Bruno 1/0/0, Mount Royal 0. These regions use terrain tiles, not the national WCS, to
+Saint-Bruno 1/0/0, Mount Royal 0. Philadelphia gives none at Wissahickon, Valley Forge or the
+Delaware Water Gap (length and tarmac rejects). These regions use terrain tiles, not the national WCS, to
 fill Mapterhorn gaps, so a slow elevation service can't hang a build.

@@ -41,6 +41,12 @@ jobs:
             tiles-${{ inputs.config || 'london.yaml' }}-
 
       - name: Build the tiles
+        env:
+          # extracts come from this repo's weekly mirror release first (pbf.download), and
+          # one fetched from Geofabrik is uploaded there, so each is downloaded once a week
+          HILLHIKE_OSM_MIRROR: ${{ github.repository }}
+          HILLHIKE_OSM_MIRROR_UPLOAD: "1"
+          GH_TOKEN: ${{ github.token }}
         # a hang (an elevation service that stops answering) dumps every thread's stack after 75 min
         run: timeout --signal=ABRT 75m python -X faulthandler -m hillhike tiles --config ${{ inputs.config || 'london.yaml' }}
 
