@@ -94,6 +94,7 @@ search:
   workers: 0             # parallel processes; 0 = all CPU cores
   grasp_prob: 0.5        # share of improvement moves using the GRASP detour (see docs/design.md)
   scenery_discount: 0.25 # routing cost cut by this share for a metre inside woods, heath or water
+  engine: python         # python, or rust (core/, needs cargo): same search ~5.8x faster; use trials_per_start: 20 with it
 
 selection:
   count: 50              # at most this many loops in the list

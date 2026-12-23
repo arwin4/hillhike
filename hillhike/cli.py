@@ -5,6 +5,8 @@ import json
 import math
 import os
 import pickle
+import shutil
+import subprocess
 import time
 import xml.etree.ElementTree as ET
 from multiprocessing import Pool
@@ -19,7 +21,7 @@ from .dem import DEM, make_raster
 from .geo import LocalProj, haversine, resample
 from .graph import CLASSIFY_VERSION, Net
 from .output import bundle_index, slug, write_gpx, write_index
-from .route import metrics
+from .route import evaluate, feasible, metrics
 from . import scenery
 from .scan import auto_hotspots, check, detect
 from .search import Searcher
@@ -90,8 +92,10 @@ def net_path(h, cfg, cache_dir):
 
 def search_fp(h, cfg):
     """Fingerprint of everything that affects the loops found in one area."""
-    parts = [net_path(h, cfg, Path(".")).name, cfg["constraints"], cfg["score"],
-             cfg["search"], cfg["metrics"]]
+    s = dict(cfg["search"])
+    if s.get("engine") == "python":
+        del s["engine"]                    # the default: keeps results cached before the setting
+    parts = [net_path(h, cfg, Path(".")).name, cfg["constraints"], cfg["score"], s, cfg["metrics"]]
     if cfg.get("selection", {}).get("length_classes"):   # they steer the search's targets
         parts.append(cfg["selection"]["length_classes"])
     return _h(parts)
@@ -198,6 +202,72 @@ def _work(args):
     return res
 
 
+CORE = Path(__file__).resolve().parent.parent / "core"
+
+
+def rust_params(cfg):
+    """The search settings as name=value pairs for the Rust binary, with the same defaults as
+    search.py and route.py where a profile leaves a setting out."""
+    c, sc, m, s = cfg["constraints"], cfg["score"], cfg["metrics"], cfg["search"]
+    if not s.get("relief", True):
+        raise SystemExit("search.engine: rust has no relief: false; use engine: python")
+    p = {
+        "min_km": c["min_km"], "max_km": c["max_km"], "max_paved_frac": c["max_paved_frac"],
+        "per_km": sc["per_km"], "per_revisit_m": sc["per_revisit_m"],
+        "per_repeat_climb": sc["per_repeat_climb"], "per_parallel_m": sc.get("per_parallel_m", 0.0),
+        "per_scenic_km": sc.get("per_scenic_km", 0.0),
+        "smooth_m": m["smooth_m"], "gain_threshold_m": m["gain_threshold_m"],
+        "revisit_radius_m": m["revisit_radius_m"], "revisit_gap_m": m["revisit_gap_m"],
+        "revisit_min_run_m": m["revisit_min_run_m"], "climb_min_m": m["climb_min_m"],
+        "summit_radius_m": m["summit_radius_m"], "parallel_radius_m": m.get("parallel_radius_m", 0.0),
+        "climb_bonus": s["climb_bonus"], "corridor_factor": s["corridor_factor"],
+        "waypoint_radius_m": s["waypoint_radius_m"], "grasp_prob": s.get("grasp_prob", 0.0),
+        "grasp_paved_weight": s.get("grasp_paved_weight", 0.3),
+        "scenery_discount": s.get("scenery_discount", 0.0),
+        "trials": s["trials_per_start"], "iters": s["improve_iters"],
+    }
+    return ",".join(f"{k}={v}" for k, v in p.items())
+
+
+def rust_binary():
+    """The Rust search binary, kept up to date with core/ (cargo comes with the GitHub runners;
+    a build with nothing changed takes a second)."""
+    exe = CORE / "target" / "release" / "hillhike-core"
+    if shutil.which("cargo"):
+        subprocess.run(["cargo", "build", "--release", "--quiet"], cwd=CORE, check=True)
+    elif not exe.exists():
+        raise SystemExit("search.engine: rust needs cargo (https://rustup.rs) or a built core/ binary")
+    return exe
+
+
+def rust_search(net, starts, cfg, cache_dir, workers):
+    """Search all start points with the Rust binary; returns, per start, the loops in the same
+    form as search.run_start. Python measures each loop again (route.evaluate), so the scores,
+    metrics and rules applied downstream are exactly those of the Python search."""
+    from . import graphbin
+    hhg, out = cache_dir / "rust_area.hhg", cache_dir / "rust_area.json"
+    graphbin.write(net, starts, hhg)
+    subprocess.run([str(rust_binary()), str(hhg), rust_params(cfg), "seed=1000",
+                    "--threads", str(workers), "--json", str(out)], check=True, stdout=subprocess.DEVNULL)
+    found = json.loads(out.read_text())
+    hhg.unlink()
+    out.unlink()
+    by_node = {}
+    for f in found:
+        nodes = [int(n) for n in f["nodes"]]
+        mt, reuse, sc, xy, ele = evaluate(net, nodes, cfg)
+        if feasible(mt, reuse, cfg):
+            by_node.setdefault(int(f["start"]), []).append(
+                {"nodes": nodes, "metrics": mt, "score": sc, "xy": xy, "ele": ele})
+    results = []
+    for st in starts:
+        res = by_node.get(int(st["node"]), [])
+        for r in res:
+            r["start"] = st
+        results.append(res)
+    return results
+
+
 def _extracts(cfg, base):
     """The configured .osm.pbf extracts that are on disk. A missing one is skipped with a note
     (scan.py says so too): its roads and land cover are simply not read."""
@@ -274,9 +344,12 @@ def run(cfg_path, only=None):
             pool_all[f"{name}|{fp}"] = []
             continue
         t0 = time.time()
-        jobs = [(s, 1000 + i) for i, s in enumerate(starts)]
-        with Pool(min(workers, len(jobs)), initializer=_init, initargs=(net, cfg)) as p:
-            results = p.map(_work, jobs)
+        if cfg["search"].get("engine", "python") == "rust":
+            results = rust_search(net, starts, cfg, cache_dir, workers)
+        else:
+            jobs = [(s, 1000 + i) for i, s in enumerate(starts)]
+            with Pool(min(workers, len(jobs)), initializer=_init, initargs=(net, cfg)) as p:
+                results = p.map(_work, jobs)
         cands = []
         for res in results:
             for r in res:
