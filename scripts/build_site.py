@@ -93,6 +93,7 @@ PAGES = {
     "cologne": "Hilly loops near Cologne",
     "ruhr": "Hilly loops near the Ruhr",
     "birmingham": "Hilly loops near Birmingham",
+    "randstad": "Hilly loops near the Randstad",
 }
 # the relief credit names the elevation data each city actually uses
 RELIEF = {
@@ -101,6 +102,7 @@ RELIEF = {
     "cologne": "Geobasis NRW",
     "ruhr": "Geobasis NRW",
     "birmingham": "OS Terrain 50 © Crown copyright",
+    "randstad": "AHN",
 }
 
 stats = {}
