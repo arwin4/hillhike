@@ -55,7 +55,7 @@ export default function Finder({ data, list, mode, here, locating, filters, bias
       {list.length === 0 && <Hint live>No loops match these filters.</Hint>}
       <ol className="loops">{list.map(({ l, d }) => card(l, d))}</ol>
       {!far && <RequestArea me={here?.mine ? here.at : null} far={false} />}
-      <p className="fine">Elevation: Environment Agency LIDAR and OS Terrain 50 (© Crown copyright) for the search; Mapzen terrain tiles for the map. Paths © OpenStreetMap contributors. Place search: Photon, OpenStreetMap data.</p>
+      <p className="fine">Elevation: Environment Agency LIDAR and OS Terrain 50 (© Crown copyright) for the search; Mapterhorn for the map. Paths © OpenStreetMap contributors. Place search: Photon, OpenStreetMap data.</p>
     </>
   );
 }

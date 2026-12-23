@@ -1,7 +1,8 @@
 import './App.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import MapView, { hasSatellite, type Layer } from './components/MapView';
+import MapView, { hasSatellite, STEEP_ZOOM, type Layer } from './components/MapView';
 import LayerSwitch from './components/LayerSwitch';
+import { hasLaser } from './components/slope';
 import Logo from './components/Logo';
 import Finder from './components/Finder';
 import MakeFlow from './components/MakeFlow';
@@ -30,6 +31,16 @@ export default function App() {
   // on wide screens the panel can be put away for the whole map (a button, or P); remembered
   const [layer, setLayer] = useState<Layer>(() => { const l = localStorage.getItem('tf-layer'); return l === 'steep' || (l === 'satellite' && hasSatellite) ? l : 'map'; });
   useEffect(() => { localStorage.setItem('tf-layer', layer); }, [layer]);
+  // steepness is drawn only over laser data; say so where the map's centre has none
+  const [coarse, setCoarse] = useState(false);
+  const [zoom, setZoom] = useState(0);
+  useEffect(() => {
+    if (layer !== 'steep' || !view || zoom < STEEP_ZOOM) return;
+    let live = true;
+    hasLaser([(view[0] + view[2]) / 2, (view[1] + view[3]) / 2]).then(ok => { if (live) setCoarse(!ok); });
+    return () => { live = false; };
+  }, [layer, view, zoom]);
+  const steepNote = zoom < STEEP_ZOOM ? 'Zoom in to see steepness' : coarse ? 'No steepness data here yet' : undefined;
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('tf-panel') === 'hidden');
   useEffect(() => { localStorage.setItem('tf-panel', collapsed ? 'hidden' : 'shown'); }, [collapsed]);
   useEffect(() => {
@@ -246,9 +257,9 @@ export default function App() {
         </button>
       </header>
       {data && <MapView areas={data.areas} loops={allLoops} selected={selected} detail={detail} hovered={hovered}
-        me={here?.at ?? null} focus={focus} sheet={collapsed && !isSheet() ? 'closed' : sheet /* putting the panel away refits the loop, like the sheet */} onSelect={select} onHover={setHovered} onView={setView}
+        me={here?.at ?? null} focus={focus} sheet={collapsed && !isSheet() ? 'closed' : sheet /* putting the panel away refits the loop, like the sheet */} onSelect={select} onHover={setHovered} onView={(b, z) => { setView(b); setZoom(z); }}
         layer={layer} pin={exactOn ? pin : null} onPin={exactOn && !making ? (p => { pinMoved.current = true; movePin(p); }) : undefined} />}
-      {data && <LayerSwitch layer={layer} satellite={hasSatellite} onChange={setLayer} />}
+      {data && <LayerSwitch layer={layer} satellite={hasSatellite} note={steepNote} onChange={setLayer} />}
       <section ref={panelRef} id="panel" className={`panel ${sheet}${collapsed ? ' aside' : ''}`} inert={collapsed && !isSheet() ? true : undefined} aria-label={selected ? title(selected) : 'Find a loop'}>
         <Grip sheet={sheet} onChange={setSheet} />
         <div className="scroll" ref={scroller}>

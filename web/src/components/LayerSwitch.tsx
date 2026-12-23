@@ -5,7 +5,7 @@ import './LayerSwitch.css';
 
 // One small control for the map's look: a button that opens three choices, and, while
 // steepness is on, its legend underneath.
-export default function LayerSwitch({ layer, satellite, onChange }: { layer: Layer; satellite: boolean; onChange: (l: Layer) => void }) {
+export default function LayerSwitch({ layer, satellite, note, onChange }: { layer: Layer; satellite: boolean; note?: string; onChange: (l: Layer) => void }) {
   const id = useId();
   const opts: [Layer, string][] = [['map', 'Map'], ...(satellite ? [['satellite', 'Satellite'] as [Layer, string]] : []), ['steep', 'Steepness']];
   return (
@@ -19,7 +19,8 @@ export default function LayerSwitch({ layer, satellite, onChange }: { layer: Lay
           <label key={v}><input type="radio" name={`${id}-layer`} checked={layer === v} onChange={() => onChange(v)} /><span>{t}</span></label>
         ))}
       </div>
-      {layer === 'steep' && (
+      {layer === 'steep' && note && <p className="legend legend-off" role="status">{note}</p>}
+      {layer === 'steep' && !note && (
         <div className="legend" role="img" aria-label={`Steepness: ${SLOPE_BANDS.map(b => `${b.from}%`).join(', ')} and up`}>
           {SLOPE_BANDS.map(b => <span key={b.from}><i style={{ background: b.color }} />{b.from}%</span>)}
         </div>
