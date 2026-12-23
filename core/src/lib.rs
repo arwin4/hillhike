@@ -49,6 +49,10 @@ pub struct Params {
     /// extra moves, with the rule penalties five times heavier, for a loop that breaks a rule
     /// (0 = off, as in Python)
     pub repair_iters: usize,
+    /// longest out-and-back from the start to the loop that is cut off (0 = off, as in Python)
+    pub max_stick_m: f64,
+    /// edges this short may be walked twice, as part of a crossing (0 = never, as in Python)
+    pub reuse_free_m: f64,
     pub trials: usize,
     pub iters: usize,
 }
@@ -63,7 +67,7 @@ impl Default for Params {
             summit_radius_m: 150.0, parallel_radius_m: 100.0, climb_bonus: 40.0,
             corridor_factor: 4.0, corridor_exempt_m: 300.0, waypoint_radius_m: 450.0,
             grasp_prob: 0.5, grasp_paved_weight: 0.3, scenery_discount: 0.25,
-            paved_penalty: 2000.0, reuse_penalty: 300.0, length_penalty: 60.0, repair_iters: 0, trials: 10, iters: 80,
+            paved_penalty: 2000.0, reuse_penalty: 300.0, length_penalty: 60.0, repair_iters: 0, max_stick_m: 0.0, reuse_free_m: 0.0, trials: 10, iters: 80,
         }
     }
 }
@@ -85,6 +89,8 @@ impl Params {
                 "paved_penalty" => self.paved_penalty = v,
                 "repair_iters" => self.repair_iters = v as usize,
                 "reuse_penalty" => self.reuse_penalty = v,
+                "max_stick_m" => self.max_stick_m = v,
+                "reuse_free_m" => self.reuse_free_m = v,
                 "length_penalty" => self.length_penalty = v,
                 "trials" => self.trials = v as usize,
                 "iters" => self.iters = v as usize,
@@ -98,7 +104,8 @@ impl Params {
 /// How far around the start the network is loaded: room for the longest loop allowed.
 /// Part of the recipe, so the phone and a rebuild load the same tiles.
 pub fn tile_radius_m(max_km: f64) -> f64 {
-    (2000.0 + 300.0 * max_km).min(11000.0)
+    // starts can be up to tiles::START_AREA_M from the place
+    (2000.0 + 300.0 * max_km).min(11000.0) + tiles::START_AREA_M
 }
 
 /// Tiles (row, column) within `r` metres of a point, in the fixed order they are joined.
@@ -192,6 +199,21 @@ pub fn found_json(g: &Graph, start: u32, found: &[Found], with_track: bool) -> S
     }
     s.push(']');
     s
+}
+
+/// A JSON string literal.
+pub fn json_str(s: &str) -> String {
+    let mut o = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '"' => o.push_str("\\\""),
+            '\\' => o.push_str("\\\\"),
+            c if (c as u32) < 0x20 => o.push_str(&format!("\\u{:04x}", c as u32)),
+            c => o.push(c),
+        }
+    }
+    o.push('"');
+    o
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -307,16 +329,22 @@ mod wasm {
     #[no_mangle]
     pub extern "C" fn trial(seed: u32) -> i32 {
         let g = GRAPH.with(|c| *c.borrow()).expect("assemble() first");
-        let (start, res) = SEARCHER.with(|cell| {
+        let (k, res) = SEARCHER.with(|cell| {
             let mut cell = cell.borrow_mut();
             let s = cell.get_or_insert_with(|| Searcher::new(g, PARAMS.with(|p| p.borrow().clone()), 0));
-            let start = s.start_for(seed as u64);
-            (start, s.trial(start, seed as u64))
+            let k = s.start_index(seed as u64);
+            (k, s.trial(g.starts[k], seed as u64))
         });
+        let start = g.starts[k];
         match res {
             Ok(f) => {
                 let j = found_json(g, start, std::slice::from_ref(&f), true);
-                OUT.with(|o| *o.borrow_mut() = j[1..j.len() - 1].to_string());
+                let j = &j[1..j.len() - 2]; // without "}]": the start's details go on
+                let m = g.start_meta.get(k);
+                let extra = m.map_or(String::new(), |m| format!(
+                    ",\"start_kind\":\"{}\",\"start_name\":{},\"start_m\":{:.0}",
+                    m.kind, json_str(&m.name), m.dist_m));
+                OUT.with(|o| *o.borrow_mut() = format!("{j}{extra}}}"));
                 1
             }
             Err(why) => {

@@ -55,6 +55,9 @@ fn main() {
     if tiles_mode {
         // one loop per seed, as the phone runs them: seed0, seed0 + 1, ...
         let mut s = Searcher::new(&g, p.clone(), 0);
+        for (k, m) in g.start_meta.iter().enumerate() {
+            println!("start {k}: {} {:?}, {:.0} m from the point", m.kind, m.name, m.dist_m);
+        }
         let mut found = Vec::new();
         let t1 = Instant::now();
         for k in 0..p.trials as u64 {
@@ -62,8 +65,8 @@ fn main() {
             match s.trial(s.start_for(seed0 + k), seed0 + k) {
                 Ok(f) => {
                     let m = &f.eval.mt;
-                    println!("seed {}: score {:.0}, {:.1} km, {:.0} m, {:.0}% paved, in {:.2}s",
-                             seed0 + k, f.eval.score, m.km, m.gain, m.paved_frac * 100.0, ts.elapsed().as_secs_f64());
+                    println!("seed {} (start {}): score {:.0}, {:.1} km, {:.0} m, {:.0}% paved, in {:.2}s",
+                             seed0 + k, s.start_index(seed0 + k), f.eval.score, m.km, m.gain, m.paved_frac * 100.0, ts.elapsed().as_secs_f64());
                     found.push(f);
                 }
                 Err(why) => println!("seed {}: rejected ({why}) in {:.2}s", seed0 + k, ts.elapsed().as_secs_f64()),

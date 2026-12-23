@@ -2,7 +2,7 @@
 //! hillhike/tiles.py) around a start point: join edges by OSM node id, project to metres
 //! around the start, sample every 5 m with the baked-in elevation, find the part of the
 //! network a loop can use (the 2-edge-connected core), and snap the start point to it.
-use crate::graph::Graph;
+use crate::graph::{Graph, StartMeta};
 use crate::FastMap;
 
 /// Routing cost per metre by surface class (surface_weights in the config files).
@@ -61,7 +61,15 @@ struct RawEdge {
     ele: Vec<f64>,
 }
 
-fn parse_tile(b: &[u8], nodes: &mut FastMap<i64, (f64, f64)>, edges: &mut Vec<RawEdge>) -> Result<(), String> {
+/// A car park or station from a tile.
+struct RawStart {
+    lat: f64,
+    lon: f64,
+    station: bool,
+    name: String,
+}
+
+fn parse_tile(b: &[u8], nodes: &mut FastMap<i64, (f64, f64)>, edges: &mut Vec<RawEdge>, starts: &mut Vec<RawStart>) -> Result<(), String> {
     let mut r = Rd { b, p: 0 };
     if r.bytes(4)? != b"HHT1" {
         return Err("not a network tile".into());
@@ -104,6 +112,17 @@ fn parse_tile(b: &[u8], nodes: &mut FastMap<i64, (f64, f64)>, edges: &mut Vec<Ra
         let mut z = 0i64;
         let ele = (0..counts[e]).map(|_| { z += ev.next(); z as f64 / 10.0 }).collect();
         edges.push(RawEdge { a: ka, b: kb, pts, flags: st[4][e], scen: st[5][e] as f64 / 255.0, ele });
+    }
+    // optional: car parks and stations (tiles from before they were added end here)
+    if r.p + 4 <= b.len() {
+        for _ in 0..r.u32()? {
+            let lat = i32::from_le_bytes(r.bytes(4)?.try_into().unwrap()) as f64 * 1e-6;
+            let lon = i32::from_le_bytes(r.bytes(4)?.try_into().unwrap()) as f64 * 1e-6;
+            let station = r.bytes(1)?[0] == 1;
+            let n = u16::from_le_bytes(r.bytes(2)?.try_into().unwrap()) as usize;
+            let name = String::from_utf8_lossy(r.bytes(n)?).into_owned();
+            starts.push(RawStart { lat, lon, station, name });
+        }
     }
     Ok(())
 }
@@ -324,6 +343,7 @@ fn core_nodes(n: usize, ea: &[u32], eb: &[u32], nx: &[f64], ny: &[f64]) -> Vec<b
 pub fn assemble(tiles: &[&[u8]], lat0: f64, lon0: f64, snap_m: f64) -> Result<Graph, String> {
     let mut nodes: FastMap<i64, (f64, f64)> = FastMap::default();
     let mut raw = Vec::new();
+    let mut named = Vec::new();
     // join tiles in a fixed order (row, column), so the same area always gives the same
     // network and a recipe (point, seed, settings, data version) gives the same loop
     let mut tiles: Vec<&[u8]> = tiles.to_vec();
@@ -333,7 +353,7 @@ pub fn assemble(tiles: &[&[u8]], lat0: f64, lon0: f64, snap_m: f64) -> Result<Gr
         (i32::MAX, i32::MAX)
     });
     for t in &tiles {
-        parse_tile(t, &mut nodes, &mut raw)?;
+        parse_tile(t, &mut nodes, &mut raw, &mut named)?;
     }
     if raw.is_empty() {
         return Err("no paths here".into());
@@ -376,25 +396,74 @@ pub fn assemble(tiles: &[&[u8]], lat0: f64, lon0: f64, snap_m: f64) -> Result<Gr
     }
     let mut g = Graph::from_parts(lat0, lon0, b.nx, b.ny, nele, usable, b.ea, b.eb, b.elen, b.esf,
                                   b.epaved, b.escen, b.gf, b.gb, b.soff, b.sx, b.sy, b.sele, Vec::new());
-    // start on a junction with an unpaved path if one is close: a loop that begins with a
-    // walk along a village road spends its tarmac allowance before it reaches the hills
-    let mut near = Vec::new();
-    g.nodes_near(0.0, 0.0, snap_m.min(400.0), &mut near);
+    let (starts, meta) = choose_starts(&g, &named, lat0, lon0, kx, ky, snap_m)?;
+    g.starts = starts;
+    g.start_meta = meta;
+    Ok(g)
+}
+
+/// How far from the chosen place starts are looked for: a place is an area (a town), and a
+/// loop from its car park or station by the hills beats a walk out from its centre.
+pub const START_AREA_M: f64 = 3000.0;
+const MAX_STARTS: usize = 8;
+
+/// Starts for a chosen place, best first (search::Searcher::start_for spreads the seeds over
+/// them): free car parks and stations within START_AREA_M, and the path junction nearest to
+/// the place, each snapped to the network, ranked by the relief within 1.5 km as cli.py
+/// ranks start points (stations +5 m), at least 1.2 km apart.
+fn choose_starts(g: &Graph, named: &[RawStart], lat0: f64, lon0: f64, kx: f64, ky: f64, snap_m: f64)
+                 -> Result<(Vec<u32>, Vec<StartMeta>), String> {
     let unpaved = |u: u32| g.neighbours(u as usize).iter().any(|&(_, e)| !g.epaved[e as usize]);
     let dist = |u: u32| libm::hypot(g.nx[u as usize], g.ny[u as usize]);
-    let s = near.iter().copied().filter(|&u| unpaved(u))
+    let mut near = Vec::new();
+    // the junction with an unpaved path nearest to the place (within 400 m), else the nearest
+    g.nodes_near(0.0, 0.0, snap_m.min(400.0), &mut near);
+    let own = near.iter().copied().filter(|&u| unpaved(u))
         .min_by(|&p, &q| dist(p).total_cmp(&dist(q)))
         .unwrap_or_else(|| g.nearest_usable(0.0, 0.0));
-    if dist(s) > snap_m {
+    let mut cand: Vec<(f64, u32, StartMeta)> = Vec::new();
+    let relief = |u: u32, buf: &mut Vec<u32>| {
+        g.nodes_near(g.nx[u as usize], g.ny[u as usize], 1500.0, buf);
+        let (lo, hi) = buf.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), &v| {
+            let z = g.nele[v as usize];
+            (lo.min(z), hi.max(z))
+        });
+        if buf.is_empty() { 0.0 } else { hi - lo }
+    };
+    let mut buf = Vec::new();
+    if dist(own) <= snap_m {
+        let r = relief(own, &mut buf);
+        cand.push((r, own, StartMeta { name: String::new(), kind: "path", dist_m: dist(own) }));
+    }
+    for st in named {
+        let (x, y) = ((st.lon - lon0) * kx, (st.lat - lat0) * ky);
+        if libm::hypot(x, y) > START_AREA_M {
+            continue;
+        }
+        let u = g.nearest_usable(x, y);
+        if libm::hypot(g.nx[u as usize] - x, g.ny[u as usize] - y) > 300.0 {
+            continue;
+        }
+        let r = relief(u, &mut buf) + if st.station { 5.0 } else { 0.0 };
+        let name = if st.name == "parking" || st.name == "station" { String::new() } else { st.name.clone() };
+        cand.push((r, u, StartMeta { name, kind: if st.station { "station" } else { "parking" }, dist_m: dist(u) }));
+    }
+    if cand.is_empty() {
         return Err(format!("no usable path within {snap_m:.0} m"));
     }
-    // more starts for later seeds: junctions with an unpaved path within 1.5 km, highest
-    // first, for when the point itself is in a town (search::Searcher::start_for)
-    let mut wide = Vec::new();
-    g.nodes_near(0.0, 0.0, 1500.0, &mut wide);
-    wide.retain(|&u| u != s && unpaved(u));
-    wide.sort_by(|&p, &q| g.nele[q as usize].total_cmp(&g.nele[p as usize]).then(p.cmp(&q)));
-    wide.truncate(24);
-    g.starts = std::iter::once(s).chain(wide).collect();
-    Ok(g)
+    // stable order: relief, then closer to the place, then node id
+    cand.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.2.dist_m.total_cmp(&b.2.dist_m)).then(a.1.cmp(&b.1)));
+    let mut starts: Vec<u32> = Vec::new();
+    let mut meta = Vec::new();
+    for (_, u, m) in cand {
+        let far = starts.iter().all(|&v| libm::hypot(g.nx[u as usize] - g.nx[v as usize], g.ny[u as usize] - g.ny[v as usize]) >= 1200.0);
+        if far {
+            starts.push(u);
+            meta.push(m);
+            if starts.len() == MAX_STARTS {
+                break;
+            }
+        }
+    }
+    Ok((starts, meta))
 }

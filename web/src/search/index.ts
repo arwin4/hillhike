@@ -1,4 +1,6 @@
-// Loops from any start point, searched on the device: the Rust search (core/, compiled to
+// Loops near a place, searched on the device. A place is treated as an area: the loops start
+// at the free car parks, stations and paths within 3 km that have the most hills around
+// them (startKind/startName/startKm say which), not at the town centre itself. Searched on the device: the Rust search (core/, compiled to
 // WebAssembly) runs in Web Workers over network tiles served from /tiles/<set>/ (built by
 // `python -m hillhike tiles`). Each loop comes from one seed, so a recipe (point, lengths,
 // seed, settings and data version) reproduces it exactly: that is what a share link holds.
@@ -13,8 +15,8 @@ import type { LngLat, Loop } from '../data';
 /** Tile sets the site serves. Add a name here once its tiles are in site/tiles/<name>/. */
 const SETS = ['london'];
 /** Search settings on top of the Rust defaults; bump SETTINGS when they change. */
-const SETTINGS = 's1';
-const PARAMS = 'paved_penalty=8000,repair_iters=40,iters=80';
+const SETTINGS = 's2';
+const PARAMS = 'paved_penalty=8000,repair_iters=40,iters=80,max_stick_m=600,reuse_free_m=40';
 
 export interface Recipe {
   lat: number;
@@ -32,6 +34,12 @@ export interface FoundLoop extends Loop {
   ele: number[];
   recipe: Recipe;
   score: number;
+  /** where the loop starts: a free car park, a station, or a path next to the place */
+  startKind: 'parking' | 'station' | 'path';
+  /** the car park's or station's name, '' if it has none */
+  startName: string;
+  /** straight-line km from the place that was searched to the start */
+  startKm: number;
 }
 
 export interface Progress {
@@ -68,7 +76,8 @@ export function covers(lat: number, lon: number): boolean {
 }
 
 // keep in step with tile_radius_m() and tiles_around() in core/src/lib.rs
-const tileRadius = (maxKm: number) => Math.min(2000 + 300 * maxKm, 11000);
+// starts can be up to 3 km from the place (START_AREA_M in core/src/tiles.rs)
+const tileRadius = (maxKm: number) => Math.min(2000 + 300 * maxKm, 11000) + 3000;
 function tilesAround(s: TileSet, lat: number, lon: number, r: number): string[] {
   const ry = r / 111195, rx = ry / Math.cos(lat * Math.PI / 180);
   const out: string[] = [];
@@ -109,6 +118,7 @@ const loadWasm = () => (wasmBytes ??= fetch(wasmUrl).then(r => r.arrayBuffer()))
 interface RawLoop {
   score: number; km: number; gain: number; paved_frac: number;
   track: [number, number, number][];
+  start_kind?: 'parking' | 'station' | 'path'; start_name?: string; start_m?: number;
 }
 
 function toLoop(raw: RawLoop, recipe: Recipe): FoundLoop {
@@ -134,6 +144,9 @@ function toLoop(raw: RawLoop, recipe: Recipe): FoundLoop {
     ele: raw.track.map(p => p[2]),
     recipe,
     score: raw.score,
+    startKind: raw.start_kind ?? 'path',
+    startName: raw.start_name ?? '',
+    startKm: Math.round((raw.start_m ?? 0) / 100) / 10,
   };
 }
 
