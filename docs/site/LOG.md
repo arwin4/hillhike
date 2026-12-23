@@ -287,3 +287,17 @@ site_check 70/80, nothing clipped, no axe issues, no cursor faults.
    used them too; they moved to base.css.
 3. The remaining warnings (location blocked or failed, shared loop gone, nothing found) use Warning.
 4. Per-component plain CSS files instead of CSS modules, because site_check selects on class names.
+
+## 23 Dec 2026, round 9b: Mapterhorn and a satellite fix
+
+1. Satellite: Arwin's phone loaded nothing. It now uses the Mapbox styles endpoint
+   (satellite-v9), the same one the map itself loads from with this token.
+2. Relief, 3D terrain and steepness come from Mapterhorn (Arwin, 23 Dec), credited "© Mapterhorn".
+3. Steepness only over laser data: a tile is drawn when Mapterhorn has a zoom-15 tile at its
+   centre (laser only), from zoom 12. Elsewhere, such as the Veluwe, the legend says "No
+   steepness data here yet"; zoomed out it says "Zoom in to see steepness". Slopes are taken over
+   about 20 m so banks and cuttings in laser data don't speckle the map.
+4. The credits pill keeps its text clear of the 44 px info button.
+5. scripts/mapterhorn_mirror.py serves the same tiles locally for checks where the host is blocked
+   (MAPTERHORN_MIRROR=http://localhost:8002). site_check 69/80: the only change is the inline
+   "© Mapterhorn" link counted as a small target (inline links are exempt in WCAG 2.5.8).

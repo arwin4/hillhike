@@ -10,9 +10,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function Live({ start }: { start: Layer }) {
+function Live({ start, note }: { start: Layer; note?: string }) {
   const [l, setL] = useState<Layer>(start);
-  return <LayerSwitch layer={l} satellite onChange={setL} />;
+  return <LayerSwitch layer={l} satellite note={note} onChange={setL} />;
 }
 export const MapLayer: Story = { args: {} as never, render: () => <Live start="map" /> };
 export const SteepnessWithLegend: Story = { args: {} as never, render: () => <Live start="steep" /> };
+export const SteepnessWithoutLaserData: Story = { args: {} as never, render: () => <Live start="steep" note="No steepness data here yet" /> };

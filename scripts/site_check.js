@@ -139,6 +139,17 @@ function score(R) {
   return s;
 }
 
+// Where tiles.mapterhorn.com is blocked (the sandbox), MAPTERHORN_MIRROR=http://localhost:8002 serves
+// the same tiles from the source.coop archives (a small local server).
+async function viaMirror(ctx) {
+  const m = process.env.MAPTERHORN_MIRROR;
+  if (!m) return;
+  await ctx.route('https://tiles.mapterhorn.com/**', async r => {
+    const res = await fetch(r.request().url().replace('https://tiles.mapterhorn.com', m));
+    await r.fulfill({ status: res.status, headers: { 'access-control-allow-origin': '*', 'content-type': 'image/webp' }, body: Buffer.from(await res.arrayBuffer()) });
+  });
+}
+
 // shared with scripts/story_check.js
 module.exports = { axe, smallTargets, clipped, cursors };
 if (require.main === module) (async () => {
@@ -147,6 +158,7 @@ if (require.main === module) (async () => {
   const result = {};
   for (const [name, opts] of [['phone', { ...devices['iPhone 13'] }], ['desktop', { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }]]) {
     const ctx = await browser.newContext({ ...opts, geolocation: LONDON, permissions: ['geolocation'] });
+    await viaMirror(ctx);
     const page = await ctx.newPage();
     // the place search's geocoder, answered locally so the check needs no network
     await page.route('https://photon.komoot.io/**', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({

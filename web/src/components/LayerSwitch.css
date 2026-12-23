@@ -22,3 +22,4 @@
 @media (max-width: 759px), (pointer: coarse) and (orientation: portrait) {
   .layers { top: max(10px, env(safe-area-inset-top)); }
 }
+.legend-off { margin: 0; font-size: var(--t-small); color: var(--ink); }

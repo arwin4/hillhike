@@ -14,20 +14,23 @@ setWorkerUrl(workerUrl);
 
 export type Layer = 'map' | 'satellite' | 'steep';
 export const hasSatellite = !!__MAPBOX_TOKEN__;
+export const STEEP_ZOOM = 12;
 
-// Elevation for relief and 3D terrain: the open Terrarium tiles on AWS (no key). Mapbox outdoors
-// is the background when a token was set at build time; without one the map draws its own
-// relief in the site's palette, so it never depends on a paid service.
-const DEM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
+// Elevation for relief, 3D terrain and steepness: Mapterhorn (open, no key; Arwin, 23 Dec 2026),
+// national laser data where there is some, Copernicus GLO-30 elsewhere. Mapbox outdoors is the
+// background when a token was set at build time; without one the map draws its own relief in
+// the site's palette, so it never depends on a paid service.
+const DEM = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp';
+const DEM_CREDIT = '<a href="https://mapterhorn.com/attribution">© Mapterhorn</a>';
 
 function baseStyle(): StyleSpecification {
   const token = __MAPBOX_TOKEN__;
   addSlopeProtocol(DEM);
   const sources: StyleSpecification['sources'] = {
     // two sources over the same tiles: MapLibre renders 3D terrain best from its own source
-    dem: { type: 'raster-dem', tiles: [DEM], tileSize: 256, encoding: 'terrarium', maxzoom: 14,
-      attribution: 'Elevation: Mapzen Terrain Tiles (AWS)' },
-    relief: { type: 'raster-dem', tiles: [DEM], tileSize: 256, encoding: 'terrarium', maxzoom: 14 },
+    // zoom 14 exists everywhere (GLO-30 or laser); deeper tiles only where there is laser data
+    dem: { type: 'raster-dem', tiles: [DEM], tileSize: 512, encoding: 'terrarium', maxzoom: 14, attribution: DEM_CREDIT },
+    relief: { type: 'raster-dem', tiles: [DEM], tileSize: 512, encoding: 'terrarium', maxzoom: 14 },
   };
   const layers: StyleSpecification['layers'] = [{ id: 'paper', type: 'background', paint: { 'background-color': '#F4F1E9' } }];
   if (token) {
@@ -38,7 +41,9 @@ function baseStyle(): StyleSpecification {
     layers.push({ id: 'mapbox', type: 'raster', source: 'mapbox', paint: { 'raster-saturation': -0.15 } });
     // satellite imagery (Mapbox raster tiles), switched on by the layer switch
     sources.satellite = { type: 'raster', tileSize: devicePixelRatio > 2.2 ? 384 : 512, maxzoom: 19,
-      tiles: [`https://api.mapbox.com/v4/mapbox.satellite/{z}/{x}/{y}@2x.jpg90?access_token=${token}`],
+      // the same styles endpoint as the map above: the token is known to work there (the v4 tileset
+      // endpoint loaded nothing on Arwin's phone, 23 Dec)
+      tiles: [`https://api.mapbox.com/styles/v1/mapbox/satellite-v9/tiles/512/{z}/{x}/{y}@2x?access_token=${token}`],
       attribution: '© Mapbox © Maxar © OpenStreetMap contributors' };
     layers.push({ id: 'satellite', type: 'raster', source: 'satellite', layout: { visibility: 'none' } });
   } else {
@@ -53,9 +58,10 @@ function baseStyle(): StyleSpecification {
     'hillshade-method': 'igor', 'hillshade-exaggeration': token ? 0.25 : 0.55,
     'hillshade-shadow-color': '#1E2B22', 'hillshade-highlight-color': '#FFFFFF', 'hillshade-accent-color': '#1E2B22',
   } });
-  // steepness over the map, from zoom 10: further out a tile pixel spans too much ground to show a slope
-  sources.slope = { type: 'raster', tiles: ['slope://{z}/{x}/{y}'], tileSize: 256, minzoom: 10, maxzoom: 14 };
-  layers.push({ id: 'slope', type: 'raster', source: 'slope', minzoom: 10, layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.5, 'raster-resampling': 'nearest' } });
+  // steepness over the map, from zoom 12: further out a tile pixel spans too much ground to show a
+  // slope, and a tile spans too much to say whether all of it has laser data
+  sources.slope = { type: 'raster', tiles: ['slope://{z}/{x}/{y}'], tileSize: 512, minzoom: STEEP_ZOOM, maxzoom: 14 };
+  layers.push({ id: 'slope', type: 'raster', source: 'slope', minzoom: STEEP_ZOOM, layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.5, 'raster-resampling': 'nearest' } });
   return { version: 8, sources, layers };
 }
 
@@ -96,7 +102,7 @@ interface Props {
   sheet: Sheet;
   onSelect: (id: string) => void;
   onHover: (id: string | null) => void;
-  onView: (b: [number, number, number, number]) => void;
+  onView: (b: [number, number, number, number], zoom: number) => void;
   /** the exact start for new loops, and how it moves (a tap or a drag); none outside that step */
   pin?: LngLat | null;
   onPin?: (p: LngLat) => void;
@@ -187,7 +193,7 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
       else if (p) x0 = Math.min(x1 - 80, p.right);
       const pts = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => map.unproject([x, y]));
       handlers.current.onView([Math.min(...pts.map(q => q.lng)), Math.min(...pts.map(q => q.lat)),
-        Math.max(...pts.map(q => q.lng)), Math.max(...pts.map(q => q.lat))]);
+        Math.max(...pts.map(q => q.lng)), Math.max(...pts.map(q => q.lat))], map.getZoom());
     };
     map.on('moveend', report);
     map.once('load', report);
