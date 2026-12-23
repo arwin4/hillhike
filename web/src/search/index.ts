@@ -18,7 +18,7 @@ import { loadIndex, type LngLat, type Loop, type Relief } from '../data';
 
 /** Tile sets the site serves. Add a name here once its tiles are in site/tiles/<name>/. */
 /** tile sets on the server; the map app also shades their tiles to show where loops can be made */
-export const SETS = ['london', 'arnhem', 'rhineruhr', 'birmingham', 'newyork', 'paris'];
+export const SETS = ['london', 'arnhem', 'rhineruhr', 'birmingham', 'newyork', 'paris', 'washington', 'boston', 'philadelphia', 'brussels', 'montreal', 'toronto'];
 /** Search settings on top of the Rust defaults; bump SETTINGS when they change. */
 const SETTINGS = 's4';
 const PARAMS = 'paved_penalty=8000,repair_iters=40,iters=80,max_stick_m=600,reuse_free_m=40';
