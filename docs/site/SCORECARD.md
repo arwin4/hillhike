@@ -55,6 +55,9 @@ conveys the hike. Versions 1 and 2 are in the git history.
 
 1. **Hierarchy:** the eye lands on loops and their numbers first; chrome is quiet.
 2. **Consistency:** tokens, radii, type and buttons match `BRIEF.md`; no stray default styles.
+3. **Clutter (counts against hierarchy):** with every control on screen, could one be merged, moved
+   or removed? Count the controls above the first loop on a phone; today that's search, Near me,
+   two filters. Anything that adds one must take one away or justify it in `LOG.md`.
 
 The by-eye parts are graded by the same Claude that made the change, so every grade gets a
 one-line reason in `LOG.md`. Arwin's comments override them.
