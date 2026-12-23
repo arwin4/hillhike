@@ -1,4 +1,5 @@
 import LoopCard from './LoopCard';
+import { Hint } from './Note';
 import Choice from './Choice';
 import { fmtAtLeast, roundDist, unitDist, useUnits } from '../units';
 import { SPEC_KM, type Here, type Spec } from '../model';
@@ -8,7 +9,8 @@ import './MakeFlow.css';
 
 // Making new loops on this device: its own short flow. Where from, how long, how hilly, then the
 // loops as they come. The choices start from the list's filters but never change them.
-export default function MakeFlow({ origin, makeState, spec, onSpec, making, found, reliefs, hovered, onPick, onHover, onMake, onStop, onAgain, onBack, onShowWhere }: {
+export default function MakeFlow({ origin, makeState, spec, onSpec, making, found, reliefs, hovered, onPick, onHover, onMake, onStop, onAgain, onBack, onShowWhere, pinLabel }: {
+  pinLabel?: string | null;
   origin: Here | null; makeState: 'wait' | 'ok' | 'outside'; spec: Spec; onSpec: (s: Spec) => void;
   making: (Progress & { from: string; kept: number }) | null; found: FoundLoop[]; reliefs?: Index['reliefs'];
   hovered: string | null; onPick: (id: string) => void; onHover: (id: string | null) => void;
@@ -29,7 +31,7 @@ export default function MakeFlow({ origin, makeState, spec, onSpec, making, foun
       <button type="button" className="back" onClick={onBack}>← All loops</button>
       <h1>Make new loops</h1>
       {choice('exact', [[false, origin ? `Around ${origin.mine ? 'you' : origin.label}` : 'Around here'], [true, 'Exact spot']], 'Start')}
-      {spec.exact && !making && <p className="note small" id="make-pin">Tap or drag the pin on the map.</p>}
+      {spec.exact && <Hint id="make-pin">{pinLabel ? <>Start near <b>{pinLabel}</b></> : 'Tap or drag the pin on the map.'}</Hint>}
       {makeState === 'outside' && <p className="note small where" id="make-where">Not here yet: only inside the shaded area.
         {onShowWhere && <button type="button" className="linkish" onClick={onShowWhere}>Show where</button>}</p>}
       {choice('len', [['short', `Short · ${km('short')}`], ['mid', `Medium · ${km('mid')}`], ['long', `Long · ${km('long')}`]], 'Length')}
@@ -38,7 +40,7 @@ export default function MakeFlow({ origin, makeState, spec, onSpec, making, foun
       {making && <>
         <h2 className="listhead making" aria-live="polite">{making.done ? `${made.length} new loop${made.length === 1 ? '' : 's'}` : `Making loops… ${made.length} so far`}
           {making.done ? <button type="button" className="clear" onClick={onAgain}>Change</button> : <button type="button" className="clear" onClick={onStop}>Stop</button>}</h2>
-        {making.fellBack && <p className="note small" role="status">Nothing from that exact spot. These start nearby.</p>}
+        {making.fellBack && <Hint live>Nothing from that exact spot. These start nearby.</Hint>}
         {making.done && !made.length && <p className="note" role="status">{why}</p>}
         {!!made.length && <ol className="loops">{made.map(l => <LoopCard key={l.id} l={l} d={null} relief={l.relief ? reliefs?.[l.relief] : undefined} hot={hovered === l.id} onPick={onPick} onHover={onHover} />)}</ol>}
       </>}

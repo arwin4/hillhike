@@ -1,13 +1,14 @@
 import './App.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import MapView from './components/MapView';
+import MapView, { hasSatellite, type Layer } from './components/MapView';
+import LayerSwitch from './components/LayerSwitch';
 import Logo from './components/Logo';
 import Finder from './components/Finder';
 import MakeFlow from './components/MakeFlow';
 import Detail from './components/Detail';
 import UnitToggle from './components/UnitToggle';
 import { Grip, useSheetTouch } from './components/Sheet';
-import { type Place } from './components/PlaceSearch';
+import { placeNear, type Place } from './components/PlaceSearch';
 import { fmtDist, useUnits } from './units';
 import { SETS, coverageReady, covers, findLoops, loopFromShareId, shareId, type FoundLoop, type Progress } from './search';
 import { distanceKm, isSheet, loadIndex, loadLoop, type Index, type Loop, type LoopDetail, type LngLat } from './data';
@@ -26,6 +27,21 @@ export default function App() {
   const [view, setView] = useState<[number, number, number, number] | null>(null);
   const [focus, setFocus] = useState<{ bounds: [LngLat, LngLat]; key: number } | null>(null);
   const [sheet, setSheet] = useState<Sheet>('half');
+  // on wide screens the panel can be put away for the whole map (a button, or P); remembered
+  const [layer, setLayer] = useState<Layer>(() => { const l = localStorage.getItem('tf-layer'); return l === 'steep' || (l === 'satellite' && hasSatellite) ? l : 'map'; });
+  useEffect(() => { localStorage.setItem('tf-layer', layer); }, [layer]);
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('tf-panel') === 'hidden');
+  useEffect(() => { localStorage.setItem('tf-panel', collapsed ? 'hidden' : 'shown'); }, [collapsed]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'p' || e.ctrlKey || e.metaKey || e.altKey || e.repeat || isSheet()) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest('input, textarea, select, [contenteditable]:not([contenteditable=false])')) return; // typing, not a shortcut
+      setCollapsed(c => !c);
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, []);
   // loops made on this device from a chosen spot, where the map data for that is published
   const [found, setFound] = useState<FoundLoop[]>([]);
   const [making, setMaking] = useState<(Progress & { from: string; kept: number }) | null>(null);
@@ -131,6 +147,17 @@ export default function App() {
   const [pin, setPin] = useState<LngLat | null>(null);
   const exactOn = flow === 'make' && spec.exact && !selected;
   useEffect(() => { if (exactOn && !pin && origin) setPin(origin.at); }, [exactOn]); // eslint-disable-line react-hooks/exhaustive-deps
+  // once the pin has been moved, name the nearest place, so the chosen spot reads as a place
+  const [pinLabel, setPinLabel] = useState<string | null>(null);
+  const movePin = useCallback((p: LngLat) => setPin(p), []);
+  const pinMoved = useRef(false);
+  useEffect(() => {
+    setPinLabel(null);
+    if (!pin || !pinMoved.current) return;
+    const ctl = new AbortController();
+    const t = setTimeout(() => placeNear(pin, ctl.signal).then(setPinLabel, () => {}), 350);
+    return () => { clearTimeout(t); ctl.abort(); };
+  }, [pin]);
   const start: Here | null = exactOn && pin ? { at: pin, label: 'your start point', mine: false } : origin;
   const makeState = !coverReady || !start ? 'wait' : covers(start.at[1], start.at[0]) ? 'ok' : 'outside';
   const make = () => {
@@ -144,9 +171,20 @@ export default function App() {
     // the search has no climbing target: loops below the chosen climbing are skipped, and the search
     // keeps going until five pass or it runs out of tries or time
     let kept = 0;
-    findLoops({ lat: here.at[1], lon: here.at[0], minKm, maxKm, exact, want: climb ? 40 : 5, maxTries: climb ? 80 : 40 }, l => {
+    const listed = new Set<string>();
+    findLoops({ lat: here.at[1], lon: here.at[0], minKm, maxKm, exact, want: climb ? 40 : 5, maxTries: climb ? 80 : 40 }, (l, replaces) => {
       if (l.gain_per_km < climb) return;
+      // a better look-alike of an earlier loop takes its place in the list, under the same name;
+      // if that loop is open, the swap waits until the visitor goes back to the list
+      const old = replaces && shareId(replaces);
+      if (old && listed.has(old)) {
+        listed.delete(old); listed.add(shareId(l));
+        const swap = (f: FoundLoop[]) => f.map(x => (x.id === old ? { ...l, id: shareId(l), region: x.region, ...startOf(l) } : x));
+        if (selectedRef.current === old) pendingSwaps.current.push(swap); else setFound(swap);
+        return;
+      }
       kept++;
+      listed.add(shareId(l));
       const name = here.mine ? `New loop ${kept} near you` : exact || here.label.startsWith('the map') ? `New loop ${kept}` : `New loop ${kept} near ${here.label}`;
       setFound(f => [...f, { ...l, id: shareId(l), region: name, ...startOf(l) }]);
       if (kept >= 5) ctl.abort();
@@ -154,7 +192,16 @@ export default function App() {
       .then(() => { if (makeAbort.current === ctl) setMaking(m => m && { ...m, kept, done: true }); },
         () => { if (makeAbort.current === ctl) setMaking(m => m && { ...m, kept, done: true }); });
   };
-  const stopMaking = () => { makeAbort.current?.abort(); makeAbort.current = null; setMaking(null); setFound(f => f.filter(l => l.id === selectedId)); };
+  // swaps held back while the loop they replace was open (see make)
+  const selectedRef = useRef(selectedId);
+  selectedRef.current = selectedId;
+  const pendingSwaps = useRef<((f: FoundLoop[]) => FoundLoop[])[]>([]);
+  useEffect(() => {
+    if (selectedId || !pendingSwaps.current.length) return;
+    const swaps = pendingSwaps.current.splice(0);
+    setFound(f => swaps.reduce((acc, sw) => sw(acc), f));
+  }, [selectedId]);
+  const stopMaking = () => { pendingSwaps.current = []; makeAbort.current?.abort(); makeAbort.current = null; setMaking(null); setFound(f => f.filter(l => l.id === selectedId)); };
 
   const goTo = (h: Here) => {
     stopMaking();
@@ -188,17 +235,24 @@ export default function App() {
           <Logo />
         </a>
         <UnitToggle />
+        <button type="button" className="side-toggle" aria-controls="panel" aria-expanded={!collapsed} aria-keyshortcuts="P"
+          title={collapsed ? 'Show the list (P)' : 'Hide the list (P)'} onClick={() => setCollapsed(c => !c)}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9 4v16" />{collapsed ? <path d="M13 10l2 2-2 2" /> : <path d="M15 10l-2 2 2 2" />}</svg>
+          <span className="sr">{collapsed ? 'Show the list' : 'Hide the list'}</span>
+        </button>
       </header>
       {data && <MapView areas={data.areas} loops={allLoops} selected={selected} detail={detail} hovered={hovered}
-        me={here?.at ?? null} focus={focus} sheet={sheet} onSelect={select} onHover={setHovered} onView={setView}
-        pin={exactOn ? pin : null} onPin={exactOn && !making ? setPin : undefined} />}
-      <section ref={panelRef} className={`panel ${sheet}`} aria-label={selected ? title(selected) : 'Find a loop'}>
+        me={here?.at ?? null} focus={focus} sheet={collapsed && !isSheet() ? 'closed' : sheet /* putting the panel away refits the loop, like the sheet */} onSelect={select} onHover={setHovered} onView={setView}
+        layer={layer} pin={exactOn ? pin : null} onPin={exactOn && !making ? (p => { pinMoved.current = true; movePin(p); }) : undefined} />}
+      {data && <LayerSwitch layer={layer} satellite={hasSatellite} onChange={setLayer} />}
+      <section ref={panelRef} id="panel" className={`panel ${sheet}${collapsed ? ' aside' : ''}`} inert={collapsed && !isSheet() ? true : undefined} aria-label={selected ? title(selected) : 'Find a loop'}>
         <Grip sheet={sheet} onChange={setSheet} />
         <div className="scroll" ref={scroller}>
           {selected
             ? <Detail loop={selected} detail={detail} away={here ? distanceKm(here.at, selected.start) : null} reliefs={data?.reliefs} onBack={() => select(null)} />
             : flow === 'make'
-            ? <MakeFlow origin={origin} makeState={makeState} spec={spec} onSpec={s => { if (s.exact && !spec.exact && isSheet()) setSheet('half'); setSpec(s); }} making={making} found={found} reliefs={data?.reliefs}
+            ? <MakeFlow pinLabel={pinLabel} origin={origin} makeState={makeState} spec={spec} onSpec={s => { if (s.exact && !spec.exact && isSheet()) setSheet('half'); setSpec(s); }} making={making} found={found} reliefs={data?.reliefs}
                 hovered={hovered} onPick={select} onHover={setHovered} onMake={make} onStop={() => { makeAbort.current?.abort(); makeAbort.current = null; setMaking(m => m && { ...m, done: true }); }}
                 onAgain={() => { stopMaking(); }} onBack={() => { stopMaking(); setFlow('find'); }}
                 onShowWhere={coverBox ? () => { setHere(null); if (isSheet()) setSheet('half'); setFocus({ bounds: coverBox, key: Date.now() }); } : undefined} />

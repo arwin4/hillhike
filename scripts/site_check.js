@@ -29,6 +29,24 @@ async function smallTargets(page) {
 // controls and cards that are cut off: covered by something else at an edge, clipped by an
 // ancestor that hides overflow, or with text that doesn't fit (Arwin's phone, 23 Dec: a Clear
 // button cut flat, a preview half blank). Only what is on screen and not under the panel's edge.
+// controls that act must show the hand cursor; plain text and panels must not (Arwin, 23 Dec)
+async function cursors(page) {
+  return page.evaluate(() => {
+    const bad = [];
+    for (const e of document.querySelectorAll('button:not(:disabled), a[href], select, summary, .chips label, [role=option]')) {
+      const r = e.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      const c = getComputedStyle(e).cursor;
+      if (c !== 'pointer' && !(c === 'grab' && e.matches('.grip, .maplibregl-ctrl-compass'))) bad.push(`${e.tagName.toLowerCase()}.${e.className} "${(e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 30)}" ${c}`);
+    }
+    for (const sel of ['.panel', '.scroll', 'h1', '.listhead']) {
+      const e = document.querySelector(sel);
+      if (e && getComputedStyle(e).cursor !== 'auto') bad.push(`${sel} ${getComputedStyle(e).cursor}`);
+    }
+    return bad;
+  });
+}
+
 async function clipped(page) {
   return page.evaluate(() => {
     const out = [];
@@ -108,7 +126,7 @@ function score(R) {
   const axeTypes = new Set([p, d].flatMap(x => [...(x.home_axe || []), ...(x.loop_axe || [])]).map(v => v.split(' ')[0]));
   s.Q1_axe = Math.max(0, 8 - 3 * axeTypes.size);
   const cut = ['clipped', 'place_clipped', 'located_clipped', 'loop_clipped'].reduce((n, k) => n + (p[k]?.length ?? 0) + (d[k]?.length ?? 0), 0);
-  s.Q2_targets = Math.max(0, 4 - p.small_targets.length - p.loop_small_targets.length - cut);
+  s.Q2_targets = Math.max(0, 4 - p.small_targets.length - p.loop_small_targets.length - cut - (d.cursors?.length ?? 0) - (d.loop_cursors?.length ?? 0));
   s.Q3_no_errors = p.js_errors.length + d.js_errors.length ? 0 : 4;
   s.Q4_overflow_load = (p.horizontal_overflow ? 0 : 2) + (p.load_ms < 2000 ? 2 : 0);
   // maps (25 by script; M6 is judged by eye)
@@ -177,6 +195,7 @@ function score(R) {
     r.located_clipped = await clipped(page);
     r.small_targets = await smallTargets(page);
     r.clipped = await clipped(page);
+    r.cursors = await cursors(page);
     r.home_axe = await axe(page);
 
     await page.locator('.card').first().click();
@@ -204,6 +223,7 @@ function score(R) {
     r.download_works = !!d && /\.gpx$/.test(d.suggestedFilename());
     r.loop_small_targets = await smallTargets(page);
     r.loop_clipped = await clipped(page);
+    r.loop_cursors = await cursors(page);
     r.loop_axe = await axe(page);
     const h1 = await page.locator('h1').innerText();
     await page.reload({ waitUntil: 'load' });

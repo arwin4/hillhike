@@ -5,11 +5,15 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './MapView.css';
 import type { Sheet } from '../model';
+import { addSlopeProtocol } from './slope';
 import { SETS } from '../search';
 import { isSheet, nearestArea, type Area, type Loop, type LoopDetail, type LngLat } from '../data';
 
 declare const __MAPBOX_TOKEN__: string;
 setWorkerUrl(workerUrl);
+
+export type Layer = 'map' | 'satellite' | 'steep';
+export const hasSatellite = !!__MAPBOX_TOKEN__;
 
 // Elevation for relief and 3D terrain: the open Terrarium tiles on AWS (no key). Mapbox outdoors
 // is the background when a token was set at build time; without one the map draws its own
@@ -18,6 +22,7 @@ const DEM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}
 
 function baseStyle(): StyleSpecification {
   const token = __MAPBOX_TOKEN__;
+  addSlopeProtocol(DEM);
   const sources: StyleSpecification['sources'] = {
     // two sources over the same tiles: MapLibre renders 3D terrain best from its own source
     dem: { type: 'raster-dem', tiles: [DEM], tileSize: 256, encoding: 'terrarium', maxzoom: 14,
@@ -31,6 +36,11 @@ function baseStyle(): StyleSpecification {
       tiles: [`https://api.mapbox.com/styles/v1/mapbox/outdoors-v12/tiles/512/{z}/{x}/{y}@2x?access_token=${token}`],
       attribution: '© Mapbox © OpenStreetMap contributors' };
     layers.push({ id: 'mapbox', type: 'raster', source: 'mapbox', paint: { 'raster-saturation': -0.15 } });
+    // satellite imagery (Mapbox raster tiles), switched on by the layer switch
+    sources.satellite = { type: 'raster', tileSize: devicePixelRatio > 2.2 ? 384 : 512, maxzoom: 19,
+      tiles: [`https://api.mapbox.com/v4/mapbox.satellite/{z}/{x}/{y}@2x.jpg90?access_token=${token}`],
+      attribution: '© Mapbox © Maxar © OpenStreetMap contributors' };
+    layers.push({ id: 'satellite', type: 'raster', source: 'satellite', layout: { visibility: 'none' } });
   } else {
     // low ground in warm paper, hills through moss to heather and stone
     layers.push({ id: 'relief', type: 'color-relief', source: 'relief', paint: {
@@ -43,6 +53,9 @@ function baseStyle(): StyleSpecification {
     'hillshade-method': 'igor', 'hillshade-exaggeration': token ? 0.25 : 0.55,
     'hillshade-shadow-color': '#1E2B22', 'hillshade-highlight-color': '#FFFFFF', 'hillshade-accent-color': '#1E2B22',
   } });
+  // steepness over the map, from zoom 10: further out a tile pixel spans too much ground to show a slope
+  sources.slope = { type: 'raster', tiles: ['slope://{z}/{x}/{y}'], tileSize: 256, minzoom: 10, maxzoom: 14 };
+  layers.push({ id: 'slope', type: 'raster', source: 'slope', minzoom: 10, layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.5, 'raster-resampling': 'nearest' } });
   return { version: 8, sources, layers };
 }
 
@@ -87,9 +100,10 @@ interface Props {
   /** the exact start for new loops, and how it moves (a tap or a drag); none outside that step */
   pin?: LngLat | null;
   onPin?: (p: LngLat) => void;
+  layer?: Layer;
 }
 
-export default function MapView({ areas, loops, selected, detail, hovered, me, focus, sheet, onSelect, onHover, onView, pin, onPin }: Props) {
+export default function MapView({ areas, loops, selected, detail, hovered, me, focus, sheet, onSelect, onHover, onView, pin, onPin, layer = 'map' }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
   const ready = useRef(false);
@@ -244,6 +258,18 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
       duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1200 })), isSheet() ? 380 : 0);
     return () => clearTimeout(t);
   }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // map, satellite or steepness; on dark imagery the loops turn white with a dark edge
+  useEffect(() => whenReady(m => {
+    const sat = layer === 'satellite' && !!m.getLayer('satellite');
+    if (m.getLayer('satellite')) m.setLayoutProperty('satellite', 'visibility', sat ? 'visible' : 'none');
+    if (m.getLayer('mapbox')) m.setLayoutProperty('mapbox', 'visibility', sat ? 'none' : 'visible'); // so only the imagery's credits show
+    m.setLayoutProperty('slope', 'visibility', layer === 'steep' ? 'visible' : 'none');
+    m.setLayoutProperty('shade', 'visibility', sat ? 'none' : 'visible');
+    m.setPaintProperty('loops-case', 'line-color', sat ? '#1E2B22' : '#FFFFFF');
+    m.setPaintProperty('loops', 'line-color', sat ? ['case', ['boolean', ['feature-state', 'hover'], false], '#E9A23B', '#FFFFFF']
+      : ['case', ['boolean', ['feature-state', 'hover'], false], '#A65F12', '#1E2B22']);
+  }), [layer]);
 
   const marker = useRef<Marker | null>(null);
   useEffect(() => {
