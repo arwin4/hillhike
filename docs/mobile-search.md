@@ -120,3 +120,14 @@ within 3 km: 0 loops before, 4/6/3 of 24 tries at 5–10/10–20/20–30 km afte
 finds almost none: within 5 km its unpaved paths are 134 pieces, the largest 24 km, joined by
 lanes (Dorking: largest 104 km), so nearly every loop breaks the 10% tarmac rule. That is the
 map plus the rule, not the search.
+
+## Share links that survive updates
+
+A ?loop= link holds the recipe and, after a `~`, a compact copy of the route
+(web/src/search/share.ts: simplified to 4 m across and 1.5 m in height, about 1.1 KB for 15 km,
+1.5 KB for 20 km). loopFromShareId rebuilds from the recipe while the search settings and the
+tile data are unchanged; after an update it draws the copy instead. The copy comes from the
+link, so it is checked (format, size, plausible walk: steps under 2 km, 1–60 km, closed),
+its length and climbing are measured here (about 5% under the search's figure, which smooths
+first), it is marked `fromLink`, and it is never published as one of ours: only a recipe is
+rerun for "Add this loop for others".
