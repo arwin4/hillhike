@@ -30,7 +30,7 @@ R = 6371000.0
 STEP_M = 25.0          # loop sampled every 25 m for land cover
 VIEW_STEP_M = 100.0    # ...and every 100 m for views
 VIEW_RAYS = 36
-VIEW_DROP_M = 50.0     # a point "has a view" where the land falls away by this much
+VIEW_DROP_M = 30.0     # a point "has a view" where the land falls away by this much
 STRAIGHT_TOL_M = 15.0  # a "straight" stretch never strays further than this from its chord
 STRAIGHT_MIN_M = 500.0 # ...and is at least this long
 
@@ -41,7 +41,9 @@ NATURE = {10: 1.0, 20: 1.0, 30: 0.6, 40: 0.3, 50: 0.0, 60: 0.8, 70: 0.8, 80: 1.0
 OPEN_NATURE = (20, 60, 90, 100)   # heath, sand, wetland, moss: what breaks up woods
 
 # Weights of the parts in a 0-100 score.
-WEIGHTS = {"nature": 25, "views": 25, "quiet": 15, "surface": 10, "once": 10, "winding": 10,
+# Views count only up to a tenth of the loop and weigh 15: they follow hills (rho 0.6-0.7 with
+# climbing per km at full weight), and an easy loop must be able to win (rho 0.2 like this).
+WEIGHTS = {"nature": 30, "views": 15, "quiet": 20, "surface": 10, "once": 10, "winding": 10,
            "extras": 5}
 EXTRAS_CAP = 2
 # a kind counts once (ten unnamed viewpoints are still "a viewpoint"); minor finds a third each
@@ -243,8 +245,8 @@ def assess(route, wc, wc_geo, dsm, dsm_geo, extras_pts=None, metrics=None):
     parts = {
         "nature": 0.8 * nature + 0.2 * float(water.mean() > 0.05),
         # a loop with a long view on a third of its points is as good as it gets
-        # 40% of the loop with the land falling away is full marks
-        "views": min(1.0, km_view / max(km, 0.1) / 0.4),
+        # a tenth of the loop with the land falling away is full marks
+        "views": min(1.0, km_view / max(km, 0.1) / 0.10),
         "quiet": 1 - float(built.mean()),
         # 15% paved scores 0 (the list's cap is 10%)
         "surface": max(0.0, 1 - route["paved_frac"] / 0.15),

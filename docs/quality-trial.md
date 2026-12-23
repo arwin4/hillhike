@@ -10,7 +10,7 @@ python scripts/rank_quality.py site/arnhem-src/routes.js extras.json out.json am
 The last argument lists areas the OpenStreetMap extracts at hand do not cover (Utrecht and
 Limburg), so their extras are left out of the score instead of counting as none.
 
-Parts (weights out of 100): nature 25 (ESA WorldCover), views 25, quiet 15, surface 10,
+Parts (weights out of 100): nature 30 (ESA WorldCover), views 15, quiet 20, surface 10,
 no doubling back 10, winding 10 (straight stretches of 500 m+ within 15 m of their chord count
 against, half as much where there is a view), OSM extras 5 (capped).
 
@@ -30,44 +30,46 @@ against, half as much where there is a view), OSM extras 5 (capped).
    Feb 2015) also confirms the land-cover parts: built-up land around a photo rho -0.42,
    nature +0.24; ratings 2.48 in the least natural to 4.03 in the most natural quarter.
    Per loop (13 London loops with 5+ rated photos) the sample is too small to say anything.
-4. **Caveat:** views follow hilliness (rho 0.71 with climbing per km over the Arnhem list),
-   so the score leans to hillier loops even though climbing is not in it.
+4. **Hills.** Views follow hilliness: at weight 25, full marks at 40% of the loop and a 50 m
+   drop, the score had rho 0.62 with climbing per km (Arnhem). With a 30 m drop, full marks
+   at 10% of the loop and weight 15 it is 0.21 (London 0.43), so easy loops can win; the
+   view test above still holds at 30 m. OSM extras correlate too (0.68) but weigh only 5.
 5. Every Arnhem loop is 86-100% woods, so nature and quiet hardly separate them here.
 6. The list keeps one loop per area per length class, so ranking only means something across
    areas within a length class.
 
 ### Short (5–12 km)
 
-| # | Area | km | Score | Land falls away ≥50 m | Straight ≥500 m | Paved | Extras |
+| # | Area | km | m/km | Score | Land falls away ≥30 m | Straight ≥500 m | Paved |
 |---|---|---|---|---|---|---|---|
-| 7 | nijmegen-hills-groesbeek | 9.1 | 89.8 | 54% | 6% | 4% | archaeological site, peak, viewpoint |
-| 16 | reichswald-kleve | 10.1 | 88.3 | 53% | 11% | 5% | peak, viewpoint |
-| 5 | montferland-eltenberg | 11.8 | 79.4 | 24% | 21% | 0% | archaeological site, peak, viewpoint |
-| 8 | posbank-veluwezoom | 11.4 | 78.9 | 34% | 29% | 3% | peak, viewpoint |
-| 18 | oosterbeek-doorwerth | 8.7 | 72.2 | 18% | 0% | 7% | peak |
-| 17 | amerongen-leersum | 9.7 | 62.5 | 0% | 8% | 4% | not checked |
-| 21 | hoog-soeren-apeldoorn-west | 8.6 | 62.4 | 0% | 7% | 5% | archaeological site, peak, viewpoint |
-| 19 | doorn-austerlitz | 9.9 | 61.1 | 0% | 12% | 5% | not checked |
-| 13 | mookerheide-plasmolen | 10.7 | 56.2 | 7% | 31% | 9% | not checked |
+| 5 | montferland-eltenberg | 11.8 | 30 | 90.1 | 69% | 21% | 0% |
+| 7 | nijmegen-hills-groesbeek | 9.1 | 35 | 89.1 | 90% | 6% | 4% |
+| 16 | reichswald-kleve | 10.1 | 29 | 87.7 | 76% | 11% | 5% |
+| 17 | amerongen-leersum | 9.7 | 20 | 87.6 | 16% | 8% | 4% |
+| 19 | doorn-austerlitz | 9.9 | 17 | 87.2 | 28% | 12% | 5% |
+| 21 | hoog-soeren-apeldoorn-west | 8.6 | 17 | 87.2 | 21% | 7% | 5% |
+| 18 | oosterbeek-doorwerth | 8.7 | 19 | 84.2 | 59% | 0% | 7% |
+| 8 | posbank-veluwezoom | 11.4 | 27 | 83.8 | 76% | 29% | 3% |
+| 13 | mookerheide-plasmolen | 10.7 | 27 | 79.1 | 47% | 31% | 9% |
 
 ### Medium (12–20 km)
 
-| # | Area | km | Score | Land falls away ≥50 m | Straight ≥500 m | Paved | Extras |
+| # | Area | km | m/km | Score | Land falls away ≥30 m | Straight ≥500 m | Paved |
 |---|---|---|---|---|---|---|---|
-| 1 | posbank-veluwezoom | 19.9 | 92.9 | 45% | 0% | 2% | ruins, viewpoint |
-| 14 | nijmegen-hills-groesbeek | 15.9 | 78.4 | 35% | 17% | 9% | peak |
-| 10 | mookerheide-plasmolen | 18.4 | 78.3 | 24% | 11% | 4% | not checked |
-| 6 | montferland-eltenberg | 15.4 | 67.6 | 13% | 8% | 10% | archaeological site, lookout tower, peak, viewpoint |
-| 20 | doorn-austerlitz | 16.1 | 63.1 | 0% | 9% | 3% | not checked |
-| 11 | oosterbeek-doorwerth | 17.8 | 62.3 | 2% | 8% | 9% | archaeological site, peak, viewpoint |
+| 1 | posbank-veluwezoom | 19.9 | 29 | 91.8 | 88% | 0% | 2% |
+| 20 | doorn-austerlitz | 16.1 | 15 | 88.5 | 30% | 9% | 3% |
+| 10 | mookerheide-plasmolen | 18.4 | 22 | 88.1 | 74% | 11% | 4% |
+| 11 | oosterbeek-doorwerth | 17.8 | 22 | 85.7 | 37% | 8% | 9% |
+| 6 | montferland-eltenberg | 15.4 | 27 | 83.3 | 42% | 8% | 10% |
+| 14 | nijmegen-hills-groesbeek | 15.9 | 21 | 80.9 | 77% | 17% | 9% |
 
 ### Long (20–30 km)
 
-| # | Area | km | Score | Land falls away ≥50 m | Straight ≥500 m | Paved | Extras |
+| # | Area | km | m/km | Score | Land falls away ≥30 m | Straight ≥500 m | Paved |
 |---|---|---|---|---|---|---|---|
-| 2 | posbank-veluwezoom | 20.4 | 83.8 | 36% | 21% | 6% | peak, viewpoint |
-| 3 | montferland-eltenberg | 20.2 | 73.2 | 21% | 33% | 1% | lookout tower, peak, viewpoint |
-| 12 | reichswald-kleve | 20.0 | 72.3 | 24% | 17% | 9% | archaeological site, lookout tower, peak, viewpoint |
-| 9 | amerongen-leersum | 23.5 | 67.0 | 11% | 23% | 3% | not checked |
-| 4 | reichswald-kleve | 24.9 | 59.4 | 12% | 56% | 9% | archaeological site, peak, viewpoint |
-| 15 | nijmegen-hills-groesbeek | 29.2 | 59.2 | 9% | 22% | 7% | archaeological site |
+| 9 | amerongen-leersum | 23.5 | 20 | 86.6 | 50% | 23% | 3% |
+| 2 | posbank-veluwezoom | 20.4 | 26 | 86.2 | 84% | 21% | 6% |
+| 3 | montferland-eltenberg | 20.2 | 25 | 85.8 | 60% | 33% | 1% |
+| 12 | reichswald-kleve | 20.0 | 22 | 81.6 | 66% | 17% | 9% |
+| 15 | nijmegen-hills-groesbeek | 29.2 | 17 | 78.5 | 46% | 22% | 7% |
+| 4 | reichswald-kleve | 24.9 | 24 | 75.3 | 63% | 56% | 9% |
