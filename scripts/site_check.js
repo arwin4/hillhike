@@ -33,7 +33,7 @@ async function smallTargets(page) {
 async function cursors(page) {
   return page.evaluate(() => {
     const bad = [];
-    for (const e of document.querySelectorAll('button:not(:disabled), a[href], select, summary, .chips label, [role=option]')) {
+    for (const e of document.querySelectorAll('button:not(:disabled), a[href], select, summary, .chips label:not([data-disabled]), [role=option], [role=menuitemradio]')) {
       const r = e.getBoundingClientRect();
       if (!r.width || !r.height) continue;
       const c = getComputedStyle(e).cursor;

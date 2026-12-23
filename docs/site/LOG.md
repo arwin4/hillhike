@@ -301,3 +301,13 @@ site_check 70/80, nothing clipped, no axe issues, no cursor faults.
 5. scripts/mapterhorn_mirror.py serves the same tiles locally for checks where the host is blocked
    (MAPTERHORN_MIRROR=http://localhost:8002). site_check 69/80: the only change is the inline
    "© Mapterhorn" link counted as a small target (inline links are exempt in WCAG 2.5.8).
+
+## 23 Dec 2026, round 9c: React Aria
+
+1. react-aria-components 1.23 under the place search (ComboBox), the choice chips (RadioGroup)
+   and the map-layer menu (MenuTrigger with single-selection Menu). The look stays ours.
+2. The place list hangs inside the search (portal container) and is placed by CSS, so it moves
+   with the phone sheet when the field takes focus; React Aria's own placement was left behind.
+   Enter with nothing highlighted still takes the top suggestion.
+3. Keyboard checked: arrows through places, Enter picks; Enter opens the layer menu, arrows and
+   Enter pick a layer; arrows move between chips. site_check 69/80 with no faults; 34 stories 0 faults.

@@ -12,20 +12,21 @@
 .near:hover { background: var(--sun-deep); }
 .near:disabled { opacity: .7; cursor: progress; }
 .find-wrap { margin: 18px 0 4px; }
-.drop { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 6px); max-height: min(360px, 50dvh); overflow: auto; overscroll-behavior: contain;
-  margin: 0; padding: 6px; list-style: none; background: var(--surface); border: var(--border) solid var(--ink); border-radius: 16px; box-shadow: var(--lift); }
-.drop li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 6px 10px; border-radius: var(--radius-s); cursor: pointer; }
-.drop li[aria-selected=true] { background: var(--subtle); }
+/* placed by CSS, not by React Aria: it hangs straight from the pill, which is its containing block */
+.drop { left: 0 !important; top: 100% !important; max-height: min(360px, 50dvh) !important; overflow: auto; overscroll-behavior: contain; box-sizing: border-box;
+  padding: 8px 6px 6px; background: var(--surface); border: var(--border) solid var(--ink); border-top: 0; border-radius: 0 0 20px 20px;
+  box-shadow: 0 14px 22px rgb(30 43 34 / .16); margin-top: -1.5px; outline: none; font-family: var(--font); color: var(--ink); }
+.drop-list { outline: none; }
+.drop .react-aria-ListBoxItem { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 6px 10px;
+  border-radius: var(--radius-s); cursor: pointer; outline: none; }
+.drop .react-aria-ListBoxItem[data-focused], .drop .react-aria-ListBoxItem[data-hovered] { background: var(--subtle); }
+.drop .react-aria-ListBoxItem[data-focus-visible] { outline: 3px solid var(--sun); outline-offset: -3px; }
 .drop .pl { display: grid; min-width: 0; }
 .drop .pl b { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .drop .pl small { color: var(--mute); font-size: var(--t-label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .drop .st { flex: none; padding: 3px 10px; border-radius: var(--pill); background: var(--subtle); color: var(--ink2); font-size: var(--t-label); font-weight: 650; font-variant-numeric: tabular-nums; }
 .drop .st.has { background: var(--sun); color: var(--ink); }
-.drop .msg { cursor: default; color: var(--ink2); font-size: var(--t-small); }
-/* the place list hangs from the search box as one shape: shared outline and shadow, a soft divider */
-.find-wrap.open .find { border-radius: 27px 27px 0 0; border-bottom-color: transparent; box-shadow: none; position: relative; z-index: 6; }
+.drop .msg { margin: 0; padding: 12px 10px; color: var(--ink2); font-size: var(--t-small); }
+/* the place list hangs from the search pill as one shape: shared outline and shadow, a soft divider */
+.find-wrap.open .find { border-radius: 27px 27px 0 0; border-bottom-color: transparent; box-shadow: 0 6px 18px rgb(30 43 34 / .12); position: relative; }
 .find-wrap.open .find::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: -1px; height: 1px; background: var(--line); }
-.find-wrap.open .drop { top: 100%; margin-top: -1.5px; border-top: 0; border-radius: 0 0 20px 20px; padding-top: 8px; }
-.find-wrap.open { filter: drop-shadow(0 10px 18px rgba(30, 43, 34, .14)); }
-.find-wrap.open .drop { box-shadow: none; }
-.find-wrap.open { z-index: 6; }
