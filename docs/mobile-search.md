@@ -140,3 +140,14 @@ the starts near the point (progress.fellBack), whose startKm is the distance fro
 An exact recipe ends in `_e`; links without it are area searches as before.
 London, 12 tries at 5–10 / 10–20 / 20–30 km, exact: Box Hill 10/7/5, Leith Hill 11/5/8,
 Dorking centre 8/5/5, Henley and Sevenoaks 0 (so they fall back).
+
+## Look-alike loops (23 Dec)
+
+findLoops drops a loop when more than 40% (SIMILAR) of the shorter one runs on or within about
+40 m of the other's paths, keeping the better score; a better look-alike is sent with
+`replaces` so the screen can swap it in. Only different loops count towards `want`, so the
+search keeps trying. Ashdown Forest, 10-20 km, 49 tries: 9 loops, 4 replaced by better twins,
+1 dropped, 5 different ones shown. Steering later tries towards new directions (golden-angle
+headings per start) was tried and dropped: over 4 places x 2 lengths x 48 tries it gave fewer
+loops (89 vs 111) and fewer different ones (35 vs 41). The builds keep their own stricter rule
+(select.py: 25% of shared 50 m cells).
