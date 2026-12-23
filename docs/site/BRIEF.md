@@ -28,6 +28,11 @@ the URL says which (`/?loop=london-3`; old `/london/#loop-3` links redirect ther
 like the old loop pages' cards (relief preview, sun climbing tag) and lead with the hill area,
 not the start's name. The paved share is not shown on cards: it is always low, so it doesn't
 tell loops apart. The logo is type only, nothing outdoorsy: "Too" with "Flat" squashed flat.
+Starts show as signs, not words: P for a car park, a train for a station.
+
+Arwin, 23 Dec 2026: more cities are welcome again, bigger cities in fairly flat country, since
+that is where the audience lives. Another thread generates them; the site has to hold up with
+several cities and many more loops (the map, the list and the area buttons).
 
 ## Principles
 
@@ -66,12 +71,11 @@ tell loops apart. The logo is type only, nothing outdoorsy: "Too" with "Flat" sq
 
 ## Off limits unless Arwin says otherwise
 
-1. New cities or areas (Arwin, 5 Dec 2026: improve the site instead).
-2. Changing the route search or scoring as part of site work.
-3. Changing the wordmark again (Arwin asked for the type-only one on 23 Dec).
-4. A backend or server-side search.
-5. Tracking or analytics that would need a cookie banner.
-6. Committing the Mapbox token. It lives in the `HILLHIKE_MAPBOX_TOKEN` env var on Render.
+1. Changing the route search or scoring as part of site work.
+2. Changing the wordmark again (Arwin asked for the type-only one on 23 Dec).
+3. A backend or server-side search.
+4. Tracking or analytics that would need a cookie banner.
+5. Committing the Mapbox token. It lives in the `HILLHIKE_MAPBOX_TOKEN` env var on Render.
 
 ## How changes ship
 

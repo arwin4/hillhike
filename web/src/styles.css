@@ -19,7 +19,7 @@ a { color: inherit; }
 :where(a, button, [tabindex]):focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.app { position: relative; height: 100dvh; overflow: hidden; }
+.app { position: relative; height: 100dvh; overflow: clip; } /* clip: nothing may scroll the page itself */
 .app > .map { position: absolute; inset: 0; background: var(--paper); } /* beats .maplibregl-map's position: relative */
 
 .bar { position: absolute; z-index: 3; top: 12px; left: 12px; display: flex; gap: 8px; pointer-events: none; }
@@ -30,17 +30,23 @@ a { color: inherit; }
 .logo .flat { display: inline-block; margin: 0 .95em 0 .2em; letter-spacing: -.01em; transform: scale(1.38, .6); transform-origin: 0 78%; }
 
 /* the panel: a floating card on wide screens, a bottom sheet on phones */
-.panel { position: absolute; z-index: 2; top: 68px; left: 12px; bottom: 12px; width: 420px; display: flex; flex-direction: column;
+/* on wide screens the card is as tall as its content, up to the window */
+.panel { position: absolute; z-index: 2; top: 68px; left: 12px; max-height: calc(100dvh - 80px); width: 420px; display: flex; flex-direction: column;
   background: var(--paper); border-radius: 20px; box-shadow: var(--lift), 0 0 0 1px var(--line); overflow: hidden; }
 .grip { display: none; }
-.scroll { overflow: auto; overscroll-behavior: contain; padding: 24px 22px 20px; }
-@media (max-width: 759px) {
+.scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 24px 22px 20px; }
+/* phones, by width or a portrait touch screen (see SHEET_QUERY in data.ts) */
+@media (max-width: 759px), (pointer: coarse) and (orientation: portrait) {
   .bar { top: max(10px, env(safe-area-inset-top)); left: 10px; }
-  .panel { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 52dvh; border-radius: 20px 20px 0 0;
+  /* the sheet is full height and slides: full, half (52dvh showing) or closed (just the tab) */
+  .panel { top: calc(64px + env(safe-area-inset-top)); left: 0; right: 0; bottom: 0; width: auto; max-height: none; border-radius: 20px 20px 0 0;
     transition: translate 300ms ease-out; }
   @media (prefers-reduced-motion: no-preference) {
     .panel { transition: translate 360ms linear(0, .5 18%, 1.03 40%, .99 60%, 1); }
   }
+  .panel.half { translate: 0 max(0px, calc(100% - 52dvh)); }
+  /* half open, the lower part of the sheet is off screen: let the list scroll clear of it */
+  .panel.half .scroll { padding-bottom: calc(48dvh - 64px - env(safe-area-inset-top) + 20px); }
   .panel.closed { translate: 0 calc(100% - 52px - env(safe-area-inset-bottom)); }
   /* touch-action: none, or the browser takes the drag for scrolling and the tab never moves */
   .grip { display: grid; place-items: center; flex: none; width: 100%; height: 44px; margin: 0; border: 0; background: none;
@@ -92,7 +98,9 @@ h1 { margin: 0; font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.5rem); line-height: 1
   background: var(--sun); font-weight: 750; font-size: 15px; font-variant-numeric: tabular-nums;
   clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 50%, 100% 100%, 0 100%); }
 .name { font-size: 19px; line-height: 1.15; font-weight: 750; letter-spacing: -.015em; }
+.meta, .lede.start { display: flex; align-items: center; gap: 8px; }
 .meta { color: var(--ink2); font-size: 14px; }
+.sicon { flex: none; display: block; }
 .nums { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 15px; font-variant-numeric: tabular-nums; }
 .nums b { font-weight: 650; }
 
@@ -123,4 +131,8 @@ h1 { margin: 0; font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.5rem); line-height: 1
 .maplibregl-ctrl-attrib-button { width: 44px !important; height: 44px !important; background-position: center !important; }
 .maplibregl-ctrl-attrib.maplibregl-compact { min-height: 44px; }
 .maplibregl-ctrl-attrib { font: 11px/1.4 var(--font); }
-@media (max-width: 759px) { .maplibregl-ctrl-top-right { display: none; } } /* pinch and two-finger tilt do the same */
+/* the credits and their 44 px button; .app makes these beat maplibre-gl.css, which loads later */
+.app .maplibregl-ctrl-attrib.maplibregl-compact { min-height: 44px; min-width: 44px; border-radius: 22px; }
+.app .maplibregl-ctrl-attrib.maplibregl-compact-show { display: flex; align-items: center; padding: 4px 50px 4px 14px; }
+.app .maplibregl-ctrl-attrib-button { top: 0; right: 0; background-repeat: no-repeat; border-radius: 22px; }
+@media (max-width: 759px), (pointer: coarse) and (orientation: portrait) { .maplibregl-ctrl-top-right { display: none; } } /* pinch and two-finger tilt do the same */
