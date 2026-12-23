@@ -9,7 +9,7 @@ type Story = StoryObj<typeof meta>;
 function Live({ disabled }: { disabled?: boolean }) {
   const [v, setV] = useState<'short' | 'mid' | 'long'>('mid');
   return <Choice name="len" legend="Length" value={v} disabled={disabled} onChange={setV}
-    options={[['short', 'Short · 5–10 km'], ['mid', 'Medium · 10–20 km'], ['long', 'Long · 20–30 km']]} />;
+    options={[['short', '5–10'], ['mid', '10–20'], ['long', '20–30']]} />;
 }
 export const Length: Story = { args: {} as never, render: () => <Live /> };
 export const Disabled: Story = { args: {} as never, render: () => <Live disabled /> };

@@ -1,0 +1,6 @@
+.gen-icon { flex: none; }
+.gen-icon .todo { stroke-dasharray: .01 3.3; }
+@media (prefers-reduced-motion: no-preference) {
+  .gen-icon.live .todo { stroke-dasharray: 20 20; animation: gen-draw 1.6s cubic-bezier(.4, 0, .2, 1) infinite; }
+}
+@keyframes gen-draw { from { stroke-dashoffset: 20; } 70%, to { stroke-dashoffset: 0; } }

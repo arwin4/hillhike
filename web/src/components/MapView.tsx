@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Map as MlMap, Marker, NavigationControl, setWorkerUrl, type StyleSpecification, type GeoJSONSource, type Point } from 'maplibre-gl';
+import { Map as MlMap, Marker, NavigationControl, setWorkerUrl, type ExpressionSpecification, type StyleSpecification, type GeoJSONSource, type Point } from 'maplibre-gl';
 // the map's worker is bundled as its own file; MapLibre would otherwise look for it beside the bundle
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -12,9 +12,9 @@ import { isSheet, nearestArea, type Area, type Loop, type LoopDetail, type LngLa
 declare const __MAPBOX_TOKEN__: string;
 setWorkerUrl(workerUrl);
 
-export type Layer = 'map' | 'satellite' | 'steep';
+export type Layer = 'map' | 'satellite';
 export const hasSatellite = !!__MAPBOX_TOKEN__;
-export const STEEP_ZOOM = 12;
+export const STEEP_ZOOM = 11; // an opened loop's view; coarser than this, a pixel spans too much ground
 
 // Elevation for relief, 3D terrain and steepness: Mapterhorn (open, no key; Arwin, 23 Dec 2026),
 // national laser data where there is some, Copernicus GLO-30 elsewhere. Mapbox outdoors is the
@@ -58,11 +58,17 @@ function baseStyle(): StyleSpecification {
     'hillshade-method': 'igor', 'hillshade-exaggeration': token ? 0.25 : 0.55,
     'hillshade-shadow-color': '#1E2B22', 'hillshade-highlight-color': '#FFFFFF', 'hillshade-accent-color': '#1E2B22',
   } });
-  // steepness over the map, from zoom 12: further out a tile pixel spans too much ground to show a
+  // steepness over the map, from zoom 11: further out a tile pixel spans too much ground to show a
   // slope, and a tile spans too much to say whether all of it has laser data
   sources.slope = { type: 'raster', tiles: ['slope://{z}/{x}/{y}'], tileSize: 512, minzoom: STEEP_ZOOM, maxzoom: 14 };
-  layers.push({ id: 'slope', type: 'raster', source: 'slope', minzoom: STEEP_ZOOM, layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.5, 'raster-resampling': 'nearest' } });
+  layers.push({ id: 'slope', type: 'raster', source: 'slope', minzoom: STEEP_ZOOM, layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.5, 'raster-resampling': 'linear' } });
   return { version: 8, sources, layers };
+}
+
+// a route drawn up to `p` (0–1) of its length
+function trailGradient(p: number, color: string) {
+  const at = Math.min(0.999, Math.max(0.001, p));
+  return ['step', ['line-progress'], color, at, 'rgba(0, 0, 0, 0)'] as ExpressionSpecification;
 }
 
 // keep the loop clear of the panel: beside it on wide screens, above the bottom sheet on phones
@@ -107,9 +113,15 @@ interface Props {
   pin?: LngLat | null;
   onPin?: (p: LngLat) => void;
   layer?: Layer;
+  steep?: boolean;
+  /** bumped to bring the opened loop back into view and ping its start */
+  ping?: number;
+  /** while loops are being made: the ones found so far, drawn as trails, and where the search is */
+  trails?: LngLat[][] | null;
+  seeking?: LngLat | null;
 }
 
-export default function MapView({ areas, loops, selected, detail, hovered, me, focus, sheet, onSelect, onHover, onView, pin, onPin, layer = 'map' }: Props) {
+export default function MapView({ areas, loops, selected, detail, hovered, me, focus, sheet, onSelect, onHover, onView, pin, onPin, layer = 'map', steep = false, ping = 0, trails = null, seeking = null }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
   const ready = useRef(false);
@@ -132,6 +144,15 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
       map.addSource('picked', { type: 'geojson', data: empty });
       map.addSource('me', { type: 'geojson', data: empty });
       map.addSource('picked-start', { type: 'geojson', data: empty });
+      // loops being made: earlier ones as faint trails, the newest drawing itself along its route
+      map.addSource('trail-old', { type: 'geojson', data: empty });
+      map.addSource('trail-new', { type: 'geojson', data: empty, lineMetrics: true });
+      map.addLayer({ id: 'trail-old', type: 'line', source: 'trail-old', layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#1E2B22', 'line-width': 2.5, 'line-opacity': 0.35 } });
+      map.addLayer({ id: 'trail-new-case', type: 'line', source: 'trail-new', layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#FFFFFF', 'line-width': 7, 'line-gradient': trailGradient(0, '#FFFFFF') } });
+      map.addLayer({ id: 'trail-new', type: 'line', source: 'trail-new', layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#A65F12', 'line-width': 3.5, 'line-gradient': trailGradient(0, '#A65F12') } });
       map.addLayer({ id: 'loops-case', type: 'line', source: 'loops', layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: { 'line-color': '#FFFFFF', 'line-opacity': 0.85, 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 2.5, 13, 6] } });
       map.addLayer({ id: 'loops', type: 'line', source: 'loops', layout: { 'line-join': 'round', 'line-cap': 'round' },
@@ -220,7 +241,8 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
   }), [loops]);
 
   useEffect(() => whenReady(m => {
-    loops.forEach(l => m.setFeatureState({ source: 'loops', id: l.id }, { dim: !!selected && l.id !== selected.id }));
+    // other loops step back for an opened one, and while new ones are being made
+    loops.forEach(l => m.setFeatureState({ source: 'loops', id: l.id }, { dim: (!!selected && l.id !== selected.id) || !!seeking }));
     const line = detail?.line ?? selected?.line;
     (m.getSource('picked') as GeoJSONSource).setData(line && selected
       ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } } : empty);
@@ -229,10 +251,10 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
     // 3D terrain only for an opened loop: draped over terrain, the map's tiles render softer, so
     // browsing stays flat and sharp (Arwin, 23 Dec: "a little low dpi")
     const want = !!selected;
-    if (want !== !!m.getTerrain()) m.setTerrain(want ? { source: 'dem', exaggeration: 1.35 } : null);
+    if (want !== !!m.getTerrain()) m.setTerrain(want ? { source: 'dem', exaggeration: 1.8 } /* was 1.35: low hills like Groesbeek read as flat (Arwin, 23 Dec) */ : null);
     if (selected) fitLoop(m, selected);
     else if (m.getPitch() > 0) m.easeTo({ pitch: 0, bearing: 0, duration: 600 });
-  }), [selected, detail, loops]);
+  }), [selected, detail, loops, !!seeking]);
 
   // on a phone, moving the sheet gives the loop the whole screen; refit once it has moved
   const firstSheet = useRef(true);
@@ -270,12 +292,60 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
     const sat = layer === 'satellite' && !!m.getLayer('satellite');
     if (m.getLayer('satellite')) m.setLayoutProperty('satellite', 'visibility', sat ? 'visible' : 'none');
     if (m.getLayer('mapbox')) m.setLayoutProperty('mapbox', 'visibility', sat ? 'none' : 'visible'); // so only the imagery's credits show
-    m.setLayoutProperty('slope', 'visibility', layer === 'steep' ? 'visible' : 'none');
+    m.setLayoutProperty('slope', 'visibility', steep ? 'visible' : 'none');
     m.setLayoutProperty('shade', 'visibility', sat ? 'none' : 'visible');
     m.setPaintProperty('loops-case', 'line-color', sat ? '#1E2B22' : '#FFFFFF');
     m.setPaintProperty('loops', 'line-color', sat ? ['case', ['boolean', ['feature-state', 'hover'], false], '#E9A23B', '#FFFFFF']
       : ['case', ['boolean', ['feature-state', 'hover'], false], '#A65F12', '#1E2B22']);
-  }), [layer]);
+  }), [layer, steep]);
+
+  // each loop the search keeps draws itself along its route, then steps back as a faint trail
+  const drawn = useRef(0);
+  useEffect(() => whenReady(m => {
+    const lines = trails ?? [];
+    const old = lines.length > 1 ? lines.slice(0, -1) : [];
+    const fc = (ls: LngLat[][]) => ({ type: 'FeatureCollection' as const, features: ls.map(c => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: c } })) });
+    (m.getSource('trail-old') as GeoJSONSource).setData(fc(old));
+    (m.getSource('trail-new') as GeoJSONSource).setData(fc(lines.slice(-1)));
+    if (lines.length <= drawn.current) { drawn.current = lines.length; return; }
+    drawn.current = lines.length;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches, t0 = performance.now(), ms = 1400;
+    let raf = 0;
+    const step = (t: number) => {
+      const p = still ? 1 : Math.min(1, (t - t0) / ms), e = 1 - (1 - p) ** 3;
+      m.setPaintProperty('trail-new', 'line-gradient', trailGradient(e, '#A65F12'));
+      m.setPaintProperty('trail-new-case', 'line-gradient', trailGradient(e, '#FFFFFF'));
+      if (p < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }), [trails?.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // where the search is looking: a soft pulse at the start (still when motion is reduced)
+  const seek = useRef<Marker | null>(null);
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m) return;
+    if (!seeking) { seek.current?.remove(); seek.current = null; return; }
+    if (!seek.current) {
+      const el = document.createElement('div');
+      el.className = 'seek';
+      el.append(document.createElement('i'), document.createElement('i'));
+      seek.current = new Marker({ element: el }).setLngLat(seeking).addTo(m);
+    } else seek.current.setLngLat(seeking);
+  }, [seeking?.[0], seeking?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!ping || !selected) return;
+    whenReady(m => {
+      fitLoop(m, selected);
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const el = document.createElement('div');
+      el.className = 'ping';
+      const mk = new Marker({ element: el }).setLngLat(selected.start).addTo(m);
+      setTimeout(() => mk.remove(), 2200);
+    });
+  }, [ping]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const marker = useRef<Marker | null>(null);
   useEffect(() => {

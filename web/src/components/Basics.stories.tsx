@@ -28,8 +28,8 @@ export const Buttons: Story = {
       <a className="btn primary wide" href="#top">Download GPX</a>
       <button type="button" className="btn">Directions to start</button>
       <button type="button" className="btn">Share</button>
-      <button type="button" className="btn wide make">Make new loops</button>
-      <button type="button" className="btn wide make" disabled>Make loops (disabled)</button>
+      <button type="button" className="btn wide make">Generate your own hikes</button>
+      <button type="button" className="btn wide make" disabled>Generate hikes (disabled)</button>
     </div>
   ),
 };

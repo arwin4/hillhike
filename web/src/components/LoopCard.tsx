@@ -6,9 +6,9 @@ import type { FoundLoop } from '../search';
 import type { Loop, Relief } from '../data';
 import './LoopCard.css';
 
-export default function LoopCard({ l, d, relief, hot, onPick, onHover }: { l: Loop; d: number | null; relief?: Relief; hot: boolean; onPick: (id: string) => void; onHover: (id: string | null) => void }) {
+export default function LoopCard({ l, d, relief, hot, onPick, onHover, style }: { l: Loop; d: number | null; relief?: Relief; hot: boolean; onPick: (id: string) => void; onHover: (id: string | null) => void; style?: React.CSSProperties }) {
   return (
-    <li>
+    <li style={style}>
       <button type="button" className={`card${hot ? ' hot' : ''}`} onClick={() => onPick(l.id)}
         onMouseEnter={() => onHover(l.id)} onMouseLeave={() => onHover(null)} onFocus={() => onHover(l.id)} onBlur={() => onHover(null)}>
         <span className="pvbox"><Preview loop={l} relief={relief} /><span className="tag">↑ {fmtUp(l.gain)}</span></span>

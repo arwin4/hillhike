@@ -20,3 +20,11 @@
   .layers { top: max(10px, env(safe-area-inset-top)); }
 }
 .legend-off { margin: 0; font-size: var(--t-small); color: var(--ink); }
+.layers-menu .react-aria-MenuItem { justify-content: space-between; gap: 12px; }
+.layers-menu .tick { font-weight: 800; }
+.layers-menu .react-aria-Separator { height: 1px; margin: 6px 4px; background: var(--line); border: 0; }
+/* the button shows a sun dot while the overlay is on */
+.layers-btn.on { position: relative; }
+.layers-btn.on::after { content: ""; position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--sun); box-shadow: 0 0 0 1.5px var(--ink); }
+.layers-menu .react-aria-MenuItem[data-selection-mode=multiple][data-selected] { background: none; color: var(--ink); }
+.layers-menu .react-aria-MenuItem[data-selection-mode=multiple][data-selected][data-focused] { background: var(--subtle); }

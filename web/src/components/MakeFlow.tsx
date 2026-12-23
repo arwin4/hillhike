@@ -1,7 +1,8 @@
 import LoopCard from './LoopCard';
+import GenIcon from './GenIcon';
 import { Hint, Warning } from './Note';
 import Choice from './Choice';
-import { fmtAtLeast, roundDist, unitDist, useUnits } from '../units';
+import { fmtAtLeast, roundDist, unitDist, unitUp, useUnits } from '../units';
 import { SPEC_KM, type Here, type Spec } from '../model';
 import type { FoundLoop, Progress } from '../search';
 import type { Index } from '../data';
@@ -12,7 +13,7 @@ import './MakeFlow.css';
 export default function MakeFlow({ origin, makeState, spec, onSpec, making, found, reliefs, hovered, onPick, onHover, onMake, onStop, onAgain, onBack, onShowWhere, pinLabel }: {
   pinLabel?: string | null;
   origin: Here | null; makeState: 'wait' | 'ok' | 'outside'; spec: Spec; onSpec: (s: Spec) => void;
-  making: (Progress & { from: string; kept: number }) | null; found: FoundLoop[]; reliefs?: Index['reliefs'];
+  making: (Progress & { from: string; kept: number; max: number }) | null; found: FoundLoop[]; reliefs?: Index['reliefs'];
   hovered: string | null; onPick: (id: string) => void; onHover: (id: string | null) => void;
   onMake: () => void; onStop: () => void; onAgain: () => void; onBack: () => void; onShowWhere?: () => void;
 }) {
@@ -21,7 +22,9 @@ export default function MakeFlow({ origin, makeState, spec, onSpec, making, foun
   const choice = <K extends keyof Spec>(k: K, opts: [Spec[K], string][], legend: string) => (
     <Choice<Spec[K]> name={k} legend={legend} value={spec[k]} options={opts} disabled={!!making} onChange={v => onSpec({ ...spec, [k]: v })} />
   );
-  const km = (k: Spec['len']) => `${roundDist(SPEC_KM[k][0])}–${roundDist(SPEC_KM[k][1])} ${unitDist()}`;
+  const km = (k: Spec['len']) => `${roundDist(SPEC_KM[k][0])}–${roundDist(SPEC_KM[k][1])}`;
+  const startLabel = origin ? (origin.mine ? 'Near you' : origin.label.startsWith('the map') ? 'Map centre' : origin.label) : 'Map centre';
+  const rate = (m: number) => fmtAtLeast(m).split(' ')[0]; // "30+" or "160+": the unit is in the row's label
   const r = making?.rejected;
   const why = !r ? '' : r.paved > 0 && r.paved >= Math.max(r.length, r.reuse) ? 'No loop with under 10% tarmac from here. Try a spot nearer the hills.'
     : spec.climb && making && making.found > made.length ? 'Loops from here are flatter than that. Try less climbing or a spot nearer the hills.'
@@ -29,20 +32,39 @@ export default function MakeFlow({ origin, makeState, spec, onSpec, making, foun
   return (
     <article className="flow">
       <button type="button" className="back" onClick={onBack}>← All loops</button>
-      <h1>Make new loops</h1>
-      {choice('exact', [[false, origin ? `Around ${origin.mine ? 'you' : origin.label}` : 'Around here'], [true, 'Exact spot']], 'Start')}
+      <h1>Generate your own hikes</h1>
+      {/* while making and after, the choices fold into one line, so the map gets the room */}
+      {making && <p className="spec-line">{spec.exact ? 'Exact spot' : startLabel} · {km(spec.len)} {unitDist()} · {spec.climb ? `${rate(Number(spec.climb))} ${unitUp()} per ${unitDist()}` : 'any climbing'}</p>}
+      {!making && <>
+      {choice('exact', [[false, startLabel], [true, 'Exact spot']], 'Start')}
       {spec.exact && <Hint id="make-pin">{pinLabel ? <>Start near <b>{pinLabel}</b></> : 'Tap or drag the pin on the map.'}</Hint>}
       {makeState === 'outside' && <p className="note small where" id="make-where">Not here yet: only inside the shaded area.
         {onShowWhere && <button type="button" className="linkish" onClick={onShowWhere}>Show where</button>}</p>}
-      {choice('len', [['short', `Short · ${km('short')}`], ['mid', `Medium · ${km('mid')}`], ['long', `Long · ${km('long')}`]], 'Length')}
-      {choice('climb', [['', 'Any'], ['30', fmtAtLeast(30)], ['40', fmtAtLeast(40)]], 'Climbing')}
-      {!making && <button type="button" className="btn primary wide" onClick={onMake} disabled={makeState !== 'ok'} aria-describedby={makeState === 'outside' ? 'make-where' : undefined}>Make loops</button>}
-      {making && <>
-        <h2 className="listhead making" aria-live="polite">{making.done ? `${made.length} new loop${made.length === 1 ? '' : 's'}` : `Making loops… ${made.length} so far`}
-          {making.done ? <button type="button" className="clear" onClick={onAgain}>Change</button> : <button type="button" className="clear" onClick={onStop}>Stop</button>}</h2>
-        {making.fellBack && <Hint live>Nothing from that exact spot. These start nearby.</Hint>}
-        {making.done && !made.length && <Warning>{why}</Warning>}
-        {!!made.length && <ol className="loops">{made.map(l => <LoopCard key={l.id} l={l} d={null} relief={l.relief ? reliefs?.[l.relief] : undefined} hot={hovered === l.id} onPick={onPick} onHover={onHover} />)}</ol>}
+      {choice('len', [['short', km('short')], ['mid', km('mid')], ['long', km('long')]], `Length, ${unitDist()}`)}
+      {choice('climb', [['', 'Any'], ['30', rate(30)], ['40', rate(40)]], `Climbing, ${unitUp()} per ${unitDist()}`)}
+      <button type="button" className="btn primary wide" onClick={onMake} disabled={makeState !== 'ok'} aria-describedby={makeState === 'outside' ? 'make-where' : undefined}>Generate hikes</button>
+      </>}
+      {making && !making.done && (
+        <section className="seeking" aria-labelledby="seek-head">
+          <h2 className="listhead making" id="seek-head"><span className="seek-title"><GenIcon live />Generating</span>
+            <button type="button" className="clear" onClick={onStop}>Stop</button></h2>
+          {/* one pip per loop wanted; each fills as the search keeps a loop. The bar is the tries. */}
+          <ol className="pips" aria-label={`${making.kept} of 5 loops found`}>
+            {[0, 1, 2, 3, 4].map(i => <li key={i} className={i < making.kept ? 'on' : ''} />)}
+          </ol>
+          <div className="seek-bar" role="progressbar" aria-label="Routes tried" aria-valuemin={0} aria-valuemax={making.max} aria-valuenow={Math.min(making.tried, making.max)}>
+            <i style={{ inlineSize: `${Math.max(4, Math.min(100, (100 * making.tried) / making.max))}%` }} />
+          </div>
+          <Hint live>{making.kept ? `${making.kept} loop${making.kept === 1 ? '' : 's'} so far` : 'Trying routes'} · {making.tried} tried</Hint>
+          {making.fellBack && <Hint live>Nothing from that exact spot. Trying starts nearby.</Hint>}
+        </section>
+      )}
+      {making?.done && <>
+        <h2 className="listhead making" aria-live="polite">{`${made.length} new hike${made.length === 1 ? '' : 's'}`}
+          <button type="button" className="clear" onClick={onAgain}>Change</button></h2>
+        {making.fellBack && !!made.length && <Hint>Nothing from that exact spot. These start nearby.</Hint>}
+        {!made.length && <Warning>{why}</Warning>}
+        {!!made.length && <ol className="loops arrive">{made.map((l, i) => <LoopCard key={l.id} l={l} d={null} relief={l.relief ? reliefs?.[l.relief] : undefined} hot={hovered === l.id} onPick={onPick} onHover={onHover} style={{ '--i': i } as React.CSSProperties} />)}</ol>}
       </>}
     </article>
   );

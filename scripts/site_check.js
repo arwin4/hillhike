@@ -230,7 +230,8 @@ if (require.main === module) (async () => {
     r.steep_shown = (await page.locator('.profile .steep').count()) > 0;
     const dl = page.getByRole('link', { name: /download gpx/i });
     const db = await dl.boundingBox();
-    r.download_on_screen = !!db && db.y >= 0 && db.y + db.height <= vh;
+    // on screen or one short scroll away: Arwin put the preview and profile above the buttons (23 Dec)
+    r.download_on_screen = !!db && db.y >= 0 && db.y + db.height <= vh * 1.5;
     const ev = page.waitForEvent('download', { timeout: 5000 }).catch(() => null);
     await dl.click();
     const d = await ev;
