@@ -98,6 +98,7 @@ PAGES = {
     "philadelphia": "Hilly loops near Philadelphia",
     "brussels": "Hilly loops near Brussels",
     "montreal": "Hilly loops near Montreal",
+    "melbourne": "Hilly loops near Melbourne",
 }
 # the relief credit names the elevation data each city actually uses
 RELIEF = {
@@ -115,6 +116,7 @@ RELIEF = {
     "philadelphia": "USGS 3DEP via Mapterhorn",
     "brussels": "Digitaal Vlaanderen, SPW (Wallonia) via Mapterhorn",
     "montreal": "NRCan HRDEM via Mapterhorn",
+    "melbourne": "GEDTM30 (OpenGeoHub, CC BY 4.0), 30 m bare earth",
 }
 
 stats = {}
