@@ -23,13 +23,19 @@ palettes are built. One warm neutral ground, one near-black ink, one loud accent
 and pale tints for surfaces. Maps should look great and give a real sense of what the hike is
 like. The home page is a big map that asks "Let's find a hilly hike near you".
 
+Arwin, 23 Dec 2026: no separate page per loop or area; a picked loop opens on the big map and
+the URL says which (`/?loop=london-3`; old `/london/#loop-3` links redirect there). Cards look
+like the old loop pages' cards (relief preview, sun climbing tag) and lead with the hill area,
+not the start's name. The paved share is not shown on cards: it is always low, so it doesn't
+tell loops apart. The logo is type only, nothing outdoorsy: "Too" with "Flat" squashed flat.
+
 ## Principles
 
 1. **Phone first.** Every screen is designed at 390 × 844 first, then widened.
 2. **Routes before chrome.** The first route is visible without scrolling on a phone.
    Explanations, credits and filters fold away until asked for.
 3. **The map and the list are one thing.** Tapping either selects the same loop in both.
-4. **Numbers are the content.** Length, climbing and paved share are large, aligned and
+4. **Numbers are the content.** Length, climbing and climbing per km are large, aligned and
    tabular; labels are small.
 5. **Ink and sun.** Warm paper ground #F4F1E9, white surfaces, ink #1E2B22, sun #E9A23B for the
    one primary action per screen and the climbing tags, sun ink #93520F for small text accents.
@@ -37,8 +43,8 @@ like. The home page is a big map that asks "Let's find a hilly hike near you".
    clay #F2D8C2. Pill buttons with an ink outline and a hard offset shadow on hover; cards 14 px.
    Type: Bricolage Grotesque (SIL Open Font License, so commercial use is fine), tight and heavy
    for headlines, uppercase tracked labels for small headings.
-6. **Works anywhere.** The loop pages stay one self-contained file per area that works offline
-   and in sandboxed viewers (CLAUDE.md). The map app may use online tiles, but never depends on a
+6. **Works anywhere.** Each area still gets one self-contained page that works offline and in
+   sandboxed viewers (CLAUDE.md), at `/<area>/offline.html`; `/<area>/` redirects to the app. The map app may use online tiles, but never depends on a
    paid service: without the Mapbox token it draws its own relief from open terrain tiles.
 7. **Accessible by default.** WCAG 2.1 AA contrast, 44 px touch targets, keyboard reachable,
    visible focus, no information carried by colour alone.
@@ -62,7 +68,7 @@ like. The home page is a big map that asks "Let's find a hilly hike near you".
 
 1. New cities or areas (Arwin, 5 Dec 2026: improve the site instead).
 2. Changing the route search or scoring as part of site work.
-3. Swapping the wordmark.
+3. Changing the wordmark again (Arwin asked for the type-only one on 23 Dec).
 4. A backend or server-side search.
 5. Tracking or analytics that would need a cookie banner.
 6. Committing the Mapbox token. It lives in the `HILLHIKE_MAPBOX_TOKEN` env var on Render.

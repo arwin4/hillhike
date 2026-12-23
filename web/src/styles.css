@@ -23,9 +23,11 @@ a { color: inherit; }
 .app > .map { position: absolute; inset: 0; background: var(--paper); } /* beats .maplibregl-map's position: relative */
 
 .bar { position: absolute; z-index: 3; top: 12px; left: 12px; display: flex; gap: 8px; pointer-events: none; }
-.brand { pointer-events: auto; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px 0 12px;
-  border-radius: var(--pill); background: var(--surface); box-shadow: var(--shadow), 0 0 0 1px var(--line);
-  font-weight: 750; font-size: 18px; letter-spacing: -.01em; text-decoration: none; }
+.brand { pointer-events: auto; display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px;
+  border-radius: var(--pill); background: var(--surface); box-shadow: var(--shadow), 0 0 0 1px var(--line); text-decoration: none; }
+/* the wordmark: "Flat" squashed flat; the margin makes room, since a transform takes none */
+.logo { font-size: 20px; line-height: 1; font-weight: 800; letter-spacing: -.03em; white-space: nowrap; }
+.logo .flat { display: inline-block; margin: 0 .95em 0 .2em; letter-spacing: -.01em; transform: scale(1.38, .6); transform-origin: 0 78%; }
 
 /* the panel: a floating card on wide screens, a bottom sheet on phones */
 .panel { position: absolute; z-index: 2; top: 68px; left: 12px; bottom: 12px; width: 420px; display: flex; flex-direction: column;
@@ -39,8 +41,10 @@ a { color: inherit; }
   @media (prefers-reduced-motion: no-preference) {
     .panel { transition: translate 360ms linear(0, .5 18%, 1.03 40%, .99 60%, 1); }
   }
-  .panel.closed { translate: 0 calc(100% - 52px); }
-  .grip { display: grid; place-items: center; flex: none; height: 44px; margin: 0; border: 0; background: none; cursor: pointer; }
+  .panel.closed { translate: 0 calc(100% - 52px - env(safe-area-inset-bottom)); }
+  /* touch-action: none, or the browser takes the drag for scrolling and the tab never moves */
+  .grip { display: grid; place-items: center; flex: none; width: 100%; height: 44px; margin: 0; border: 0; background: none;
+    cursor: grab; touch-action: none; user-select: none; }
   .grip span[aria-hidden] { width: 44px; height: 5px; border-radius: 3px; background: var(--edge); }
   .scroll { padding: 0 18px calc(20px + env(safe-area-inset-bottom)); }
 }
@@ -68,16 +72,26 @@ h1 { margin: 0; font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.5rem); line-height: 1
 .listhead { margin: 22px 0 10px; font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }
 .loops { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 
-/* loop cards: a notched sun tag for the climb (the one loud number), then name and numbers */
-.card { position: relative; width: 100%; display: grid; gap: 2px; padding: 14px 16px 14px; text-align: left; cursor: pointer;
+/* loop cards, as on the old loop pages: a small relief map of the loop with a notched sun tag for
+   the climb (the one loud number), then the hill area and the numbers */
+.card { position: relative; width: 100%; display: grid; padding: 0; overflow: hidden; text-align: left; cursor: pointer;
   border: 1.5px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow);
   transition: box-shadow 150ms ease-out, border-color 150ms ease-out, translate 150ms ease-out; }
 .card:hover, .card.hot { border-color: var(--ink); box-shadow: 4px 4px 0 var(--ink); translate: -1px -1px; }
 .card:active { translate: 0 0; box-shadow: none; }
+.body { display: grid; gap: 2px; padding: 10px 16px 14px; }
+.pvbox { position: relative; display: block; aspect-ratio: 2.2; background: var(--moss); }
+.pv { display: block; width: 100%; height: 100%; }
+.pv .rc { fill: none; stroke: #fff; stroke-width: 6px; stroke-opacity: .85; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.pv .rl { fill: none; stroke: var(--ink); stroke-width: 2.6px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.card:hover .pv .rl, .card.hot .pv .rl { stroke: var(--sunink); }
+.pv .st { fill: var(--sun); stroke: var(--ink); }
+.pvbox .tag { position: absolute; left: 0; bottom: 12px; margin: 0; }
+.detail .tag { margin: 4px 0 12px; }
 .tag { justify-self: start; display: inline-flex; align-items: center; height: 28px; margin: 0 0 6px -16px; padding: 0 16px 0 14px;
   background: var(--sun); font-weight: 750; font-size: 15px; font-variant-numeric: tabular-nums;
   clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 50%, 100% 100%, 0 100%); }
-.name { font-size: 20px; line-height: 1.15; font-weight: 750; letter-spacing: -.015em; }
+.name { font-size: 19px; line-height: 1.15; font-weight: 750; letter-spacing: -.015em; }
 .meta { color: var(--ink2); font-size: 14px; }
 .nums { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 15px; font-variant-numeric: tabular-nums; }
 .nums b { font-weight: 650; }
@@ -88,7 +102,7 @@ h1 { margin: 0; font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.5rem); line-height: 1
 /* loop detail, after the flat detail screen in the design artifact */
 .back { min-height: 44px; margin: -8px 0 8px -10px; padding: 0 10px; border: 0; border-radius: var(--pill); background: none; font-weight: 650; cursor: pointer; }
 .back:hover { background: var(--subtle); }
-.stats { margin: 18px 0 0; display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 4px 12px;
+.stats { margin: 18px 0 0; display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 4px 12px;
   padding: 12px 0; border-block: 1.5px solid var(--ink); }
 .stats dt { font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--mute); }
 .stats dd { margin: 2px 0 0; font-size: 22px; line-height: 1.1; font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -.01em; white-space: nowrap; }

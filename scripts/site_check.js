@@ -1,7 +1,7 @@
-// Measures the hosted pages against docs/site/SCORECARD.md and saves screenshots.
+// Measures the site against docs/site/SCORECARD.md (version 3) and saves screenshots.
 // Usage: node scripts/site_check.js <base url, e.g. http://localhost:8000/> <out dir>
 // Needs Playwright; axe-core is used for the contrast and ARIA checks when it can be required.
-// Serve site/ over http (python3 -m http.server -d site) so the page behaves as on Render.
+// Serve site/ over http (python3 -m http.server -d site) so the pages behave as on Render.
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -9,145 +9,148 @@ let axeSource = null;
 try { axeSource = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8'); } catch {}
 
 const [, , base = 'http://localhost:8000/', out = 'site-check'] = process.argv;
-const ROUTE = '[data-route], .r';
-const DOWNLOAD = '[data-action=download], .dlg, .dl';
+const LONDON = { latitude: 51.5072, longitude: -0.1276 };
 
 async function axe(page) {
   if (!axeSource) return null;
   await page.addScriptTag({ content: axeSource });
   const r = await page.evaluate(() => window.axe.run(document, {
-    runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] },
-    // Leaflet's own map panes are drawn content, not page UI
-    exclude: [['.leaflet-map-pane']] }));
+    runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] }, exclude: [['.maplibregl-canvas-container']] }));
   return r.violations.map(v => `${v.id} (${v.nodes.length})`);
 }
 
 async function smallTargets(page) {
   return page.evaluate(() => [...document.querySelectorAll('button, a[href], input, summary, select, [role=button], [tabindex="0"]')]
     .filter(e => { const b = e.getBoundingClientRect(), s = getComputedStyle(e);
-      return b.width > 0 && b.height > 0 && s.visibility !== 'hidden' && (b.height < 44 || b.width < 44)
-        && !e.closest('.leaflet-control-attribution') && e.type !== 'range'; })
+      return b.width > 0 && b.height > 0 && b.bottom > 0 && b.top < innerHeight && s.visibility !== 'hidden' && (b.height < 44 || b.width < 44); })
     .map(e => `${e.tagName.toLowerCase()}${e.className && typeof e.className === 'string' ? '.' + e.className.split(' ')[0] : ''} "${(e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 24)}" ${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`));
 }
 
-// the automated part of the scorecard (80 of 100 points; the other 20 are judged by eye)
+// how much of the picked loop is on screen and clear of the panel (0..1)
+async function loopInView(page) {
+  return page.evaluate(async () => {
+    const m = window.__tfMap, id = new URLSearchParams(location.search).get('loop');
+    if (!m || !id) return 0;
+    const d = await (await fetch(`/data/loops/${id}.json`)).json();
+    const p = document.querySelector('.panel').getBoundingClientRect(), phone = innerWidth < 760;
+    const ok = d.line.filter((_, i) => i % 5 === 0).map(c => m.project(c)).filter(q =>
+      q.x >= 0 && q.x <= innerWidth && q.y >= 0 && q.y <= innerHeight && (phone ? q.y < p.top : q.x > p.right));
+    return Math.round(100 * ok.length / Math.ceil(d.line.length / 5)) / 100;
+  });
+}
+
+const rendered = (page, layer) => page.evaluate(l => window.__tfMap?.getLayer(l) ? window.__tfMap.queryRenderedFeatures({ layers: [l] }).length : 0, layer);
+
 function score(R) {
   const p = R.phone, d = R.desktop, s = {};
-  s.T1_phone_first_route = p.first_route_visible ? 10 : 0;
-  s.T1_desktop_first_route = d.first_route_visible ? 5 : 0;
-  s.T2_download_works = (p.download_works ? 8 : 0) + (d.download_works ? 7 : 0);
-  s.T3_download_on_screen = p.download_on_screen_after_pick ? 10 : 0;
-  const axeTypes = new Set([p, d].flatMap(x => [...(x.landing_axe || []), ...(x.list_axe || []), ...(x.picked_axe || [])]).map(v => v.split(' ')[0]));
-  s.A1_axe = Math.max(0, 10 - 3 * axeTypes.size);
-  s.A2_targets = Math.max(0, 10 - p.small_targets.length);
-  s.R1_no_js_errors = p.js_errors.length + d.js_errors.length ? 0 : 5;
-  s.R2_no_overflow = p.horizontal_overflow ? 0 : 5;
-  s.R3_load = p.load_ms < 1500 ? 5 : p.load_ms < 3000 ? 2 : 0;
-  s.R4_offline = 'manual, 5';
-  if (R.app_phone) {
-    const ap = R.app_phone, ad = R.app_desktop;
-    s.H1_locate_and_list = (ap.locate_on_screen && ap.nearest_listed ? 5 : 0) + (ad.nearest_listed ? 2 : 0);
-    s.H2_loop_link = ap.url_has_loop ? 3 : 0;
-    s.H3_app_download = (ap.download_works ? 4 : 0) + (ad.download_works ? 3 : 0) + (ap.download_on_screen ? 3 : 0);
-    const appAxe = new Set([ap, ad].flatMap(x => [...(x.home_axe || []), ...(x.loop_axe || [])]).map(v => v.split(' ')[0]));
-    s.H4_app_axe = Math.max(0, 5 - 2 * appAxe.size);
-    s.H5_app_targets = Math.max(0, 5 - ap.small_targets.length);
-    s.H6_app_no_errors = ap.js_errors.length + ad.js_errors.length ? 0 : 5;
-  }
-  s.total_auto = Object.values(s).filter(v => typeof v === 'number').reduce((a, b) => a + b, 0);
+  // tasks (35)
+  s.F1_locate = (p.locate_on_screen && p.nearest_listed ? 4 : 0) + (d.nearest_listed ? 1 : 0);
+  s.F2_first_card_whole = p.first_card_whole ? 5 : 0;
+  s.F3_loop_url = (p.url_has_loop ? 2 : 0) + (p.reload_same_loop ? 3 : 0);
+  s.F4_old_links = (p.old_loop_link ? 3 : 0) + (p.old_area_link ? 2 : 0);
+  s.F5_download = (p.download_works ? 4 : 0) + (d.download_works ? 3 : 0) + (p.download_on_screen ? 3 : 0);
+  s.F6_sheet_drag = (p.drag_closes ? 3 : 0) + (p.tap_opens ? 2 : 0);
+  // quality (20)
+  const axeTypes = new Set([p, d].flatMap(x => [...(x.home_axe || []), ...(x.loop_axe || [])]).map(v => v.split(' ')[0]));
+  s.Q1_axe = Math.max(0, 8 - 3 * axeTypes.size);
+  s.Q2_targets = Math.max(0, 4 - p.small_targets.length - p.loop_small_targets.length);
+  s.Q3_no_errors = p.js_errors.length + d.js_errors.length ? 0 : 4;
+  s.Q4_overflow_load = (p.horizontal_overflow ? 0 : 2) + (p.load_ms < 2000 ? 2 : 0);
+  // maps (25 by script; M6 is judged by eye)
+  s.M1_card_previews = p.cards && p.cards === p.cards_with_preview ? 5 : 0;
+  s.M2_loop_in_view = Math.round(5 * Math.min(p.loop_in_view, d.loop_in_view) ** 2);
+  s.M3_start_and_direction = (Math.min(p.direction_marks, d.direction_marks) > 0 ? 3 : 0) + (p.start_marked ? 2 : 0);
+  s.M4_profile_linked = p.profile_linked ? 5 : 0;
+  s.M5_steepness_shown = p.steep_shown ? 5 : 0;
+  s.total_auto = Object.values(s).reduce((a, b) => a + b, 0);
   return s;
 }
 
 (async () => {
   fs.mkdirSync(out, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const result = {};
-  for (const [name, opts] of [['phone', { ...devices['iPhone 13'] }],
-                              ['desktop', { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }]]) {
-    const ctx = await browser.newContext(opts);
+  for (const [name, opts] of [['phone', { ...devices['iPhone 13'] }], ['desktop', { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }]]) {
+    const ctx = await browser.newContext({ ...opts, geolocation: LONDON, permissions: ['geolocation'] });
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
     const r = result[name] = {};
-
-    await page.goto(base);
-    await page.waitForTimeout(500);
-    await page.screenshot({ path: path.join(out, `${name}-landing.png`) });
-    r.landing_axe = await axe(page);
-
-    const t0 = Date.now();
-    await page.goto(base + 'london/', { waitUntil: 'load' });
-    r.load_ms = Date.now() - t0;
-    await page.waitForTimeout(1200);
-    await page.screenshot({ path: path.join(out, `${name}-list.png`) });
     const vh = page.viewportSize().height;
-    // T1: is the first loop's name on screen without scrolling?
-    r.first_route_top_px = await page.evaluate(sel => {
-      const e = [...document.querySelectorAll(sel)].find(x => !x.hidden);
-      return e ? Math.round(e.getBoundingClientRect().top + 40) : null; }, ROUTE);
-    r.first_route_visible = r.first_route_top_px !== null && r.first_route_top_px <= vh;
-    r.horizontal_overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
-    r.small_targets = await smallTargets(page);
-    r.list_axe = await axe(page);
-
-    // T2: pick the first loop, then is a download button visible and on screen?
-    const first = page.locator(ROUTE).first();
-    await first.scrollIntoViewIfNeeded();
-    await first.click({ position: { x: 120, y: 16 } });
-    await page.waitForTimeout(1200);
-    await page.screenshot({ path: path.join(out, `${name}-picked.png`) });
-    const dl = page.locator(DOWNLOAD).filter({ visible: true }).first();
-    r.download_present = await dl.count() > 0;
-    if (r.download_present) {
-      const b = await dl.boundingBox();
-      r.download_on_screen_after_pick = !!b && b.y >= 0 && b.y + b.height <= vh;
-      await dl.scrollIntoViewIfNeeded();
-      const dlEvent = page.waitForEvent('download', { timeout: 5000 }).catch(() => null);
-      await dl.click();
-      let d = await dlEvent;
-      if (!d) { await page.waitForTimeout(800); const again = page.waitForEvent('download', { timeout: 4000 }).catch(() => null); await dl.click(); d = await again; }
-      r.download_works = !!d;
-      if (d) r.download_name = d.suggestedFilename();
-      await page.screenshot({ path: path.join(out, `${name}-download.png`) });
-    }
-    r.picked_small_targets = (await smallTargets(page)).length;
-    r.picked_axe = await axe(page);
-    r.js_errors = errors;
-    await ctx.close();
-  }
-  // the map app on the home page: find a loop near a London visitor, open it, get the GPX
-  for (const [name, opts] of [['app_phone', { ...devices['iPhone 13'] }], ['app_desktop', { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }]]) {
-    const ctx = await browser.newContext({ ...opts, geolocation: { latitude: 51.5072, longitude: -0.1276 }, permissions: ['geolocation'] });
-    const page = await ctx.newPage();
-    const errors = [];
-    page.on('pageerror', e => errors.push(e.message));
-    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-    const r = result[name] = {};
+    const t0 = Date.now();
     await page.goto(base, { waitUntil: 'load' });
+    await page.locator('.card').first().waitFor();
+    r.load_ms = Date.now() - t0;
     await page.waitForTimeout(2500);
     await page.screenshot({ path: path.join(out, `${name}-home.png`) });
-    const vh = page.viewportSize().height;
+    r.horizontal_overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
+    r.cards = await page.locator('.card').count();
+    r.cards_with_preview = await page.locator('.card svg.pv:has(image):has(polyline)').count();
+
     const cta = page.getByRole('button', { name: /use my location/i });
     const cb = await cta.boundingBox();
     r.locate_on_screen = !!cb && cb.y + cb.height <= vh;
     await cta.click();
     await page.waitForTimeout(2500);
     r.nearest_listed = await page.getByText('Nearest to you').isVisible();
+    const fc = await page.locator('.card').first().boundingBox();
+    r.first_card_whole = !!fc && fc.y >= 0 && fc.y + fc.height <= vh;
+    await page.screenshot({ path: path.join(out, `${name}-located.png`) });
     r.small_targets = await smallTargets(page);
     r.home_axe = await axe(page);
+
     await page.locator('.card').first().click();
-    await page.waitForTimeout(3000);
+    await page.waitForTimeout(3500);
     await page.screenshot({ path: path.join(out, `${name}-loop.png`) });
     r.url_has_loop = /[?&]loop=/.test(page.url());
+    r.loop_in_view = await loopInView(page);
+    r.direction_marks = await rendered(page, 'picked-dir');
+    r.start_marked = (await rendered(page, 'picked-start')) > 0;
+    // the profile is linked when hovering it marks the spot on the map
+    const prof = page.locator('.profile svg');
+    if (await prof.count()) {
+      const pb = await prof.boundingBox();
+      await page.mouse.move(pb.x + pb.width * 0.4, pb.y + pb.height / 2);
+      await page.waitForTimeout(400);
+      r.profile_linked = (await rendered(page, 'cursor')) > 0;
+    }
+    r.steep_shown = (await page.locator('.profile .steep').count()) > 0;
     const dl = page.getByRole('link', { name: /download gpx/i });
     const db = await dl.boundingBox();
-    r.download_on_screen = !!db && db.y + db.height <= vh;
+    r.download_on_screen = !!db && db.y >= 0 && db.y + db.height <= vh;
     const ev = page.waitForEvent('download', { timeout: 5000 }).catch(() => null);
     await dl.click();
     const d = await ev;
     r.download_works = !!d && /\.gpx$/.test(d.suggestedFilename());
+    r.loop_small_targets = await smallTargets(page);
     r.loop_axe = await axe(page);
+    const h1 = await page.locator('h1').innerText();
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForTimeout(2500);
+    r.reload_same_loop = (await page.locator('h1').innerText()) === h1;
+
+    if (name === 'phone') {
+      // the pull tab: drag it down to close the sheet, tap it to open again
+      const g = await page.locator('.grip').boundingBox();
+      await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+      await page.mouse.down();
+      for (let i = 1; i <= 8; i++) { await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2 + i * 35); await page.waitForTimeout(16); }
+      await page.mouse.up();
+      await page.waitForTimeout(600);
+      r.drag_closes = await page.locator('.panel.closed').count() === 1;
+      await page.screenshot({ path: path.join(out, `${name}-closed.png`) });
+      await page.locator('.grip').click();
+      await page.waitForTimeout(600);
+      r.tap_opens = await page.locator('.panel.closed').count() === 0;
+      // links shared before the area pages were retired
+      await page.goto(base + 'london/#loop-3', { waitUntil: 'load' });
+      await page.waitForTimeout(2000);
+      r.old_loop_link = /[?&]loop=london-3\b/.test(page.url()) && await page.locator('.detail').isVisible();
+      await page.goto(base + 'london/', { waitUntil: 'load' });
+      await page.waitForTimeout(1500);
+      r.old_area_link = /[?&]area=london\b/.test(page.url()) && (await page.locator('.card').count()) > 0;
+    }
     r.js_errors = errors;
     await ctx.close();
   }

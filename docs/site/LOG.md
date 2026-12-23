@@ -49,3 +49,35 @@ Score (version 2, of 135): 131. Loop pages: automated 75 of 75, offline 5 of 5. 
 Visual grades: hierarchy 4, consistency 4 (app and loop pages now share palette and type; the
 loop pages' Leaflet map still looks older), map 4 (3D terrain reads as hills; no place names
 without the token), home page 4 (the ask is clear; the list below it is plain text cards).
+
+## 23 Dec 2026, round 2: Arwin's feedback, stricter scorecard
+
+Arwin's feedback on round 1: one map, no separate loop pages; the old pages' cards on the map;
+the hill area instead of the start's name; no paved share on cards; the pull tab doesn't work;
+a better logo with nothing outdoorsy. The coordinator asked for a stricter scorecard first.
+
+Scorecard version 3 (100 points, a third on the maps). Measured with the same script before and
+after: automated **45 → 70** of 80; by eye M6 3 → 5 and look 7 → 8; total **55 → 83**.
+
+1. **Scorecard v3** (`SCORECARD.md`, `scripts/site_check.js`): retires the area-page checks, adds
+   reload and old-link checks, the sheet drag, and map checks (previews, loop in view, start and
+   direction, profile linked, steepness). Headroom left: M4 and M5 (0 of 10), M6 5 of 10.
+2. **One map.** `/london/` and `/london/#loop-N` redirect to `/?area=london` and
+   `/?loop=london-N`; the offline single-file page moved to `/london/offline.html`. The detail
+   panel lost its "Open the loop page" link.
+3. **Cards** show the loop on its hill area's relief image (shipped scaled down, 48–84 KB each),
+   with the sun climbing tag, the hill area as the title, the start type and distance, length
+   and climbing per km. The preview slides over the relief so there is no blank strip. The paved
+   share is gone from cards and the detail.
+4. **Pull tab:** it was a tap-only button; dragging it did nothing, and the browser took the
+   drag as a scroll. It now follows the finger (pointer capture, `touch-action: none`), snaps
+   to the nearer end or the flick direction, and still toggles on a tap. Closing the sheet
+   refits the loop to the whole screen.
+5. **The map conveys more:** chevrons for the walking direction and a big ring at the start.
+6. **Logo:** "Too" with "Flat" squashed flat, in the app, the offline pages and the fallback
+   landing page; favicon "TF" squashed on sun. Tried and dropped: spirit levels (read as toggle
+   switches), a ball on a line, a sun dot.
+
+By eye: M6 5, the loop on terrain with start and direction, but nothing yet says where the
+climbs are. Look 8: the cards finally show the hikes; the logo is small at 20 px on a phone.
+Must-not-break: pytest 19 passed; offline page opened with `file://`, 11 loops, no errors.

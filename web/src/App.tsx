@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MapView from './MapView';
 import Profile from './Profile';
+import Preview from './Preview';
+import Logo from './Logo';
 import { distanceKm, fmtAway, fmtKm, loadIndex, loadLoop, type Index, type Loop, type LoopDetail, type LngLat } from './data';
 
 type Locating = 'idle' | 'asking' | 'denied' | 'failed';
 
 // the selected loop lives in the URL (?loop=london-3), so it can be shared and Back works
 const loopFromUrl = () => new URLSearchParams(location.search).get('loop');
+const areaFromUrl = () => new URLSearchParams(location.search).get('area');
+// the byline names the hill area; the start's own name (often a car park) says little
+const title = (l: Loop) => l.region;
 
 export default function App() {
   const [data, setData] = useState<Index | null>(null);
@@ -16,7 +21,7 @@ export default function App() {
   const [hovered, setHovered] = useState<string | null>(null);
   const [me, setMe] = useState<LngLat | null>(null);
   const [locating, setLocating] = useState<Locating>('idle');
-  const [areaId, setAreaId] = useState<string | null>(null);
+  const [areaId, setAreaId] = useState<string | null>(areaFromUrl);
   const [focus, setFocus] = useState<{ bounds: [LngLat, LngLat]; key: number } | null>(null);
   const [open, setOpen] = useState(true);
   const scroller = useRef<HTMLDivElement>(null);
@@ -25,6 +30,11 @@ export default function App() {
   useEffect(() => { if (me) scroller.current?.querySelector('.listhead')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, [me]);
 
   useEffect(() => { loadIndex().then(setData, e => setError(String(e))); }, []);
+  // a shared area link (?area=london, where the old area pages now redirect) opens on that area
+  useEffect(() => {
+    const a = data?.areas.find(x => x.id === areaId);
+    if (a && !selectedId) setFocus({ bounds: a.bounds, key: Date.now() });
+  }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const onPop = () => setSelectedId(loopFromUrl());
     addEventListener('popstate', onPop);
@@ -39,7 +49,7 @@ export default function App() {
     if (!selected) return;
     let live = true;
     loadLoop(selected.id).then(d => { if (live) setDetail(d); }, () => {});
-    document.title = `${selected.name} loop, ${fmtKm(selected.km)} · Too Flat`;
+    document.title = `${title(selected)}, ${fmtKm(selected.km)} loop · Too Flat`;
     return () => { live = false; };
   }, [selected]);
   useEffect(() => { if (!selected) document.title = 'Too Flat · find a hilly hike near you'; }, [selected]);
@@ -48,6 +58,7 @@ export default function App() {
     setSelectedId(id);
     setOpen(true);
     const url = new URL(location.href);
+    url.searchParams.delete('area');
     if (id) url.searchParams.set('loop', id); else url.searchParams.delete('loop');
     history.pushState(null, '', url);
   }, []);
@@ -84,17 +95,14 @@ export default function App() {
   return (
     <div className="app">
       <header className="bar">
-        <a className="brand" href="/" onClick={e => { e.preventDefault(); select(null); setAreaId(null); }}>
-          <svg width="24" height="24" viewBox="0 0 28 28" aria-hidden="true"><path d="M2 22 L10 10 L15 17 L19 12 L26 22 Z" fill="#1E2B22" /><circle cx="21" cy="7" r="3" fill="#E9A23B" /></svg>
-          Too Flat
+        <a className="brand" href="/" aria-label="Too Flat, start again" onClick={e => { e.preventDefault(); select(null); setAreaId(null); }}>
+          <Logo />
         </a>
       </header>
       {data && <MapView areas={data.areas} loops={data.loops} selected={selected} detail={detail} hovered={hovered}
-        me={me} focus={focus} onSelect={select} onHover={setHovered} />}
-      <section className={`panel${open ? '' : ' closed'}`} aria-label={selected ? `Loop from ${selected.name}` : 'Find a loop'}>
-        <button type="button" className="grip" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <span aria-hidden="true" /><span className="sr">{open ? 'Hide panel' : 'Show panel'}</span>
-        </button>
+        me={me} focus={focus} sheetOpen={open} onSelect={select} onHover={setHovered} />}
+      <section className={`panel${open ? '' : ' closed'}`} aria-label={selected ? title(selected) : 'Find a loop'}>
+        <Grip open={open} onToggle={setOpen} />
         <div className="scroll" ref={scroller}>
           {selected
             ? <Detail loop={selected} detail={detail} away={me ? distanceKm(me, selected.start) : null} onBack={() => select(null)} />
@@ -135,10 +143,12 @@ function Finder({ data, list, me, locating, areaId, hovered, onLocate, onArea, o
           <li key={l.id}>
             <button type="button" className={`card${hovered === l.id ? ' hot' : ''}`} onClick={() => onPick(l.id)}
               onMouseEnter={() => onHover(l.id)} onMouseLeave={() => onHover(null)} onFocus={() => onHover(l.id)} onBlur={() => onHover(null)}>
-              <span className="tag">↑ {l.gain} m</span>
-              <span className="name">{l.name}</span>
-              <span className="meta">{l.region}{d !== null ? ` · ${fmtAway(d)}` : ''}</span>
-              <span className="nums"><b>{fmtKm(l.km)}</b><b>{Math.round(l.gain_per_km)} m/km</b><b>{Math.round(l.paved * 100)}% paved</b></span>
+              <span className="pvbox"><Preview loop={l} relief={l.relief ? data?.reliefs[l.relief] : undefined} /><span className="tag">↑ {l.gain} m</span></span>
+              <span className="body">
+                <span className="name">{title(l)}</span>
+                <span className="meta">From a {l.kind || 'start point'}{d !== null ? ` · ${fmtAway(d)}` : ''}</span>
+                <span className="nums"><b>{fmtKm(l.km)}</b><b>{Math.round(l.gain_per_km)} m per km</b></span>
+              </span>
             </button>
           </li>
         ))}
@@ -153,21 +163,20 @@ function Detail({ loop, detail, away, onBack }: { loop: Loop; detail: LoopDetail
   const share = async () => {
     const url = location.href;
     try {
-      if (navigator.share) await navigator.share({ title: `${loop.name} loop · Too Flat`, url });
+      if (navigator.share) await navigator.share({ title: `${title(loop)} · Too Flat`, url });
       else { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); }
     } catch { /* the share sheet was closed */ }
   };
   return (
     <article className="detail">
       <button type="button" className="back" onClick={onBack}>← All loops</button>
-      <p className="eyebrow">{loop.region}{loop.kind ? ` · start at a ${loop.kind}` : ''}</p>
-      <h1>{loop.name}</h1>
-      {away !== null && <p className="lede">{fmtAway(away)} as the crow flies</p>}
+      <span className="tag">↑ {loop.gain} m of climbing</span>
+      <h1>{title(loop)}</h1>
+      <p className="lede">From {loop.name}{loop.kind ? `, a ${loop.kind}` : ''}{away !== null ? ` · ${fmtAway(away)}` : ''}</p>
       <dl className="stats">
         <div><dt>Length</dt><dd>{fmtKm(loop.km)}</dd></div>
         <div><dt>Climbing</dt><dd>{loop.gain} m</dd></div>
         <div><dt>Per km</dt><dd>{Math.round(loop.gain_per_km)} m</dd></div>
-        <div><dt>Paved</dt><dd>{Math.round(loop.paved * 100)}%</dd></div>
       </dl>
       <div className="actions">
         {loop.gpx && <a className="btn primary wide" href={`/${loop.gpx}`} download>
@@ -177,7 +186,48 @@ function Detail({ loop, detail, away, onBack }: { loop: Loop; detail: LoopDetail
         <button type="button" className="btn" onClick={share}>{copied ? 'Link copied' : 'Share'}</button>
       </div>
       {detail ? <Profile ele={detail.ele} km={loop.km} /> : <div className="profile placeholder" aria-hidden="true" />}
-      <p className="fine">A loop over paths, never out and back. <a href={loop.page}>Open the loop page</a>.</p>
+      <p className="fine">A loop over paths with almost no tarmac, never out and back.</p>
     </article>
+  );
+}
+
+// The sheet's pull tab on phones: drag it up or down, or tap it. Dragging moves the sheet under
+// the finger and lets go to the nearer end (or the way it was flicked).
+function Grip({ open, onToggle }: { open: boolean; onToggle: (open: boolean) => void }) {
+  const drag = useRef<{ y: number; t: number; base: number; max: number; moved: boolean; panel: HTMLElement } | null>(null);
+  const dragged = useRef(false);
+  const down = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const panel = e.currentTarget.closest<HTMLElement>('.panel');
+    if (!panel || e.button > 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const max = panel.offsetHeight - e.currentTarget.offsetHeight - 8;
+    drag.current = { y: e.clientY, t: e.timeStamp, base: open ? 0 : max, max, moved: false, panel };
+  };
+  const move = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    const dy = e.clientY - d.y;
+    if (!d.moved && Math.abs(dy) < 6) return;
+    d.moved = true;
+    d.panel.style.transition = 'none';
+    d.panel.style.translate = `0 ${Math.min(d.max, Math.max(0, d.base + dy))}px`;
+  };
+  const up = (e: React.PointerEvent) => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d?.moved) return;
+    dragged.current = true;
+    const dy = e.clientY - d.y, v = dy / Math.max(1, e.timeStamp - d.t);
+    const pos = d.base + dy;
+    d.panel.style.transition = '';
+    d.panel.style.translate = '';
+    onToggle(Math.abs(v) > 0.5 ? v < 0 : pos < d.max / 2);
+  };
+  return (
+    <button type="button" className="grip" aria-expanded={open}
+      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+      onClick={() => { if (dragged.current) dragged.current = false; else onToggle(!open); }}>
+      <span aria-hidden="true" /><span className="sr">{open ? 'Hide the list' : 'Show the list'}</span>
+    </button>
   );
 }

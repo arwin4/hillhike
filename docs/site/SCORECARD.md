@@ -13,53 +13,59 @@ node scripts/site_check.js http://localhost:8000/ /tmp/site-check
 
 `site_check.js` needs Playwright, and axe-core for the accessibility checks
 (`npm i axe-core`, then put its `node_modules` on `NODE_PATH`). It prints the measurements and the
-automated score and saves phone (iPhone 13) and desktop (1440 × 900) screenshots of the landing page,
-the list, a picked loop and the download.
+automated score and saves phone (iPhone 13) and desktop (1440 × 900) screenshots of the home page,
+the located list, an opened loop and, on a phone, the closed sheet. Chromium needs
+`--use-angle=swiftshader` for WebGL without a GPU; the script passes it.
 
-## Points (135, version 2 from 22 Dec 2026)
+## Points (100, version 3 from 23 Dec 2026)
 
-Version 1 had 100 points for the loop pages. Version 2 adds 35 for the map app on the home page
-(H1 to H6), after the automated part of version 1 reached its maximum.
+Version 2 scored 131 of 135 and could no longer rank the work, and it barely looked at the maps.
+Version 3 drops the retired area pages and puts a third of the points on how well the map
+conveys the hike. Versions 1 and 2 are in the git history.
 
 | Id | What | Points | How |
 |---|---|---|---|
-| T1 | First loop visible without scrolling | 10 phone, 5 desktop | script |
-| T2 | GPX download works on the hosted page | 8 phone, 7 desktop | script (a real download event) |
-| T3 | Download button on screen right after picking a loop on a phone | 10 | script |
-| A1 | No axe WCAG 2 A/AA violations (landing, list, picked) | 10, minus 3 per rule broken | script |
-| A2 | Touch targets at least 44 × 44 px on a phone | 10, minus 1 per small target | script |
-| R1 | No JavaScript errors | 5 | script |
-| R2 | No sideways scrolling on a phone | 5 | script |
-| R3 | Page loads in under 1.5 s locally | 5 (2 under 3 s) | script |
-| R4 | Works opened as a file, offline (map, list, download) | 5 | by hand: open `site/london/index.html` with `file://` |
-| V | Visual quality, judged from the screenshots | 20 | by eye, rubric below |
-| H1 | App: "Use my location" on screen, nearest loops listed | 5 phone, 2 desktop | script |
-| H2 | App: an opened loop is in the URL (shareable) | 3 | script |
-| H3 | App: GPX downloads; on a phone the button is on screen | 4 phone, 3 desktop, 3 | script |
-| H4 | App: no axe violations | 5, minus 2 per rule | script |
-| H5 | App: touch targets on a phone | 5, minus 1 per small target | script |
-| H6 | App: no JavaScript errors | 5 | script |
+| F1 | "Use my location" on screen; nearest loops listed (phone 4, desktop 1) | 5 | script |
+| F2 | After locating, the first card is wholly on screen on a phone | 5 | script |
+| F3 | An opened loop is in the URL (2) and a reload opens the same loop (3) | 5 | script |
+| F4 | Old links land on the loop (`/london/#loop-3`, 3) and the area (`/london/`, 2) | 5 | script |
+| F5 | GPX downloads on phone (4) and desktop (3); on a phone the button is on screen (3) | 10 | script |
+| F6 | Phone sheet: dragging the pull tab down closes it (3), a tap opens it (2) | 5 | script |
+| Q1 | No axe WCAG 2 A/AA violations, home and loop, both sizes | 8, minus 3 per rule | script |
+| Q2 | Touch targets at least 44 × 44 px on a phone | 4, minus 1 per small target | script |
+| Q3 | No JavaScript errors | 4 | script |
+| Q4 | No sideways scrolling (2); cards shown within 2 s locally (2) | 4 | script |
+| M1 | Every list card shows the loop on a relief preview | 5 | script |
+| M2 | The opened loop is wholly on screen and clear of the panel (phone and desktop; squared share) | 5 | script |
+| M3 | Walking direction marked along the loop (3) and its start marked (2) | 5 | script |
+| M4 | Profile linked to the map: hovering the profile marks that spot on the loop | 5 | script |
+| M5 | Steepness shown: the steep stretches stand out on the profile | 5 | script |
+| M6 | "Could you picture the walk?" by eye, anchors below | 10 | by eye |
+| L | Look: hierarchy (5) and consistency (5), by eye | 10 | by eye |
 
-### Visual rubric (0–5 each, sum of four × 1)
+### M6 anchors (by eye)
+
+1. 0–3: a line on a map.
+2. 4–6: the line on shaded terrain, with its start and walking direction.
+3. 7–8: also where the climbs are, on the map and on the profile, linked to each other.
+4. 9–10: also what the ground is like (woods, open hillside, the few tarmac bits) and a way to
+   see the loop in 3D from the ground up.
+
+### Look (by eye)
 
 1. **Hierarchy:** the eye lands on loops and their numbers first; chrome is quiet.
-2. **Consistency:** tokens, radii, type sizes and button styles match `BRIEF.md` and the design
-   artifact; no stray default styles (Leaflet blue links, browser chips).
-3. **Map:** routes stand out from the background; controls look like part of the site; pins
-   don't hide each other at the default zoom.
-4. **Home page:** says what the site is in one glance and leads straight to a loop.
+2. **Consistency:** tokens, radii, type and buttons match `BRIEF.md`; no stray default styles.
 
-The visual score is self-graded by the same Claude that made the change, so it counts for only
-a fifth of the total and every grade gets a one-line reason in `LOG.md`. Arwin's comments
-override it.
+The by-eye parts are graded by the same Claude that made the change, so every grade gets a
+one-line reason in `LOG.md`. Arwin's comments override them.
 
 ## Must not break
 
-1. The page works as one file, offline and in sandboxed viewers (CLAUDE.md).
+1. The offline area page (`/<area>/offline.html`) works as one file, offline and in sandboxed
+   viewers (CLAUDE.md): open it with `file://` and check the list, map and download.
 2. The Mapbox token is never committed.
 3. The font licence is kept with the font (OFL text in `hillhike/static/fonts`).
-4. Pin numbers match list numbers whatever the sort order.
-5. `python -m pytest tests` passes.
+4. `python -m pytest tests` passes.
 
 ## Baseline, 22 December 2026 (main at a07feb4)
 

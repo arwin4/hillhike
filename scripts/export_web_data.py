@@ -3,10 +3,12 @@
   web/public/data/index.json          every loop's summary and a simplified line, for the map
   web/public/data/loops/<id>.json     one loop's full line and elevation profile
   web/public/data/gpx/<file>.gpx      the GPX, served as a plain file
+  web/public/data/relief/<key>.jpg    a small relief image per hill area, for the loop previews
 
 This is the app's whole API: static files, no backend. Run from the repository root:
 python3 scripts/export_web_data.py
 """
+import io
 import json
 import math
 import re
@@ -67,21 +69,38 @@ def lonlat(pts, nd=5):
     return [[round(p[1], nd), round(p[0], nd)] for p in pts]
 
 
+def relief_thumb(src, dest, width=720):
+    """The pages' relief images, scaled down: the previews on the cards are small."""
+    from PIL import Image
+    im = Image.open(src)
+    if im.width > width:
+        im = im.resize((width, round(im.height * width / im.width)), Image.LANCZOS)
+    buf = io.BytesIO()
+    im.convert("RGB").save(buf, "JPEG", quality=74)
+    dest.write_bytes(buf.getvalue())
+
+
 def main(out=ROOT / "web" / "public" / "data"):
     if out.exists():
         shutil.rmtree(out)
     (out / "loops").mkdir(parents=True)
     (out / "gpx").mkdir()
-    areas, loops = [], []
+    (out / "relief").mkdir()
+    areas, loops, reliefs = [], [], {}
     for area, title in AREAS.items():
         src = ROOT / "site" / f"{area}-src"
         if not (src / "routes.js").exists():
             print(f"skipping {area}: no inputs in {src}")
             continue
         routes = read_js_json(src / "routes.js")
+        boxes = read_js_json(src / "basemap" / "areas.js")  # hill area -> [[s, w], [n, e]]
+        for key, ((s, w), (n, e)) in boxes.items():
+            if (src / "basemap" / f"{key}.jpg").exists() and key not in reliefs:
+                relief_thumb(src / "basemap" / f"{key}.jpg", out / "relief" / f"{key}.jpg")
+                reliefs[key] = {"img": f"data/relief/{key}.jpg", "bounds": [[w, s], [e, n]]}
         lats = [p[0] for r in routes for p in r["path"]]
         lons = [p[1] for r in routes for p in r["path"]]
-        areas.append({"id": area, "title": title, "page": f"/{area}/",
+        areas.append({"id": area, "title": title,
                       "bounds": [[min(lons), min(lats)], [max(lons), max(lats)]], "loops": len(routes)})
         for i, r in enumerate(routes, 1):
             lid = f"{area}-{i}"
@@ -102,7 +121,7 @@ def main(out=ROOT / "web" / "public" / "data"):
                 "bbox": [round(min(lo), 5), round(min(la), 5), round(max(lo), 5), round(max(la), 5)],
                 "line": lonlat(simplify(r["path"], 12)),
                 "gpx": f"data/gpx/{r['file']}" if gpx else None,
-                "page": f"/{area}/#loop-{i}",
+                "relief": r.get("area") if r.get("area") in reliefs else None,
             })
             # the profile is resampled to at most 400 points: plenty for a chart
             step = max(1, len(r["ele"]) // 400)
@@ -110,7 +129,7 @@ def main(out=ROOT / "web" / "public" / "data"):
                 "id": lid, "line": lonlat(r["path"]), "ele": [round(e) for e in r["ele"][::step]],
             }, separators=(",", ":")))
     (out / "index.json").write_text(json.dumps(
-        {"schema_version": SCHEMA_VERSION, "areas": areas, "loops": loops}, separators=(",", ":")))
+        {"schema_version": SCHEMA_VERSION, "areas": areas, "reliefs": reliefs, "loops": loops}, separators=(",", ":")))
     print(f"wrote {out} ({len(areas)} areas, {len(loops)} loops)")
 
 

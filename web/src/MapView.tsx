@@ -49,6 +49,23 @@ function padding() {
   return { top: 70, bottom: 60, left: (panel?.right ?? 440) + 30, right: 70 };
 }
 
+// a small chevron, drawn once, for the walking direction along the picked loop
+function chevron(): ImageData {
+  const n = 40, c = new OffscreenCanvas(n, n), g = c.getContext('2d')!;
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  const path = () => { g.beginPath(); g.moveTo(14, 10); g.lineTo(26, 20); g.lineTo(14, 30); };
+  g.strokeStyle = '#FFFFFF'; g.lineWidth = 9; path(); g.stroke();
+  g.strokeStyle = '#1E2B22'; g.lineWidth = 4.5; path(); g.stroke();
+  return g.getImageData(0, 0, n, n);
+}
+
+// tilt into the terrain so the climbs read as hills; leave room for the panel
+function fitLoop(m: MlMap, loop: Loop) {
+  const [w, s, e, n] = loop.bbox;
+  m.fitBounds([[w, s], [e, n]], { pitch: 52, bearing: -12, maxZoom: 14.5,
+    padding: padding(), duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1200 });
+}
+
 const empty = { type: 'FeatureCollection' as const, features: [] };
 
 interface Props {
@@ -59,11 +76,12 @@ interface Props {
   hovered: string | null;
   me: LngLat | null;
   focus: { bounds: [LngLat, LngLat]; key: number } | null;
+  sheetOpen: boolean;
   onSelect: (id: string) => void;
   onHover: (id: string | null) => void;
 }
 
-export default function MapView({ areas, loops, selected, detail, hovered, me, focus, onSelect, onHover }: Props) {
+export default function MapView({ areas, loops, selected, detail, hovered, me, focus, sheetOpen, onSelect, onHover }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
   const ready = useRef(false);
@@ -78,6 +96,7 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
       fitBoundsOptions: { padding: innerWidth < 760 ? { top: 60, bottom: innerHeight * 0.5, left: 20, right: 20 } : { top: 60, bottom: 40, left: 470, right: 40 } }, maxPitch: 70, dragRotate: true,
     });
     mapRef.current = map;
+    (window as unknown as { __tfMap?: MlMap }).__tfMap = map; // read by scripts/site_check.js
     map.addControl(new NavigationControl({ visualizePitch: true }), 'top-right');
     map.on('load', () => {
       map.setTerrain({ source: 'dem', exaggeration: 1.35 });
@@ -85,6 +104,7 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
       map.addSource('starts', { type: 'geojson', data: empty, promoteId: 'id' });
       map.addSource('picked', { type: 'geojson', data: empty });
       map.addSource('me', { type: 'geojson', data: empty });
+      map.addSource('picked-start', { type: 'geojson', data: empty });
       map.addLayer({ id: 'loops-case', type: 'line', source: 'loops', layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: { 'line-color': '#FFFFFF', 'line-opacity': 0.85, 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 2.5, 13, 6] } });
       map.addLayer({ id: 'loops', type: 'line', source: 'loops', layout: { 'line-join': 'round', 'line-cap': 'round' },
@@ -95,9 +115,16 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
         paint: { 'line-color': '#FFFFFF', 'line-width': 9 } });
       map.addLayer({ id: 'picked', type: 'line', source: 'picked', layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: { 'line-color': '#E9A23B', 'line-width': 5 } });
+      map.addImage('chevron', chevron(), { pixelRatio: 2 });
+      map.addLayer({ id: 'picked-dir', type: 'symbol', source: 'picked', layout: {
+        'symbol-placement': 'line', 'symbol-spacing': 110, 'icon-image': 'chevron', 'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.9, 14, 1.25],
+        'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
       map.addLayer({ id: 'starts', type: 'circle', source: 'starts', paint: {
         'circle-radius': ['case', ['boolean', ['feature-state', 'hover'], false], 9, 7],
         'circle-color': '#E9A23B', 'circle-stroke-color': '#1E2B22', 'circle-stroke-width': 2.5 } });
+      // the picked loop's start: a big ring, so it reads as "begin here" among the other starts
+      map.addLayer({ id: 'picked-start', type: 'circle', source: 'picked-start', paint: {
+        'circle-radius': 12, 'circle-color': '#FFFFFF', 'circle-stroke-color': '#1E2B22', 'circle-stroke-width': 4 } });
       map.addLayer({ id: 'me', type: 'circle', source: 'me', paint: {
         'circle-radius': 8, 'circle-color': '#2E6F95', 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 3 } });
       ready.current = true;
@@ -141,13 +168,18 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
     const line = detail?.line ?? selected?.line;
     (m.getSource('picked') as GeoJSONSource).setData(line && selected
       ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } } : empty);
-    if (selected) {
-      const [w, s, e, n] = selected.bbox;
-      // tilt into the terrain so the climbs read as hills; leave room for the panel
-      m.fitBounds([[w, s], [e, n]], { pitch: 52, bearing: -12, maxZoom: 14.5,
-        padding: padding(), duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1800 });
-    }
+    (m.getSource('picked-start') as GeoJSONSource).setData(selected
+      ? { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: selected.start } } : empty);
+    if (selected) fitLoop(m, selected);
   }), [selected, detail, loops]);
+
+  // on a phone, closing the sheet gives the loop the whole screen; refit once it has moved
+  const firstSheet = useRef(true);
+  useEffect(() => {
+    if (firstSheet.current) { firstSheet.current = false; return; }
+    const t = setTimeout(() => whenReady(m => { if (selected) fitLoop(m, selected); }), 380);
+    return () => clearTimeout(t);
+  }, [sheetOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // hover comes from the map or the list; one state, drawn on both the line and its start
   const shown = useRef<string | null>(null);
