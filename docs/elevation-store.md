@@ -117,6 +117,25 @@ Costs:
    under $2 a month). Render, which hosts the site, is not suited to serving gigabytes of tiles.
    The phone search does not need this: its network tiles carry the heights.
 
+## Filling regions cheaply
+
+A region of 4,000 km² took about 75 minutes of Actions time the first time (Gelderland), and
+the repository's monthly allowance is shared with the city builds. So:
+
+1. **National files instead of web services where a country offers one.** England's 10 m
+   composite is one 5.3 GB download (`scripts/fetch_ea10.sh`, provider `ea10`); filling from
+   it makes no requests at all, and it works from the Claude sandbox, so it costs no Actions
+   minutes. On the nine London pilot loops it gives 4.5% more climbing than the 2 m composite
+   (+3% to +9% per loop, mean absolute height difference 1.2 m), about the same as the terrain
+   tiles at zoom 13. The EA's 2 m WCS answers 429 from the sandbox.
+2. **Several requests at once** for web services (`workers`, default 4) and **all cores for
+   encoding** (`processes`), with PNG level 6 instead of 9 (ten times faster, 10% larger).
+   South-east England (16,800 km², about 32,000 tiles) should encode in about half an hour on
+   four cores.
+3. Build in the sandbox where the sources are reachable from it (`GH_TOKEN=$(gh auth token)`
+   for the release upload); use the workflow only for services the sandbox can't reach (AHN,
+   NRW, GEDTM30, unless those hosts are allowed in the environment).
+
 ## What changes for other work
 
 1. City builds: once a city's region is in the store, its profile switches to
