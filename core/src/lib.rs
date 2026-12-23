@@ -53,6 +53,9 @@ pub struct Params {
     pub max_stick_m: f64,
     /// edges this short may be walked twice, as part of a crossing (0 = never, as in Python)
     pub reuse_free_m: f64,
+    /// length classes (km) that take turns as trial targets in run_start, as
+    /// selection.length_classes does in search.py; empty = one range, min_km..max_km
+    pub length_classes: Vec<(f64, f64)>,
     pub trials: usize,
     pub iters: usize,
 }
@@ -67,7 +70,7 @@ impl Default for Params {
             summit_radius_m: 150.0, parallel_radius_m: 100.0, climb_bonus: 40.0,
             corridor_factor: 4.0, corridor_exempt_m: 300.0, waypoint_radius_m: 450.0,
             grasp_prob: 0.5, grasp_paved_weight: 0.3, scenery_discount: 0.25,
-            paved_penalty: 2000.0, reuse_penalty: 300.0, length_penalty: 60.0, repair_iters: 0, max_stick_m: 0.0, reuse_free_m: 0.0, trials: 10, iters: 80,
+            paved_penalty: 2000.0, reuse_penalty: 300.0, length_penalty: 60.0, repair_iters: 0, max_stick_m: 0.0, reuse_free_m: 0.0, length_classes: Vec::new(), trials: 10, iters: 80,
         }
     }
 }
@@ -77,6 +80,15 @@ impl Params {
     pub fn apply(&mut self, spec: &str) -> Result<(), String> {
         for kv in spec.split([',', '\n']).map(str::trim).filter(|s| !s.is_empty()) {
             let (k, v) = kv.split_once('=').ok_or(format!("expected name=value, got {kv}"))?;
+            if k.trim() == "length_classes" {
+                // "5:12;12:20;20:30"
+                self.length_classes = v.split(';').map(str::trim).filter(|c| !c.is_empty()).map(|c| {
+                    let (lo, hi) = c.split_once(':').ok_or(format!("bad class {c} in {kv}"))?;
+                    Ok((lo.trim().parse().map_err(|_| format!("bad number in {kv}"))?,
+                        hi.trim().parse().map_err(|_| format!("bad number in {kv}"))?))
+                }).collect::<Result<_, String>>()?;
+                continue;
+            }
             let v: f64 = v.trim().parse().map_err(|_| format!("bad number in {kv}"))?;
             match k.trim() {
                 "min_km" => self.min_km = v,

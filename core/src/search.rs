@@ -590,8 +590,14 @@ impl<'g> Searcher<'g> {
         self.start_xy = (self.g.nx[start as usize], self.g.ny[start as usize]);
         self.near_cache.clear();
         let mut out = Vec::new();
-        for _ in 0..trials {
-            let target = self.rng.uniform(self.p.min_km + 1.0, self.p.max_km - 1.0) * 1000.0;
+        for t in 0..trials {
+            // each length class gets its share of the trials, as in search.py
+            let target = if self.p.length_classes.is_empty() {
+                self.rng.uniform(self.p.min_km + 1.0, self.p.max_km - 1.0) * 1000.0
+            } else {
+                let (lo, hi) = self.p.length_classes[t % self.p.length_classes.len()];
+                self.rng.uniform(lo + 0.5, hi - 0.5) * 1000.0
+            };
             let Some(r) = self.construct(start, target * 0.85) else { continue };
             let r = self.improve(r, iters, target);
             let ev = self.evaluate(&r);
