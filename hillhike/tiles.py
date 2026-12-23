@@ -207,6 +207,8 @@ def build(cfg, cache_dir, out, files=None):
     dem = DEM([make_raster(p, cache_dir, res=cfg.get("dem_resolution_m", 5)) for p in t["dem"]])
     index = []
     total = 0
+    import hashlib
+    digest = hashlib.sha1()
     for k, (ti, edges) in enumerate(sorted(by_tile.items())):
         bb = (ti[0] * TILE_DLAT - 0.01, ti[1] * TILE_DLON - 0.015,
               (ti[0] + 1) * TILE_DLAT + 0.01, (ti[1] + 1) * TILE_DLON + 0.015)
@@ -233,12 +235,15 @@ def build(cfg, cache_dir, out, files=None):
             p0 += c
         data = encode_tile(ti[0], ti[1], edges, ele, scen)
         (out / f"{ti[0]}_{ti[1]}.bin.gz").write_bytes(data)
+        digest.update(data)
         total += len(data)
         index.append([ti[0], ti[1], len(data)])
         if k % 50 == 0:
             print(f"  tile {k + 1}/{len(by_tile)}, {total / 1e6:.1f} MB, {time.time() - t0:.0f}s", flush=True)
     meta = {"format": FORMAT, "name": t.get("name", ""), "tile_dlat": TILE_DLAT, "tile_dlon": TILE_DLON,
             "region": region, "dem": t["dem"], "built": time.strftime("%Y-%m-%d"),
+            # names this data in a loop's recipe: a rebuild with other data gets another one
+            "version": digest.hexdigest()[:8],
             "tiles": index}
     (out / "index.json").write_text(json.dumps(meta, separators=(",", ":")))
     print(f"Wrote {len(index)} tiles, {total / 1e6:.1f} MB, in {time.time() - t0:.0f}s")

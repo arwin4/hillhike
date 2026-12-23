@@ -21,7 +21,14 @@ fn main() {
     let (g, mut i) = if tiles_mode {
         let lat: f64 = args[3].parse().expect("LAT");
         let lon: f64 = args[4].parse().expect("LON");
-        let raw = tiles_around(&args[2], lat, lon, 11000.0);
+        // the search settings come after the point; the tile radius depends on max_km
+        let mut pp = Params::default();
+        for a in &args[5..] {
+            if !a.starts_with("seed=") && !a.starts_with("--") && a.contains('=') {
+                pp.apply(a).unwrap_or_else(|e| panic!("{e}"));
+            }
+        }
+        let raw = tiles_around(&args[2], lat, lon, hillhike_core::tile_radius_m(pp.max_km));
         let refs: Vec<&[u8]> = raw.iter().map(|v| v.as_slice()).collect();
         println!("{} tiles, {:.1} MB unpacked", raw.len(), raw.iter().map(Vec::len).sum::<usize>() as f64 / 1e6);
         (hillhike_core::tiles::assemble(&refs, lat, lon, 1500.0).unwrap_or_else(|e| panic!("{e}")), 5)
@@ -91,20 +98,12 @@ fn main() {
     }
 }
 
-/// The tiles within r metres of a point, decompressed (files missing on disk are skipped).
+/// The tiles around a point, decompressed (files missing on disk are skipped).
 fn tiles_around(dir: &str, lat: f64, lon: f64, r: f64) -> Vec<Vec<u8>> {
-    let (dlat, dlon) = (0.05, 0.08);
-    let ry = r / 111_195.0;
-    let rx = ry / libm::cos(lat.to_radians());
-    let mut out = Vec::new();
-    for i in ((lat - ry) / dlat).floor() as i64..=((lat + ry) / dlat).floor() as i64 {
-        for j in ((lon - rx) / dlon).floor() as i64..=((lon + rx) / dlon).floor() as i64 {
-            if let Ok(gz) = std::fs::read(format!("{dir}/{i}_{j}.bin.gz")) {
-                out.push(gunzip(&gz));
-            }
-        }
-    }
-    out
+    hillhike_core::tiles_around(lat, lon, r, 0.05, 0.08).into_iter()
+        .filter_map(|(i, j)| std::fs::read(format!("{dir}/{i}_{j}.bin.gz")).ok())
+        .map(|gz| gunzip(&gz))
+        .collect()
 }
 
 fn gunzip(gz: &[u8]) -> Vec<u8> {

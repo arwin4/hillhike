@@ -1,0 +1,243 @@
+// Loops from any start point, searched on the device: the Rust search (core/, compiled to
+// WebAssembly) runs in Web Workers over network tiles served from /tiles/<set>/ (built by
+// `python -m hillhike tiles`). Each loop comes from one seed, so a recipe (point, lengths,
+// seed, settings and data version) reproduces it exactly: that is what a share link holds.
+//
+//   await coverageReady; covers(lat, lon)          -> is there network data here?
+//   findLoops({lat, lon, minKm, maxKm}, onLoop, signal, onProgress)
+//   loopFromRecipe(recipe)                           -> the same loop again, or null
+//   recipeToParam(r) / recipeFromParam(s)            -> for ?r=... links
+import wasmUrl from './hillhike_core.wasm?url';
+import type { LngLat, Loop } from '../data';
+
+/** Tile sets the site serves. Add a name here once its tiles are in site/tiles/<name>/. */
+const SETS = ['london'];
+/** Search settings on top of the Rust defaults; bump SETTINGS when they change. */
+const SETTINGS = 's1';
+const PARAMS = 'paved_penalty=8000,repair_iters=40,iters=80';
+
+export interface Recipe {
+  lat: number;
+  lon: number;
+  minKm: number;
+  maxKm: number;
+  seed: number;
+  /** data version: tile set name @ content hash */
+  v: string;
+  /** search settings version */
+  s: string;
+}
+
+export interface FoundLoop extends Loop {
+  ele: number[];
+  recipe: Recipe;
+  score: number;
+}
+
+export interface Progress {
+  tried: number;
+  found: number;
+  /** loops thrown away, by the first rule they broke */
+  rejected: { paved: number; length: number; reuse: number; 'no route': number };
+  done: boolean;
+}
+
+interface TileSet {
+  name: string;
+  version: string;
+  dlat: number;
+  dlon: number;
+  have: Set<string>;
+}
+
+let sets: TileSet[] = [];
+export const coverageReady: Promise<void> = Promise.all(SETS.map(async name => {
+  const r = await fetch(`/tiles/${name}/index.json`);
+  if (!r.ok) return null;
+  const j = await r.json();
+  return { name, version: j.version, dlat: j.tile_dlat, dlon: j.tile_dlon,
+           have: new Set<string>(j.tiles.map((t: number[]) => `${t[0]}_${t[1]}`)) } as TileSet;
+})).then(all => { sets = all.filter((s): s is TileSet => s !== null); }, () => { sets = []; });
+
+const key = (s: TileSet, lat: number, lon: number) => `${Math.floor(lat / s.dlat)}_${Math.floor(lon / s.dlon)}`;
+const setFor = (lat: number, lon: number) => sets.find(s => s.have.has(key(s, lat, lon)));
+
+/** True where network tiles exist for the point (false until coverageReady resolves). */
+export function covers(lat: number, lon: number): boolean {
+  return !!setFor(lat, lon);
+}
+
+// keep in step with tile_radius_m() and tiles_around() in core/src/lib.rs
+const tileRadius = (maxKm: number) => Math.min(2000 + 300 * maxKm, 11000);
+function tilesAround(s: TileSet, lat: number, lon: number, r: number): string[] {
+  const ry = r / 111195, rx = ry / Math.cos(lat * Math.PI / 180);
+  const out: string[] = [];
+  for (let i = Math.floor((lat - ry) / s.dlat); i <= Math.floor((lat + ry) / s.dlat); i++)
+    for (let j = Math.floor((lon - rx) / s.dlon); j <= Math.floor((lon + rx) / s.dlon); j++)
+      if (s.have.has(`${i}_${j}`)) out.push(`${i}_${j}`);
+  return out;
+}
+
+async function gunzip(buf: ArrayBuffer): Promise<Uint8Array> {
+  const b = new Uint8Array(buf);
+  // a server may already have removed the gzip layer (Content-Encoding)
+  if (b[0] !== 0x1f || b[1] !== 0x8b) return b;
+  const ds = new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Uint8Array(await new Response(ds).arrayBuffer());
+}
+
+/** The tiles around a point as one buffer: u32 count, then u32 length + bytes per tile. */
+async function tileBuffer(s: TileSet, lat: number, lon: number, maxKm: number, signal?: AbortSignal) {
+  const names = tilesAround(s, lat, lon, tileRadius(maxKm));
+  const parts = await Promise.all(names.map(async n => {
+    const r = await fetch(`/tiles/${s.name}/${n}.bin.gz`, { signal });
+    if (!r.ok) throw new Error(`tile ${n}: ${r.status}`);
+    return gunzip(await r.arrayBuffer());
+  }));
+  const total = 4 + parts.reduce((a, p) => a + 4 + p.length, 0);
+  const out = new Uint8Array(total);
+  const dv = new DataView(out.buffer);
+  dv.setUint32(0, parts.length, true);
+  let o = 4;
+  for (const p of parts) { dv.setUint32(o, p.length, true); out.set(p, o + 4); o += 4 + p.length; }
+  return out.buffer;
+}
+
+let wasmBytes: Promise<ArrayBuffer> | null = null;
+const loadWasm = () => (wasmBytes ??= fetch(wasmUrl).then(r => r.arrayBuffer()));
+
+interface RawLoop {
+  score: number; km: number; gain: number; paved_frac: number;
+  track: [number, number, number][];
+}
+
+function toLoop(raw: RawLoop, recipe: Recipe): FoundLoop {
+  const line: LngLat[] = raw.track.map(p => [p[1], p[0]]);
+  const xs = line.map(p => p[0]), ys = line.map(p => p[1]);
+  return {
+    id: `r-${recipeToParam(recipe)}`,
+    area: recipe.v.split('@')[0],
+    n: recipe.seed,
+    name: 'From your start',
+    kind: '',
+    region: 'From your start',
+    km: Math.round(raw.km * 10) / 10,
+    gain: Math.round(raw.gain),
+    gain_per_km: Math.round(raw.gain / raw.km),
+    paved: Math.round(raw.paved_frac * 100),
+    drive_min: null,
+    start: line[0],
+    bbox: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
+    line,
+    gpx: null,
+    relief: null,
+    ele: raw.track.map(p => p[2]),
+    recipe,
+    score: raw.score,
+  };
+}
+
+type Pool = { workers: Worker[]; set: TileSet };
+
+async function startPool(lat: number, lon: number, minKm: number, maxKm: number, n: number, signal?: AbortSignal): Promise<Pool> {
+  const set = setFor(lat, lon);
+  if (!set) throw new Error('No network data here yet');
+  const [wasm, tiles] = await Promise.all([loadWasm(), tileBuffer(set, lat, lon, maxKm, signal)]);
+  const params = `${PARAMS},min_km=${minKm},max_km=${maxKm}`;
+  const workers = await Promise.all(Array.from({ length: n }, () => new Promise<Worker>((ok, fail) => {
+    const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+    w.onmessage = ({ data }) => data.type === 'ready' ? ok(w) : fail(new Error(data.message));
+    w.onerror = e => fail(new Error(e.message));
+    w.postMessage({ type: 'init', wasm, tiles, lat, lon, params });
+  })));
+  return { workers, set };
+}
+
+const runTrial = (w: Worker, seed: number) => new Promise<{ loop?: RawLoop; rejected?: string }>((ok, fail) => {
+  w.onmessage = ({ data }) => data.type === 'trial' ? ok(data) : fail(new Error(data.message));
+  w.postMessage({ type: 'trial', seed });
+});
+
+/**
+ * Search loops from a point, streaming each one to onLoop as it is found. Stops after
+ * `want` loops or `maxTries` seeds, or when the signal aborts. Seeds are 1, 2, 3...: the
+ * same point and lengths give the same loops on every device.
+ */
+export async function findLoops(
+  q: { lat: number; lon: number; minKm: number; maxKm: number; want?: number; maxTries?: number },
+  onLoop: (l: FoundLoop) => void,
+  signal?: AbortSignal,
+  onProgress?: (p: Progress) => void,
+): Promise<Progress> {
+  await coverageReady;
+  const want = q.want ?? 5, maxTries = q.maxTries ?? 40;
+  const n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
+  const prog: Progress = { tried: 0, found: 0, rejected: { paved: 0, length: 0, reuse: 0, 'no route': 0 }, done: false };
+  const pool = await startPool(q.lat, q.lon, q.minKm, q.maxKm, n, signal);
+  const stop = () => pool.workers.forEach(w => w.terminate());
+  signal?.addEventListener('abort', stop, { once: true });
+  let next = 1;
+  const base = { lat: q.lat, lon: q.lon, minKm: q.minKm, maxKm: q.maxKm, v: `${pool.set.name}@${pool.set.version}`, s: SETTINGS };
+  try {
+    await Promise.all(pool.workers.map(async w => {
+      while (!signal?.aborted && prog.found < want && next <= maxTries) {
+        const seed = next++;
+        const r = await runTrial(w, seed);
+        prog.tried++;
+        if (r.loop) {
+          prog.found++;
+          onLoop(toLoop(r.loop, { ...base, seed }));
+        } else if (r.rejected && r.rejected in prog.rejected) {
+          prog.rejected[r.rejected as keyof Progress['rejected']]++;
+        }
+        onProgress?.({ ...prog });
+      }
+    }));
+  } catch (e) {
+    if (!signal?.aborted) throw e;
+  } finally {
+    stop();
+  }
+  prog.done = true;
+  onProgress?.({ ...prog });
+  return prog;
+}
+
+/** Run a recipe again (a shared link). Null if the data or settings have changed since. */
+export async function loopFromRecipe(r: Recipe, signal?: AbortSignal): Promise<FoundLoop | null> {
+  await coverageReady;
+  const set = setFor(r.lat, r.lon);
+  if (!set || `${set.name}@${set.version}` !== r.v || r.s !== SETTINGS) return null;
+  const pool = await startPool(r.lat, r.lon, r.minKm, r.maxKm, 1, signal);
+  try {
+    const t = await runTrial(pool.workers[0], r.seed);
+    return t.loop ? toLoop(t.loop, r) : null;
+  } finally {
+    pool.workers.forEach(w => w.terminate());
+  }
+}
+
+/** Compact text for a URL parameter: lat_lon_min_max_seed_version_settings. */
+export function recipeToParam(r: Recipe): string {
+  return [r.lat.toFixed(5), r.lon.toFixed(5), r.minKm, r.maxKm, r.seed, r.v, r.s].join('_');
+}
+
+export function recipeFromParam(p: string): Recipe | null {
+  const f = p.split('_');
+  if (f.length !== 7) return null;
+  const [lat, lon, minKm, maxKm, seed] = f.slice(0, 5).map(Number);
+  if ([lat, lon, minKm, maxKm, seed].some(x => !Number.isFinite(x))) return null;
+  return { lat, lon, minKm, maxKm, seed, v: f[5], s: f[6] };
+}
+
+/** A GPX file for a found loop (the precomputed loops have theirs on the server). */
+export function toGpx(l: FoundLoop): string {
+  const pts = l.line.map((p, i) => `<trkpt lat="${p[1].toFixed(6)}" lon="${p[0].toFixed(6)}"><ele>${l.ele[i].toFixed(1)}</ele></trkpt>`).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Too Flat" xmlns="http://www.topografix.com/GPX/1/1">
+<trk><name>Too Flat loop, ${l.km} km, ${l.gain} m</name><trkseg>
+${pts}
+</trkseg></trk>
+</gpx>
+`;
+}

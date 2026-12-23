@@ -88,6 +88,25 @@ impl Params {
     }
 }
 
+/// How far around the start the network is loaded: room for the longest loop allowed.
+/// Part of the recipe, so the phone and a rebuild load the same tiles.
+pub fn tile_radius_m(max_km: f64) -> f64 {
+    (2000.0 + 300.0 * max_km).min(11000.0)
+}
+
+/// Tiles (row, column) within `r` metres of a point, in the fixed order they are joined.
+pub fn tiles_around(lat: f64, lon: f64, r: f64, dlat: f64, dlon: f64) -> Vec<(i64, i64)> {
+    let ry = r / 111_195.0;
+    let rx = ry / libm::cos(lat.to_radians());
+    let mut out = Vec::new();
+    for i in libm::floor((lat - ry) / dlat) as i64..=libm::floor((lat + ry) / dlat) as i64 {
+        for j in libm::floor((lon - rx) / dlon) as i64..=libm::floor((lon + rx) / dlon) as i64 {
+            out.push((i, j));
+        }
+    }
+    out
+}
+
 /// xoshiro256** seeded by splitmix64: small, fast and the same on every platform.
 pub struct Rng([u64; 4]);
 
@@ -298,6 +317,11 @@ mod wasm {
                 0
             }
         }
+    }
+
+    #[no_mangle]
+    pub extern "C" fn tile_radius(max_km: f64) -> f64 {
+        tile_radius_m(max_km)
     }
 
     #[no_mangle]
