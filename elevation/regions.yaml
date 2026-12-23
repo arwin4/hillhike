@@ -13,11 +13,3 @@ gelderland:
   release: elevation-v1
   credits: "AHN (CC0), Geobasis NRW (dl-de/zero-2.0), GEDTM30 (CC BY 4.0)"
 
-# South-east England, the phone search's first region (london.yaml tiles.region). Filled from
-# the EA 10 m national file, so it needs no web service; its 1% gaps (mostly coast) fall
-# through to the next dem: source of whatever reads the store.
-se-england:
-  bbox: [50.85, -1.00, 52.00, 0.90]
-  sources:
-    - {name: ea10}
-  credits: "Environment Agency LIDAR Composite DTM 10 m (OGL v3)"
