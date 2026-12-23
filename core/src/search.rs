@@ -521,6 +521,17 @@ impl<'g> Searcher<'g> {
         route
     }
 
+    /// The start for a seed when the network offers several (tiles::assemble): odd seeds
+    /// start at the point itself, even ones on a path up to 1.5 km away.
+    pub fn start_for(&self, seed: u64) -> u32 {
+        let st = &self.g.starts;
+        if st.len() == 1 || seed % 2 == 1 {
+            st[0]
+        } else {
+            st[1 + (Rng::new(seed ^ 0x5eed).next_u64() % (st.len() as u64 - 1)) as usize]
+        }
+    }
+
     /// One loop from `start` with its own seed: the unit a recipe (point, seed, settings,
     /// data version) reproduces. Err gives the first rule the loop broke.
     pub fn trial(&mut self, start: u32, seed: u64) -> Result<Found, &'static str> {
@@ -533,13 +544,15 @@ impl<'g> Searcher<'g> {
         let r = self.construct(start, target * 0.85).ok_or("no route")?;
         let mut r = self.improve(r, self.p.iters, target);
         let mut ev = self.evaluate(&r);
-        if self.p.repair_iters > 0 && ev.reuse == 0 && ev.mt.paved_frac > self.p.max_paved_frac {
-            // a loop that is good but for a little too much tarmac: keep improving with the
-            // tarmac rule weighing much more (the usual failure from a start in a village)
-            let keep = self.p.paved_penalty;
-            self.p.paved_penalty = keep * 5.0;
+        if self.p.repair_iters > 0 && !route::feasible(&ev, &self.p) {
+            // a loop that breaks a rule (most often too much tarmac from a start in a
+            // village): keep improving with the rules weighing five times more
+            let keep = self.p.clone();
+            self.p.paved_penalty *= 5.0;
+            self.p.reuse_penalty *= 5.0;
+            self.p.length_penalty *= 5.0;
             r = self.improve(r, self.p.repair_iters, target);
-            self.p.paved_penalty = keep;
+            self.p = keep;
             ev = self.evaluate(&r);
         }
         if route::feasible(&ev, &self.p) {

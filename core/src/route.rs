@@ -208,8 +208,8 @@ pub fn score(mt: &Metrics, reuse: usize, p: &Params) -> f64 {
     let mut v = mt.gain - p.per_km * mt.km - p.per_revisit_m * mt.revisit_m
         - p.per_parallel_m * mt.parallel_m - p.per_repeat_climb * mt.repeat_climbs as f64
         + p.per_scenic_km * mt.scenic_km;
-    v -= 300.0 * reuse as f64;
-    v -= 60.0 * (p.min_km - mt.km).max(0.0) + 60.0 * (mt.km - p.max_km).max(0.0);
+    v -= p.reuse_penalty * reuse as f64;
+    v -= p.length_penalty * ((p.min_km - mt.km).max(0.0) + (mt.km - p.max_km).max(0.0));
     v -= p.paved_penalty * (mt.paved_frac - p.max_paved_frac).max(0.0);
     v
 }

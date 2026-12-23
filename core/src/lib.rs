@@ -42,7 +42,12 @@ pub struct Params {
     pub scenery_discount: f64,
     /// score cost per unit of paved share above the cap (route.score: 2000)
     pub paved_penalty: f64,
-    /// extra moves for a loop that only breaks the tarmac cap (0 = off, as in Python)
+    /// score cost per edge walked twice (route.score: 300)
+    pub reuse_penalty: f64,
+    /// score cost per km outside the length range (route.score: 60)
+    pub length_penalty: f64,
+    /// extra moves, with the rule penalties five times heavier, for a loop that breaks a rule
+    /// (0 = off, as in Python)
     pub repair_iters: usize,
     pub trials: usize,
     pub iters: usize,
@@ -58,7 +63,7 @@ impl Default for Params {
             summit_radius_m: 150.0, parallel_radius_m: 100.0, climb_bonus: 40.0,
             corridor_factor: 4.0, corridor_exempt_m: 300.0, waypoint_radius_m: 450.0,
             grasp_prob: 0.5, grasp_paved_weight: 0.3, scenery_discount: 0.25,
-            paved_penalty: 2000.0, repair_iters: 0, trials: 10, iters: 80,
+            paved_penalty: 2000.0, reuse_penalty: 300.0, length_penalty: 60.0, repair_iters: 0, trials: 10, iters: 80,
         }
     }
 }
@@ -79,6 +84,8 @@ impl Params {
                 "scenery_discount" => self.scenery_discount = v,
                 "paved_penalty" => self.paved_penalty = v,
                 "repair_iters" => self.repair_iters = v as usize,
+                "reuse_penalty" => self.reuse_penalty = v,
+                "length_penalty" => self.length_penalty = v,
                 "trials" => self.trials = v as usize,
                 "iters" => self.iters = v as usize,
                 other => return Err(format!("unknown setting {other}")),
@@ -300,11 +307,11 @@ mod wasm {
     #[no_mangle]
     pub extern "C" fn trial(seed: u32) -> i32 {
         let g = GRAPH.with(|c| *c.borrow()).expect("assemble() first");
-        let start = g.starts[0];
-        let res = SEARCHER.with(|cell| {
+        let (start, res) = SEARCHER.with(|cell| {
             let mut cell = cell.borrow_mut();
             let s = cell.get_or_insert_with(|| Searcher::new(g, PARAMS.with(|p| p.borrow().clone()), 0));
-            s.trial(start, seed as u64)
+            let start = s.start_for(seed as u64);
+            (start, s.trial(start, seed as u64))
         });
         match res {
             Ok(f) => {

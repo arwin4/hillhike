@@ -59,7 +59,7 @@ fn main() {
         let t1 = Instant::now();
         for k in 0..p.trials as u64 {
             let ts = Instant::now();
-            match s.trial(g.starts[0], seed0 + k) {
+            match s.trial(s.start_for(seed0 + k), seed0 + k) {
                 Ok(f) => {
                     let m = &f.eval.mt;
                     println!("seed {}: score {:.0}, {:.1} km, {:.0} m, {:.0}% paved, in {:.2}s",
@@ -71,7 +71,7 @@ fn main() {
         }
         println!("{} loops in {:.1}s on one core", found.len(), t1.elapsed().as_secs_f64());
         if let Some(path) = json_out {
-            std::fs::write(path, found_json(&g, g.starts[0], &found, true)).expect("cannot write json");
+            std::fs::write(path, found_json(&g, 0, &found, true)).expect("cannot write json");
         }
         return;
     }

@@ -160,17 +160,18 @@ const runTrial = (w: Worker, seed: number) => new Promise<{ loop?: RawLoop; reje
 
 /**
  * Search loops from a point, streaming each one to onLoop as it is found. Stops after
- * `want` loops or `maxTries` seeds, or when the signal aborts. Seeds are 1, 2, 3...: the
+ * `want` loops, `maxTries` seeds or `maxMs` (a dense city centre can take long and rarely
+ * gives a loop), or when the signal aborts. Seeds are 1, 2, 3...: the
  * same point and lengths give the same loops on every device.
  */
 export async function findLoops(
-  q: { lat: number; lon: number; minKm: number; maxKm: number; want?: number; maxTries?: number },
+  q: { lat: number; lon: number; minKm: number; maxKm: number; want?: number; maxTries?: number; maxMs?: number },
   onLoop: (l: FoundLoop) => void,
   signal?: AbortSignal,
   onProgress?: (p: Progress) => void,
 ): Promise<Progress> {
   await coverageReady;
-  const want = q.want ?? 5, maxTries = q.maxTries ?? 40;
+  const want = q.want ?? 5, maxTries = q.maxTries ?? 40, until = performance.now() + (q.maxMs ?? 25000);
   const n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
   const prog: Progress = { tried: 0, found: 0, rejected: { paved: 0, length: 0, reuse: 0, 'no route': 0 }, done: false };
   const pool = await startPool(q.lat, q.lon, q.minKm, q.maxKm, n, signal);
@@ -180,7 +181,7 @@ export async function findLoops(
   const base = { lat: q.lat, lon: q.lon, minKm: q.minKm, maxKm: q.maxKm, v: `${pool.set.name}@${pool.set.version}`, s: SETTINGS };
   try {
     await Promise.all(pool.workers.map(async w => {
-      while (!signal?.aborted && prog.found < want && next <= maxTries) {
+      while (!signal?.aborted && prog.found < want && next <= maxTries && performance.now() < until) {
         const seed = next++;
         const r = await runTrial(w, seed);
         prog.tried++;

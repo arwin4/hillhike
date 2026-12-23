@@ -383,6 +383,13 @@ pub fn assemble(tiles: &[&[u8]], lat0: f64, lon0: f64, snap_m: f64) -> Result<Gr
     if dist(s) > snap_m {
         return Err(format!("no usable path within {snap_m:.0} m"));
     }
-    g.starts = vec![s];
+    // more starts for later seeds: junctions with an unpaved path within 1.5 km, highest
+    // first, for when the point itself is in a town (search::Searcher::start_for)
+    let mut wide = Vec::new();
+    g.nodes_near(0.0, 0.0, 1500.0, &mut wide);
+    wide.retain(|&u| u != s && unpaved(u));
+    wide.sort_by(|&p, &q| g.nele[q as usize].total_cmp(&g.nele[p as usize]).then(p.cmp(&q)));
+    wide.truncate(24);
+    g.starts = std::iter::once(s).chain(wide).collect();
     Ok(g)
 }
