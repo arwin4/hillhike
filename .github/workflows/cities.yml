@@ -8,7 +8,7 @@ name: Build city loops
 on:
   push:
     branches: [claude/project-thread-whydd2]
-    paths: ["cities.json", "hillhike/**", "cologne.yaml", "ruhr.yaml", "birmingham.yaml", "randstad.yaml", ".github/workflows/cities.yml"]
+    paths: ["cities.json", "hillhike/**", "cologne.yaml", "ruhr.yaml", "birmingham.yaml", "randstad.yaml", "paris.yaml", "newyork.yaml", ".github/workflows/cities.yml"]
   workflow_dispatch:
     inputs:
       cities:

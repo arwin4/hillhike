@@ -71,7 +71,7 @@ All settings are in `config.yaml`, with a comment on each. The groups:
    elevation used to find areas: `os50` (Great Britain) or `terrarium` (worldwide Terrain Tiles,
    which read about 1.2× the os50 relief, so raise `min_relief_m` to match); `sea_below_m` treats
    lower heights as sea. City profiles: `london.yaml`, `cologne.yaml`, `ruhr.yaml`,
-   `birmingham.yaml`, `randstad.yaml`; the "Build city loops" workflow runs them in the cloud.
+   `birmingham.yaml`, `randstad.yaml`, `paris.yaml`, `newyork.yaml`; the "Build city loops" workflow runs them in the cloud.
 2. **`constraints`**: hard rules (length range, paved share). Loops breaking them are never listed.
 3. **`score`**: how loops are ranked. Score = climbing − `per_km` × km − penalties for walking
    alongside an earlier part of the loop, for running 40–100 m beside one (`per_parallel_m`), and

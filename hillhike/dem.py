@@ -48,6 +48,24 @@ PROVIDERS = {
         "coverage_hint": "dtm",
         "native_res": 1.0,
     },
+    # France: IGN RGE ALTI (1 m laser / 5 m), bare earth, open licence. The Géoplateforme
+    # has no WCS; its raster WMS returns real heights as GeoTIFF (-99999 = no data).
+    "ign": {
+        "kind": "wms",
+        "url": "https://data.geopf.fr/wms-r",
+        "layer": "ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES",
+        "epsg": 2154,
+        "native_res": 1.0,
+    },
+    # United States: USGS 3DEP (1 m laser where flown, 1/3 arc-second elsewhere), bare
+    # earth, public domain, served as an ArcGIS image service. Requested in UTM 18N, which
+    # suits the New York area; add a provider per UTM zone for other US cities.
+    "usgs18": {
+        "kind": "arcgis",
+        "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage",
+        "epsg": 32618,
+        "native_res": 1.0,
+    },
 }
 
 # Credits shown on the overview page, per provider.
@@ -56,6 +74,7 @@ CREDITS = {
     "ea": "Environment Agency LIDAR (OGL)", "ea1m": "Environment Agency LIDAR (OGL)",
     "os50": "OS Terrain 50 © Crown copyright",
     "terrarium": "Mapzen Terrain Tiles (SRTM and others)",
+    "ign": "IGN RGE ALTI", "usgs18": "USGS 3DEP",
 }
 
 
@@ -70,6 +89,8 @@ def make_raster(name, cache_dir, res=5.0):
         r = Terrain50Raster(cache_dir)
     elif name == "terrarium":
         r = TerrariumRaster(cache_dir)
+    elif PROVIDERS[name].get("kind") in ("wms", "arcgis"):
+        r = MapRaster(name, cache_dir, res=res)
     else:
         r = WCSRaster(name, cache_dir, res=res)
     r.failed = name in UNAVAILABLE
@@ -268,6 +289,36 @@ class WCSRaster:
                  + a[r0 + 1, c0] * (1 - dx) * dy + a[r0 + 1, c0 + 1] * dx * dy)
             out[m] = v
         return out
+
+
+class MapRaster(WCSRaster):
+    """Elevation from services that render a bounding box at a requested size rather than
+    serve WCS coverages: an OGC WMS returning GeoTIFF heights (IGN), or an ArcGIS image
+    service's exportImage (USGS). Tiling, caching and sampling are the WCS ones."""
+
+    def __init__(self, name, cache_dir, res=5.0, tile_m=2000.0):
+        p = PROVIDERS[name]
+        p.setdefault("coverage_hint", "")
+        super().__init__(name, cache_dir, res=res, tile_m=tile_m)
+        self.kind = p["kind"]
+        self.layer = p.get("layer")
+
+    def _fetch_tile(self, i, j):
+        x0, y0 = i * self.tile_m, j * self.tile_m
+        x1, y1 = x0 + self.tile_m, y0 + self.tile_m
+        if self.kind == "wms":
+            params = {"SERVICE": "WMS", "VERSION": "1.3.0", "REQUEST": "GetMap",
+                      "LAYERS": self.layer, "STYLES": "", "CRS": f"EPSG:{self.epsg}",
+                      "BBOX": f"{x0},{y0},{x1},{y1}", "WIDTH": self.n, "HEIGHT": self.n,
+                      "FORMAT": "image/geotiff"}
+        else:
+            params = {"bbox": f"{x0},{y0},{x1},{y1}", "bboxSR": self.epsg, "imageSR": self.epsg,
+                      "size": f"{self.n},{self.n}", "format": "tiff", "pixelType": "F32",
+                      "interpolation": "RSP_BilinearInterpolation", "f": "image"}
+        a = self._read(self._get(params, timeout=180))
+        if a is None or a.shape != (self.n, self.n):
+            return np.full((self.n, self.n), np.nan, np.float32)
+        return a.astype(np.float32)
 
 
 OS_DOWNLOADS = "https://api.os.uk/downloads/v1/products/Terrain50/downloads"
