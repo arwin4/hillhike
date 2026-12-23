@@ -18,6 +18,8 @@ import argparse
 import io
 import json
 import math
+import multiprocessing as mp
+import os
 import time
 from pathlib import Path
 
@@ -66,7 +68,8 @@ def encode(h, fmt="png"):
     if fmt == "webp":
         Image.fromarray(rgb).save(buf, "WEBP", lossless=True, quality=100, method=4)
     else:
-        Image.fromarray(rgb).save(buf, "PNG", compress_level=9)
+        # level 6: ten times faster than 9 for about 10% larger tiles
+        Image.fromarray(rgb).save(buf, "PNG", compress_level=6)
     return buf.getvalue()
 
 
@@ -107,7 +110,12 @@ def build(name, out_path=None, cache_dir="cache_elev", fmt="png", regions=None):
     for r, bb in srcs:
         print(f"[{r.name}] fetching {bb}")
         try:
-            r.ensure_bbox(tuple(bb))
+            from .dem import Terrain50Raster, WCSRaster
+            if isinstance(r, WCSRaster) and not isinstance(r, Terrain50Raster):
+                # web services: several requests at once
+                r.ensure_bbox(tuple(bb), workers=int(region.get("workers", 4)))
+            else:
+                r.ensure_bbox(tuple(bb))
         except RuntimeError as e:
             # a rate-limited service must not sink the region: the next source fills in,
             # and the shares printed at the end show how much it had to
@@ -119,28 +127,27 @@ def build(name, out_path=None, cache_dir="cache_elev", fmt="png", regions=None):
     used = {r.name: 0 for r, _ in srcs}
     written = nbytes = 0
     t1 = time.time()
+    # Encoding is CPU-bound: worker processes forked after the fetch share the sources'
+    # arrays copy-on-write. Chunks come back in order, so the archive stays clustered.
+    global _BUILD
+    _BUILD = (srcs, fmt)
+    chunks = [tiles[i:i + 200] for i in range(0, len(tiles), 200)]
+    nproc = int(region.get("processes", os.cpu_count() or 1))
     with open(out_path, "wb") as f:
         w = Writer(f)
-        for k, (tx, ty) in enumerate(tiles):
-            gx, gy = np.meshgrid(tx * PX + np.arange(PX) + 0.5, ty * PX + np.arange(PX) + 0.5)
-            lon, lat = px_to_lonlat(gx.ravel(), gy.ravel())
-            h = np.full(lon.shape, np.nan)
-            for r, bb in srcs:
-                s, wst, n, e = bb
-                need = np.isnan(h) & (lat >= s) & (lat <= n) & (lon >= wst) & (lon <= e)
-                if not need.any():
-                    continue
-                v = r.sample(lat[need], lon[need])
-                h[need] = v
-                used[r.name] += int(np.isfinite(v).sum())
-            if np.isnan(h).all():
-                continue                                    # sea or outside every source
-            data = encode(h.reshape(PX, PX), fmt)
-            w.write_tile(zxy_to_tileid(ZOOM, tx, ty), data)
-            written += 1
-            nbytes += len(data)
-            if k % 500 == 0:
-                print(f"  tile {k + 1}/{len(tiles)}", flush=True)
+        pool = mp.get_context("fork").Pool(nproc) if nproc > 1 else None
+        results = pool.imap(_encode_chunk, chunks) if pool else map(_encode_chunk, chunks)
+        for k, (done, counts) in enumerate(results):
+            for tid, data in done:
+                w.write_tile(tid, data)
+                written += 1
+                nbytes += len(data)
+            for name_, c in counts.items():
+                used[name_] += c
+            if k % 10 == 0:
+                print(f"  tiles {(k + 1) * 200}/{len(tiles)}", flush=True)
+        if pool:
+            pool.close()
         s, wst, n, e = region["bbox"]
         meta = {"name": f"elevation-{name}", "encoding": "mapbox", "format": fmt,
                 "sources": [r.name for r, _ in srcs],
@@ -163,6 +170,32 @@ def build(name, out_path=None, cache_dir="cache_elev", fmt="png", regions=None):
     stats["kb_per_km2"] = round(stats["mb"] * 1024 / max(stats["km2"], 1), 1)
     print(json.dumps(stats))
     return stats
+
+
+_BUILD = None
+
+
+def _encode_chunk(chunk):
+    """Heights for a run of tiles from the build's sources, encoded; empty tiles skipped."""
+    from pmtiles.tile import zxy_to_tileid
+    srcs, fmt = _BUILD
+    out, used = [], {}
+    for tx, ty in chunk:
+        gx, gy = np.meshgrid(tx * PX + np.arange(PX) + 0.5, ty * PX + np.arange(PX) + 0.5)
+        lon, lat = px_to_lonlat(gx.ravel(), gy.ravel())
+        h = np.full(lon.shape, np.nan)
+        for r, bb in srcs:
+            s, w, n, e = bb
+            need = np.isnan(h) & (lat >= s) & (lat <= n) & (lon >= w) & (lon <= e)
+            if not need.any():
+                continue
+            v = r.sample(lat[need], lon[need])
+            h[need] = v
+            used[r.name] = used.get(r.name, 0) + int(np.isfinite(v).sum())
+        if np.isnan(h).all():
+            continue                                    # sea or outside every source
+        out.append((zxy_to_tileid(ZOOM, tx, ty), encode(h.reshape(PX, PX), fmt)))
+    return out, used
 
 
 def _bbox_km2(bbox):
@@ -318,3 +351,89 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+# ---- Mapterhorn ---------------------------------------------------------------------
+MAPTERHORN = "https://s3.us-west-2.amazonaws.com/us-west-2.opendata.source.coop/mapterhorn/mapterhorn/"
+
+
+class MapterhornRaster:
+    """Mapterhorn terrain tiles (mapterhorn.com) as a `dem:` provider named `mapterhorn`:
+    open national laser data blended with Copernicus GLO-30 where there is none, terrarium
+    encoding, 512 px. Zoom 13+ lives in one archive per zoom-6 square, read by range requests
+    from the source.coop mirror (reachable from the sandbox). Each spot uses the highest
+    zoom that has a tile there, so laser data (z15–17) where it exists, GLO-30 (z12–14)
+    elsewhere; `mapterhorn:<z>` caps the zoom. Check a country against laser data before
+    scoring loops on it: in the Veluwe it is GLO-30 (docs/elevation-store.md)."""
+
+    failed = False
+    px = 512
+
+    def __init__(self, cache_dir, max_zoom=17):
+        self.name = "mapterhorn"
+        self.max_zoom = max_zoom
+        self.dir = Path(cache_dir) / "dem_mapterhorn"
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.readers, self.tiles = {}, {}
+
+    def ensure_bbox(self, bbox, budget=None):
+        pass                                # tiles are read lazily and cached per tile
+
+    def _reader(self, name):
+        from pmtiles.reader import Reader
+        if name not in self.readers:
+            self.readers[name] = Reader(_range_source(MAPTERHORN + name))
+        return self.readers[name]
+
+    def _get(self, z, x, y):
+        """Decoded tile or None; z >= 13 from the zoom-6 square's archive, else planet."""
+        key = (z, x, y)
+        if key in self.tiles:
+            return self.tiles[key]
+        path = self.dir / f"{z}_{x}_{y}.npy"
+        if path.exists():
+            a = np.load(path)
+        else:
+            name = f"6-{x >> (z - 6)}-{y >> (z - 6)}.pmtiles" if z >= 13 else "planet.pmtiles"
+            try:
+                data = self._reader(name).get(z, x, y)
+            except RuntimeError:
+                data = None
+            if data is None:
+                a = np.zeros((0, 0), np.float32)            # remembered as missing
+            else:
+                rgb = np.asarray(Image.open(io.BytesIO(data)).convert("RGB")).astype(np.float32)
+                a = rgb[..., 0] * 256 + rgb[..., 1] + rgb[..., 2] / 256 - 32768
+            np.save(path, a)
+        a = a if a.size else None
+        self.tiles[key] = a
+        return a
+
+    def sample(self, lat, lon):
+        lat, lon = np.atleast_1d(lat).astype(float), np.atleast_1d(lon).astype(float)
+        out = np.full(lat.shape, np.nan)
+        if not len(lat):
+            return out
+        # highest zoom first; points without a tile there drop to the next zoom down
+        for z in range(self.max_zoom, 11, -1):
+            m = np.isnan(out)
+            if not m.any():
+                break
+            gx, gy = lonlat_to_px(lon[m], lat[m], z)
+            gx, gy = gx * 2 - 0.5, gy * 2 - 0.5     # 512 px tiles: twice the 256 px counts
+            x0, y0 = np.floor(gx).astype(np.int64), np.floor(gy).astype(np.int64)
+            dx, dy = gx - x0, gy - y0
+            acc = np.zeros(m.sum())
+            for ox, oy, w in ((0, 0, (1 - dx) * (1 - dy)), (1, 0, dx * (1 - dy)),
+                              (0, 1, (1 - dx) * dy), (1, 1, dx * dy)):
+                px, py = x0 + ox, y0 + oy
+                tx, ty = px // self.px, py // self.px
+                v = np.full(m.sum(), np.nan)
+                for t in set(zip(tx.tolist(), ty.tolist())):
+                    a = self._get(z, *t)
+                    if a is not None:
+                        k = (tx == t[0]) & (ty == t[1])
+                        v[k] = a[py[k] - t[1] * self.px, px[k] - t[0] * self.px]
+                acc += w * v
+            out[m] = acc
+        return out

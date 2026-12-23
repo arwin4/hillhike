@@ -117,6 +117,60 @@ Costs:
    under $2 a month). Render, which hosts the site, is not suited to serving gigabytes of tiles.
    The phone search does not need this: its network tiles carry the heights.
 
+## Mapterhorn (checked December 2026)
+
+[Mapterhorn](https://mapterhorn.com) publishes worldwide terrain tiles (terrarium encoding,
+512 px, WebP) that blend open national laser data with Copernicus GLO-30 where there is
+none: one planet archive to zoom 12, then one archive per zoom-6 square for zoom 13–18,
+about 10 TiB in all. Mirrored on source.coop (S3), which the sandbox can reach. 134 sources,
+each listed with its licence in its attribution.json; Mapterhorn adds no licence of its own,
+allows commercial use and self-hosting (FAQ), and asks for a link to
+mapterhorn.com/attribution.
+
+Highest zoom with tiles at a hilly spot near each city (z15+ means laser data):
+
+| place | zoom | source |
+|---|---|---|
+| Nijmegen hills, Maastricht | 16 | AHN5 5 m |
+| Posbank, Hoog Soeren, Arnhem, Utrechtse Heuvelrug | 14 | GLO-30 (AHN5 not there yet) |
+| Bergisches Land, Ruhr hills | 16 | NRW DGM1 |
+| Box Hill, Clent Hills | 16 | EA composite 1 m |
+| Fontainebleau, Vexin | 16–17 | IGN RGE ALTI |
+| Hudson Highlands | 16 | USGS 3DEP 1 m |
+| Oak Ridges, Niagara Escarpment | 15 | NRCan HRDEM 2 m |
+| Dandenongs (Melbourne) | 14 | not laser at this spot |
+| Ardennes | 17 | Wallonia 0.5 m |
+
+Against the laser data (same transects and loops as above): Nijmegen bias +0.03 m and climbing
+−1%, Reichswald −0.04 m and −0%; Posbank +5.5 m and −6%, Hoog Soeren +5.8 m and +49%,
+Amerongen +3.0 m and +77% (that is GLO-30's tree bias); the nine London loops +4.8%, the same
+as the EA 10 m and 2 m data give against those GPX heights.
+
+So: provider `mapterhorn` (`mapterhorn:<z>` caps the zoom) reads it directly, highest zoom
+first, and is the source to use wherever it has laser data, which removes the need to fill
+most regions ourselves. Our own store stays for the Netherlands (AHN 0.5 m) and any place
+where Mapterhorn falls back to GLO-30 and a national service exists. FABDEM is CC BY-NC-SA 4.0
+(non-commercial, share-alike), so it is not used.
+
+## Filling regions cheaply
+
+A region of 4,000 km² took about 75 minutes of Actions time the first time (Gelderland), and
+the repository's monthly allowance is shared with the city builds. So:
+
+1. **National files instead of web services where a country offers one.** England's 10 m
+   composite is one 5.3 GB download (`scripts/fetch_ea10.sh`, provider `ea10`); filling from
+   it makes no requests at all, and it works from the Claude sandbox, so it costs no Actions
+   minutes. On the nine London pilot loops it gives 4.5% more climbing than the 2 m composite
+   (+3% to +9% per loop, mean absolute height difference 1.2 m), about the same as the terrain
+   tiles at zoom 13. The EA's 2 m WCS answers 429 from the sandbox.
+2. **Several requests at once** for web services (`workers`, default 4) and **all cores for
+   encoding** (`processes`), with PNG level 6 instead of 9 (ten times faster, 10% larger).
+   South-east England (16,800 km², about 32,000 tiles) should encode in about half an hour on
+   four cores.
+3. Build in the sandbox where the sources are reachable from it (`GH_TOKEN=$(gh auth token)`
+   for the release upload); use the workflow only for services the sandbox can't reach (AHN,
+   NRW, GEDTM30, unless those hosts are allowed in the environment).
+
 ## What changes for other work
 
 1. City builds: once a city's region is in the store, its profile switches to
