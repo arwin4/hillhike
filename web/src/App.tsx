@@ -3,11 +3,14 @@ import MapView from './MapView';
 import Profile from './Profile';
 import Preview from './Preview';
 import Logo from './Logo';
+import StartIcon from './StartIcon';
 import { distanceKm, fmtAway, fmtKm, loadIndex, loadLoop, type Index, type Loop, type LoopDetail, type LngLat } from './data';
 
 type Locating = 'idle' | 'asking' | 'denied' | 'failed';
 
 // the selected loop lives in the URL (?loop=london-3), so it can be shared and Back works
+export type Sheet = 'full' | 'half' | 'closed';
+
 const loopFromUrl = () => new URLSearchParams(location.search).get('loop');
 const areaFromUrl = () => new URLSearchParams(location.search).get('area');
 // the byline names the hill area; the start's own name (often a car park) says little
@@ -23,11 +26,15 @@ export default function App() {
   const [locating, setLocating] = useState<Locating>('idle');
   const [areaId, setAreaId] = useState<string | null>(areaFromUrl);
   const [focus, setFocus] = useState<{ bounds: [LngLat, LngLat]; key: number } | null>(null);
-  const [open, setOpen] = useState(true);
+  const [sheet, setSheet] = useState<Sheet>('half');
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => { scroller.current?.scrollTo({ top: 0 }); }, [selectedId]);
   // once located, bring the nearest loops into view in the panel
-  useEffect(() => { if (me) scroller.current?.querySelector('.listhead')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, [me]);
+  // (scrolls the panel only: scrollIntoView would also scroll the page under a half-open sheet)
+  useEffect(() => {
+    const box = scroller.current, head = box?.querySelector<HTMLElement>('.listhead');
+    if (me && box && head) box.scrollTo({ top: box.scrollTop + head.getBoundingClientRect().top - box.getBoundingClientRect().top - 8, behavior: 'smooth' });
+  }, [me]);
 
   useEffect(() => { loadIndex().then(setData, e => setError(String(e))); }, []);
   // a shared area link (?area=london, where the old area pages now redirect) opens on that area
@@ -56,7 +63,7 @@ export default function App() {
 
   const select = useCallback((id: string | null) => {
     setSelectedId(id);
-    setOpen(true);
+    setSheet(s => (s === 'closed' ? 'half' : s));
     const url = new URL(location.href);
     url.searchParams.delete('area');
     if (id) url.searchParams.set('loop', id); else url.searchParams.delete('loop');
@@ -100,9 +107,9 @@ export default function App() {
         </a>
       </header>
       {data && <MapView areas={data.areas} loops={data.loops} selected={selected} detail={detail} hovered={hovered}
-        me={me} focus={focus} sheetOpen={open} onSelect={select} onHover={setHovered} />}
-      <section className={`panel${open ? '' : ' closed'}`} aria-label={selected ? title(selected) : 'Find a loop'}>
-        <Grip open={open} onToggle={setOpen} />
+        me={me} focus={focus} sheet={sheet} onSelect={select} onHover={setHovered} />}
+      <section className={`panel ${sheet}`} aria-label={selected ? title(selected) : 'Find a loop'}>
+        <Grip sheet={sheet} onChange={setSheet} />
         <div className="scroll" ref={scroller}>
           {selected
             ? <Detail loop={selected} detail={detail} away={me ? distanceKm(me, selected.start) : null} onBack={() => select(null)} />
@@ -146,7 +153,7 @@ function Finder({ data, list, me, locating, areaId, hovered, onLocate, onArea, o
               <span className="pvbox"><Preview loop={l} relief={l.relief ? data?.reliefs[l.relief] : undefined} /><span className="tag">↑ {l.gain} m</span></span>
               <span className="body">
                 <span className="name">{title(l)}</span>
-                <span className="meta">From a {l.kind || 'start point'}{d !== null ? ` · ${fmtAway(d)}` : ''}</span>
+                <span className="meta"><StartIcon kind={l.kind} />{d !== null ? fmtAway(d) : l.name}</span>
                 <span className="nums"><b>{fmtKm(l.km)}</b><b>{Math.round(l.gain_per_km)} m per km</b></span>
               </span>
             </button>
@@ -172,7 +179,7 @@ function Detail({ loop, detail, away, onBack }: { loop: Loop; detail: LoopDetail
       <button type="button" className="back" onClick={onBack}>← All loops</button>
       <span className="tag">↑ {loop.gain} m of climbing</span>
       <h1>{title(loop)}</h1>
-      <p className="lede">From {loop.name}{loop.kind ? `, a ${loop.kind}` : ''}{away !== null ? ` · ${fmtAway(away)}` : ''}</p>
+      <p className="lede start"><StartIcon kind={loop.kind} />{loop.name}{away !== null ? ` · ${fmtAway(away)}` : ''}</p>
       <dl className="stats">
         <div><dt>Length</dt><dd>{fmtKm(loop.km)}</dd></div>
         <div><dt>Climbing</dt><dd>{loop.gain} m</dd></div>
@@ -191,17 +198,21 @@ function Detail({ loop, detail, away, onBack }: { loop: Loop; detail: LoopDetail
   );
 }
 
-// The sheet's pull tab on phones: drag it up or down, or tap it. Dragging moves the sheet under
-// the finger and lets go to the nearer end (or the way it was flicked).
-function Grip({ open, onToggle }: { open: boolean; onToggle: (open: boolean) => void }) {
-  const drag = useRef<{ y: number; t: number; base: number; max: number; moved: boolean; panel: HTMLElement } | null>(null);
+// The sheet's pull tab on phones: drag it up to a full-height list, down to half or to just the
+// tab, or tap it. The sheet follows the finger and settles on the nearest stop, or the next stop
+// in the direction it was flicked.
+function Grip({ sheet, onChange }: { sheet: Sheet; onChange: (s: Sheet) => void }) {
+  const drag = useRef<{ y: number; t: number; base: number; stops: Record<Sheet, number>; moved: boolean; panel: HTMLElement } | null>(null);
   const dragged = useRef(false);
   const down = (e: React.PointerEvent<HTMLButtonElement>) => {
     const panel = e.currentTarget.closest<HTMLElement>('.panel');
     if (!panel || e.button > 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    const max = panel.offsetHeight - e.currentTarget.offsetHeight - 8;
-    drag.current = { y: e.clientY, t: e.timeStamp, base: open ? 0 : max, max, moved: false, panel };
+    dragged.current = false; // a drag swallows only its own click, never the next tap
+    const h = panel.offsetHeight;
+    // the same stops as the CSS: full at 0, half leaves 52dvh showing, closed leaves the tab
+    const stops = { full: 0, half: Math.max(0, h - innerHeight * 0.52), closed: h - e.currentTarget.offsetHeight - 8 };
+    drag.current = { y: e.clientY, t: e.timeStamp, base: stops[sheet], stops, moved: false, panel };
   };
   const move = (e: React.PointerEvent) => {
     const d = drag.current;
@@ -210,24 +221,29 @@ function Grip({ open, onToggle }: { open: boolean; onToggle: (open: boolean) => 
     if (!d.moved && Math.abs(dy) < 6) return;
     d.moved = true;
     d.panel.style.transition = 'none';
-    d.panel.style.translate = `0 ${Math.min(d.max, Math.max(0, d.base + dy))}px`;
+    d.panel.style.translate = `0 ${Math.min(d.stops.closed, Math.max(0, d.base + dy))}px`;
   };
   const up = (e: React.PointerEvent) => {
     const d = drag.current;
     drag.current = null;
     if (!d?.moved) return;
     dragged.current = true;
-    const dy = e.clientY - d.y, v = dy / Math.max(1, e.timeStamp - d.t);
-    const pos = d.base + dy;
+    const dy = e.clientY - d.y, v = dy / Math.max(1, e.timeStamp - d.t), pos = d.base + dy;
+    const order: Sheet[] = ['full', 'half', 'closed'];
+    const nearest = (cands: Sheet[]) => cands.reduce((a, b) => (Math.abs(d.stops[b] - pos) < Math.abs(d.stops[a] - pos) ? b : a));
+    // a flick carries on to the next stop past where the finger let go; a slow drag settles nearest
+    const ahead = order.filter(k => (v < 0 ? d.stops[k] < pos : d.stops[k] > pos));
+    const next = Math.abs(v) > 0.5 && ahead.length ? nearest(ahead) : nearest(order);
     d.panel.style.transition = '';
     d.panel.style.translate = '';
-    onToggle(Math.abs(v) > 0.5 ? v < 0 : pos < d.max / 2);
+    onChange(next);
   };
+  const label = sheet === 'closed' ? 'Show the list' : sheet === 'half' ? 'Hide the list' : 'Show more map';
   return (
-    <button type="button" className="grip" aria-expanded={open}
+    <button type="button" className="grip" aria-expanded={sheet !== 'closed'}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-      onClick={() => { if (dragged.current) dragged.current = false; else onToggle(!open); }}>
-      <span aria-hidden="true" /><span className="sr">{open ? 'Hide the list' : 'Show the list'}</span>
+      onClick={() => { if (dragged.current) dragged.current = false; else onChange(sheet === 'closed' ? 'half' : sheet === 'half' ? 'closed' : 'half'); }}>
+      <span aria-hidden="true" /><span className="sr">{label}</span>
     </button>
   );
 }

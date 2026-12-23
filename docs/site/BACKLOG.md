@@ -12,21 +12,28 @@ after every round. Items that need Arwin are marked **ask** and are skipped unti
 3. Round 2 (23 Dec): one map (area pages redirect), relief previews on the app's cards, hill
    area as title, no paved share, a draggable pull tab, direction and start on the map, the
    type-only logo, scorecard v3.
+4. Round 3 (23 Dec): the sheet drags to full height with touch and appears on portrait phones
+   in "desktop site" mode; desktop panel fits its content; P and train signs for starts; map
+   credits clear of their button.
 
 ## Next rounds
 
-1. Where the climbs are (M4, M5, M6): colour the profile by gradient, mark the steep stretches
+1. Many cities (Arwin, 23 Dec: more flat cities are coming from another thread): the home page
+   must hold up with several cities and hundreds of loops. Cluster the starts at low zoom, a
+   compact city picker instead of one button per city, lazy previews in a long list, and a
+   split index if it grows past about 200 KB.
+2. Where the climbs are (M4, M5, M6): colour the profile by gradient, mark the steep stretches
    on the map in the same colours, and link the two (hovering or dragging along the profile
    moves a marker along the loop).
-2. What the ground is like (M6): woods, open hillside and the few tarmac bits along the loop,
+3. What the ground is like (M6): woods, open hillside and the few tarmac bits along the loop,
    from the OSM land cover the pipeline already has.
-3. A slow fly-along of the loop in 3D (one tap, stops on touch; off with reduced motion).
-4. Filters in the app (length, climbing) as chips above the list.
-5. Clean start names in the pipeline itself ("parking near X (parking)" → "X car park").
-6. Installable web app: manifest, icons, offline cache of the index and opened loops.
-7. Logo size and weight on phones; an app icon from the favicon for the installable app.
-8. Print stylesheet for one loop on one A4 page.
-9. Rebuild Arnhem on the site (needs the "Build Arnhem loops" workflow output committed).
-10. Two looks side by side, switchable, only if both are vetted and both look great.
-11. Last: explore a Rust search core with spare budget. Tell the coordinator instead of starting
+4. A slow fly-along of the loop in 3D (one tap, stops on touch; off with reduced motion).
+5. Filters in the app (length, climbing) as chips above the list.
+6. Clean start names in the pipeline itself ("parking near X (parking)" → "X car park").
+7. Installable web app: manifest, icons, offline cache of the index and opened loops.
+8. Logo size and weight on phones; an app icon from the favicon for the installable app.
+9. Print stylesheet for one loop on one A4 page.
+10. Rebuild Arnhem on the site (needs the "Build Arnhem loops" workflow output committed).
+11. Two looks side by side, switchable, only if both are vetted and both look great.
+12. Last: explore a Rust search core with spare budget. Tell the coordinator instead of starting
     it; it gets its own thread.

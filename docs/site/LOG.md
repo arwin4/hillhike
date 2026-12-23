@@ -81,3 +81,25 @@ after: automated **45 → 70** of 80; by eye M6 3 → 5 and look 7 → 8; total 
 By eye: M6 5, the loop on terrain with start and direction, but nothing yet says where the
 climbs are. Look 8: the cards finally show the hikes; the logo is small at 20 px on a phone.
 Must-not-break: pytest 19 passed; offline page opened with `file://`, 11 loops, no errors.
+
+## 23 Dec 2026, round 3: the sheet on Arwin's phone, cards, start signs
+
+Arwin's screenshot (Android, in-app browser) showed the desktop layout on a portrait phone: the
+browser reported a desktop-wide viewport ("desktop site" mode), so the width-only rule never
+gave the bottom sheet, and there was no pull tab at all. The tab also couldn't pull the sheet
+higher than half, and after locating, `scrollIntoView` scrolled the whole page under the
+half-open sheet.
+
+Automated 70 of 80 (same as round 2, but F6 is now stricter: real touch events, drag up to full
+height, and a "desktop site" phone; the live site would fail those). By eye unchanged: M6 5,
+look 8, total 83.
+
+1. **Sheet:** used on any portrait touch screen as well as narrow windows (`SHEET_QUERY`). Three
+   stops, full, half and closed; it follows the finger and a flick carries on to the next stop.
+   A drag no longer swallows the next tap. `.app` clips instead of hiding overflow, and the list
+   scrolls only inside the panel.
+2. **Desktop panel** is as tall as its content, so no empty card below the profile.
+3. **Starts as signs:** a blue P for car parks, a train for stations, with the name beside it.
+4. **Map credits** open clear of their 44 px button (the rules now beat MapLibre's own CSS).
+5. **Brief:** new cities are no longer off limits; the home page has to hold many of them
+   (now first in the backlog).

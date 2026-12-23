@@ -3,7 +3,8 @@ import { Map as MlMap, NavigationControl, setWorkerUrl, type StyleSpecification,
 // the map's worker is bundled as its own file; MapLibre would otherwise look for it beside the bundle
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import type { Area, Loop, LoopDetail, LngLat } from './data';
+import type { Sheet } from './App';
+import { isSheet, type Area, type Loop, type LoopDetail, type LngLat } from './data';
 
 declare const __MAPBOX_TOKEN__: string;
 setWorkerUrl(workerUrl);
@@ -45,7 +46,7 @@ function baseStyle(): StyleSpecification {
 // keep the loop clear of the panel: beside it on wide screens, above the bottom sheet on phones
 function padding() {
   const panel = document.querySelector('.panel')?.getBoundingClientRect();
-  if (innerWidth < 760) return { top: 70, bottom: (panel ? innerHeight - panel.top : innerHeight * 0.5) + 16, left: 24, right: 24 };
+  if (isSheet()) return { top: 70, bottom: (panel ? innerHeight - panel.top : innerHeight * 0.5) + 16, left: 24, right: 24 };
   return { top: 70, bottom: 60, left: (panel?.right ?? 440) + 30, right: 70 };
 }
 
@@ -76,12 +77,12 @@ interface Props {
   hovered: string | null;
   me: LngLat | null;
   focus: { bounds: [LngLat, LngLat]; key: number } | null;
-  sheetOpen: boolean;
+  sheet: Sheet;
   onSelect: (id: string) => void;
   onHover: (id: string | null) => void;
 }
 
-export default function MapView({ areas, loops, selected, detail, hovered, me, focus, sheetOpen, onSelect, onHover }: Props) {
+export default function MapView({ areas, loops, selected, detail, hovered, me, focus, sheet, onSelect, onHover }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
   const ready = useRef(false);
@@ -93,7 +94,7 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
     const map = new MlMap({
       container: box.current!, style: baseStyle(), attributionControl: { compact: true },
       bounds: areas.length ? [areas[0].bounds[0], areas[0].bounds[1]] : [[-1, 51], [0.5, 52]],
-      fitBoundsOptions: { padding: innerWidth < 760 ? { top: 60, bottom: innerHeight * 0.5, left: 20, right: 20 } : { top: 60, bottom: 40, left: 470, right: 40 } }, maxPitch: 70, dragRotate: true,
+      fitBoundsOptions: { padding: isSheet() ? { top: 60, bottom: innerHeight * 0.5, left: 20, right: 20 } : { top: 60, bottom: 40, left: 470, right: 40 } }, maxPitch: 70, dragRotate: true,
     });
     mapRef.current = map;
     (window as unknown as { __tfMap?: MlMap }).__tfMap = map; // read by scripts/site_check.js
@@ -173,13 +174,14 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
     if (selected) fitLoop(m, selected);
   }), [selected, detail, loops]);
 
-  // on a phone, closing the sheet gives the loop the whole screen; refit once it has moved
+  // on a phone, moving the sheet gives the loop the whole screen; refit once it has moved
   const firstSheet = useRef(true);
   useEffect(() => {
     if (firstSheet.current) { firstSheet.current = false; return; }
+    if (sheet === 'full') return; // the list covers the map; refit when it comes down
     const t = setTimeout(() => whenReady(m => { if (selected) fitLoop(m, selected); }), 380);
     return () => clearTimeout(t);
-  }, [sheetOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sheet]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // hover comes from the map or the list; one state, drawn on both the line and its start
   const shown = useRef<string | null>(null);
