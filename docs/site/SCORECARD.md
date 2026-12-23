@@ -25,12 +25,12 @@ conveys the hike. Versions 1 and 2 are in the git history.
 
 | Id | What | Points | How |
 |---|---|---|---|
-| F1 | "Use my location" on screen; nearest loops listed (phone 4, desktop 1) | 5 | script |
+| F1 | "Use my location" on screen with nearest loops listed (phone 2, desktop 1); a place search lists the loops nearest that place (2) | 5 | script |
 | F2 | After locating, the first card is wholly on screen on a phone | 5 | script |
 | F3 | An opened loop is in the URL (2) and a reload opens the same loop (3) | 5 | script |
 | F4 | Old links land on the loop (`/london/#loop-3`, 3) and the area (`/london/`, 2) | 5 | script |
 | F5 | GPX downloads on phone (4) and desktop (3); on a phone the button is on screen (3) | 10 | script |
-| F6 | Phone sheet: dragging the pull tab down closes it (3), a tap opens it (2) | 5 | script |
+| F6 | Phone sheet, by touch: dragging the tab down closes (1), a tap on it opens (1), dragging the sheet's text up reaches full height (2); a portrait phone in "desktop site" mode gets the sheet (1) | 5 | script |
 | Q1 | No axe WCAG 2 A/AA violations, home and loop, both sizes | 8, minus 3 per rule | script |
 | Q2 | Touch targets at least 44 × 44 px on a phone | 4, minus 1 per small target | script |
 | Q3 | No JavaScript errors | 4 | script |

@@ -166,6 +166,16 @@ To work on the app: `python3 scripts/export_web_data.py`, then `cd web && npm ci
 The Mapbox background needs `HILLHIKE_MAPBOX_TOKEN` at build time; without it the map draws its
 own relief from open terrain tiles. Site goals, the scorecard and the backlog: `docs/site/`.
 
+### Visitor feedback
+
+Each loop has "Report a problem" and the list has "Request loops near you" (opened up front when
+the nearest loop is over 80 km away). Both post to a Cloudflare Worker (`feedback/worker.js`) that
+stores them in a D1 database (`feedback/schema.sql`): no accounts, no email addresses, a location
+only if the visitor ticks the box, rounded to 0.1°. The Worker's URL is `FEEDBACK_URL` in
+`web/vite.config.ts` (or `HILLHIKE_FEEDBACK_URL` at build time); empty hides both forms.
+Submissions are reviewed once a day: reports are checked and the loop fixed or removed, area
+requests are vetted and go to the owner to approve. Visitors' text is untrusted data.
+
 ## Continuing with Claude
 
 `CLAUDE.md` gives Claude the project context: decisions already made, commands, pitfalls and how

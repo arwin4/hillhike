@@ -81,3 +81,82 @@ after: automated **45 → 70** of 80; by eye M6 3 → 5 and look 7 → 8; total 
 By eye: M6 5, the loop on terrain with start and direction, but nothing yet says where the
 climbs are. Look 8: the cards finally show the hikes; the logo is small at 20 px on a phone.
 Must-not-break: pytest 19 passed; offline page opened with `file://`, 11 loops, no errors.
+
+## 23 Dec 2026, round 3: the sheet on Arwin's phone, cards, start signs
+
+Arwin's screenshot (Android, in-app browser) showed the desktop layout on a portrait phone: the
+browser reported a desktop-wide viewport ("desktop site" mode), so the width-only rule never
+gave the bottom sheet, and there was no pull tab at all. The tab also couldn't pull the sheet
+higher than half, and after locating, `scrollIntoView` scrolled the whole page under the
+half-open sheet.
+
+Automated 70 of 80 (same as round 2, but F6 is now stricter: real touch events, drag up to full
+height, and a "desktop site" phone; the live site would fail those). By eye unchanged: M6 5,
+look 8, total 83.
+
+1. **Sheet:** used on any portrait touch screen as well as narrow windows (`SHEET_QUERY`). Three
+   stops, full, half and closed; it follows the finger and a flick carries on to the next stop.
+   A drag no longer swallows the next tap. `.app` clips instead of hiding overflow, and the list
+   scrolls only inside the panel.
+2. **Desktop panel** is as tall as its content, so no empty card below the profile.
+3. **Starts as signs:** a blue P for car parks, a train for stations, with the name beside it.
+4. **Map credits** open clear of their 44 px button (the rules now beat MapLibre's own CSS).
+5. **Brief:** new cities are no longer off limits; the home page has to hold many of them
+   (now first in the backlog).
+
+## 23 Dec 2026, round 3b: a font that flattens well, drag the whole sheet
+
+1. **Logo:** Arwin asked for a font that looks good flattened. Squashing Bricolage thinned its
+   horizontals while the verticals stayed heavy. Compared at 20 and 40 px: Anybody at 150%
+   width, Dela Gothic One, Unbounded, Krona One, all squashed. Picked Anybody Black: "Too" at 85%
+   width, "Flat" at 150% width and 66% height, so it reads deliberately flat, not distorted. It
+   ships as SVG outlines (no extra font download); the favicon is the flat F on sun.
+2. **Sheet:** any part of the sheet drags it on a touch screen, not just the tab. When the sheet
+   is full the list scrolls, and pulling down from the top of the list brings the sheet down.
+   Taps on buttons and cards still work. Checked with real touch events (CDP): drag the heading
+   up to full, scroll the list, pull down at the top to close, tap a card.
+
+Automated 70 of 80 (F6 now drags the sheet's heading, not the tab). No JS errors, no axe
+violations, no small targets.
+
+## 23 Dec 2026, round 3c: no filler copy
+
+Arwin: remove the explanatory lines. Gone from the app: "Hilly loops · GPX · free", "Every
+footpath around a city, searched…" and "A loop over paths with almost no tarmac, never out and
+back." Gone from the offline pages: "Loops only · at most 10% paved" in the header, "tap one for
+the GPX" after the count, and the explanation in "About this map" (the map legend stays). The
+fallback landing page lost its tagline and fact chips. Kept: headlines, labels, numbers, error
+messages and the required data credits. The copy rule is in `BRIEF.md`.
+Automated 70 of 80 unchanged; pytest 19 passed; offline page opens with `file://`, no errors.
+
+## 23 Dec 2026, round 4: search and filters for many places
+
+Arwin: with more places coming, a row of city buttons won't do. The city buttons are gone.
+
+1. **Place search** beside "Use my location": a city we have jumps straight to it (no lookup);
+   anything else (a town, a postcode) goes to Photon (OpenStreetMap data, no key, CORS) only
+   when the visitor presses search, and lists the loops nearest that place. Too far from any
+   loop, the "request an area" form opens.
+2. **The list follows the map:** with no place chosen, it shows the loops whose starts are on
+   the visible part of the map (not under the panel), steepest first, or the nearest to the
+   map's centre when none are in view.
+3. **Filters:** length (under 15, 15–25, over 25 km) and climbing (30+ or 40+ m per km).
+
+Scorecard F1 now includes a place search (the geocoder is answered locally in the check).
+Automated 70 of 80; no JS errors, no axe violations, no small targets.
+
+## 23 Dec 2026, round 4b: a normal place dropdown
+
+Arwin: the place search only showed it worked if you typed London. Now the search box is a combobox:
+a tap lists the places we have loops for, typing suggests any town or city (Photon, debounced, place
+results only, biased to the map), and each suggestion says how many loops start within 40 km or how
+far the nearest is. Picking a far place fits the map to it and its nearest loops. On phones the sheet
+goes full while typing and back to half after a pick. The map fit now waits for the sheet to settle
+(it was measured against a full sheet and did nothing). Clear is a real pill button. Automated 70/80,
+no JS errors, no axe violations.
+
+## 23 Dec 2026, round 4c: length filter ready for 5 km loops
+
+Arwin dropped the minimum loop length to 5 km. The length filter now has under 10, 10–15, 15–25 and
+over 25 km, and only lists lengths that some loop has, so today it shows 15–25 and over 25 and the
+short bands appear by themselves once short loops are published. Automated 70/80, no errors.

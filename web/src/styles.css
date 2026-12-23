@@ -19,28 +19,34 @@ a { color: inherit; }
 :where(a, button, [tabindex]):focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.app { position: relative; height: 100dvh; overflow: hidden; }
+.app { position: relative; height: 100dvh; overflow: clip; } /* clip: nothing may scroll the page itself */
 .app > .map { position: absolute; inset: 0; background: var(--paper); } /* beats .maplibregl-map's position: relative */
 
 .bar { position: absolute; z-index: 3; top: 12px; left: 12px; display: flex; gap: 8px; pointer-events: none; }
 .brand { pointer-events: auto; display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px;
   border-radius: var(--pill); background: var(--surface); box-shadow: var(--shadow), 0 0 0 1px var(--line); text-decoration: none; }
-/* the wordmark: "Flat" squashed flat; the margin makes room, since a transform takes none */
-.logo { font-size: 20px; line-height: 1; font-weight: 800; letter-spacing: -.03em; white-space: nowrap; }
-.logo .flat { display: inline-block; margin: 0 .95em 0 .2em; letter-spacing: -.01em; transform: scale(1.38, .6); transform-origin: 0 78%; }
+.logo { display: block; height: 20px; width: auto; color: var(--ink); }
 
 /* the panel: a floating card on wide screens, a bottom sheet on phones */
-.panel { position: absolute; z-index: 2; top: 68px; left: 12px; bottom: 12px; width: 420px; display: flex; flex-direction: column;
+/* on wide screens the card is as tall as its content, up to the window */
+.panel { position: absolute; z-index: 2; top: 68px; left: 12px; max-height: calc(100dvh - 80px); width: 420px; display: flex; flex-direction: column;
   background: var(--paper); border-radius: 20px; box-shadow: var(--lift), 0 0 0 1px var(--line); overflow: hidden; }
 .grip { display: none; }
-.scroll { overflow: auto; overscroll-behavior: contain; padding: 24px 22px 20px; }
-@media (max-width: 759px) {
+.scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 24px 22px 20px; }
+/* phones, by width or a portrait touch screen (see SHEET_QUERY in data.ts) */
+@media (max-width: 759px), (pointer: coarse) and (orientation: portrait) {
   .bar { top: max(10px, env(safe-area-inset-top)); left: 10px; }
-  .panel { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 52dvh; border-radius: 20px 20px 0 0;
+  /* the sheet is full height and slides: full, half (52dvh showing) or closed (just the tab) */
+  .panel { top: calc(64px + env(safe-area-inset-top)); left: 0; right: 0; bottom: 0; width: auto; max-height: none; border-radius: 20px 20px 0 0;
     transition: translate 300ms ease-out; }
   @media (prefers-reduced-motion: no-preference) {
     .panel { transition: translate 360ms linear(0, .5 18%, 1.03 40%, .99 60%, 1); }
   }
+  .panel.half { translate: 0 max(0px, calc(100% - 52dvh)); }
+  /* below full height the whole sheet drags (App.tsx useSheetTouch), so the browser mustn't scroll it */
+  .panel.half .scroll, .panel.closed .scroll { touch-action: none; }
+  /* half open, the lower part of the sheet is off screen: let the list scroll clear of it */
+  .panel.half .scroll { padding-bottom: calc(48dvh - 64px - env(safe-area-inset-top) + 20px); }
   .panel.closed { translate: 0 calc(100% - 52px - env(safe-area-inset-bottom)); }
   /* touch-action: none, or the browser takes the drag for scrolling and the tab never moves */
   .grip { display: grid; place-items: center; flex: none; width: 100%; height: 44px; margin: 0; border: 0; background: none;
@@ -49,7 +55,6 @@ a { color: inherit; }
   .scroll { padding: 0 18px calc(20px + env(safe-area-inset-bottom)); }
 }
 
-.eyebrow { margin: 0 0 8px; font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--sunink); }
 h1 { margin: 0; font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.5rem); line-height: 1.02; font-weight: 800; letter-spacing: -.035em; font-variation-settings: "opsz" 96; text-wrap: balance; }
 .lede { margin: 10px 0 0; color: var(--ink2); font-size: 16px; line-height: 1.45; text-wrap: pretty; }
 .cta { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 6px; }
@@ -63,10 +68,36 @@ h1 { margin: 0; font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.5rem); line-height: 1
 .btn.primary { background: var(--sun); }
 .btn.primary:hover { background: var(--sun-deep); }
 .btn[aria-pressed=true] { background: var(--ink); color: var(--surface); }
-.btn[aria-pressed=true] .count { background: var(--sun); color: var(--ink); }
 .btn:disabled { opacity: .6; cursor: progress; }
 .btn.wide { flex: 1 1 100%; }
-.count { min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px; background: var(--subtle); font-size: 13px; line-height: 24px; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* place search: a pill with a dropdown of places, ours first, each with its loops nearby */
+.find-wrap { position: relative; flex: 1 1 220px; display: block; }
+.find { display: flex; align-items: center; min-height: 48px; border: 1.5px solid var(--ink); border-radius: var(--pill); background: var(--surface); }
+.find:focus-within { box-shadow: 3px 3px 0 var(--ink); }
+.find input { flex: 1; min-width: 0; min-height: 44px; padding: 0 4px 0 18px; border: 0; background: none; font: inherit; font-size: 16px; color: var(--ink); outline: none; }
+.find input::placeholder { color: var(--mute); }
+.find input::-webkit-search-cancel-button { display: none; }
+.find .glass { flex: none; margin: 0 16px 0 4px; color: var(--ink2); }
+.drop { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 6px); max-height: min(360px, 50dvh); overflow: auto; overscroll-behavior: contain;
+  margin: 0; padding: 6px; list-style: none; background: var(--surface); border: 1.5px solid var(--ink); border-radius: 16px; box-shadow: var(--lift); }
+.drop li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 6px 10px; border-radius: 10px; cursor: pointer; }
+.drop li[aria-selected=true] { background: var(--subtle); }
+.drop .pl { display: grid; min-width: 0; }
+.drop .pl b { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drop .pl small { color: var(--mute); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drop .st { flex: none; padding: 3px 10px; border-radius: var(--pill); background: var(--subtle); color: var(--ink2); font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.drop .st.has { background: var(--sun); color: var(--ink); }
+.drop .msg { cursor: default; color: var(--ink2); font-size: 14px; }
+.filters { display: flex; gap: 8px; margin: 12px 0 0; }
+.filters select { flex: 1; min-width: 0; min-height: 44px; padding: 0 34px 0 14px; border: 1.5px solid var(--line); border-radius: var(--pill);
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%231E2B22' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center;
+  font: inherit; font-size: 15px; font-weight: 600; color: var(--ink); appearance: none; cursor: pointer; }
+.filters select:hover { border-color: var(--ink); }
+.listhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.clear { min-height: 44px; margin: -10px 0; padding: 0 16px; border: 1.5px solid var(--line); border-radius: var(--pill); background: var(--surface);
+  font: inherit; font-size: 14px; font-weight: 650; letter-spacing: 0; text-transform: none; color: var(--ink); cursor: pointer; }
+.clear:hover { border-color: var(--ink); }
 
 .note { margin: 8px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--clay); font-size: 14px; line-height: 1.4; }
 .listhead { margin: 22px 0 10px; font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }
@@ -92,7 +123,9 @@ h1 { margin: 0; font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.5rem); line-height: 1
   background: var(--sun); font-weight: 750; font-size: 15px; font-variant-numeric: tabular-nums;
   clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 50%, 100% 100%, 0 100%); }
 .name { font-size: 19px; line-height: 1.15; font-weight: 750; letter-spacing: -.015em; }
+.meta, .lede.start { display: flex; align-items: center; gap: 8px; }
 .meta { color: var(--ink2); font-size: 14px; }
+.sicon { flex: none; display: block; }
 .nums { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 15px; font-variant-numeric: tabular-nums; }
 .nums b { font-weight: 650; }
 
@@ -123,4 +156,34 @@ h1 { margin: 0; font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.5rem); line-height: 1
 .maplibregl-ctrl-attrib-button { width: 44px !important; height: 44px !important; background-position: center !important; }
 .maplibregl-ctrl-attrib.maplibregl-compact { min-height: 44px; }
 .maplibregl-ctrl-attrib { font: 11px/1.4 var(--font); }
-@media (max-width: 759px) { .maplibregl-ctrl-top-right { display: none; } } /* pinch and two-finger tilt do the same */
+/* the credits and their 44 px button; .app makes these beat maplibre-gl.css, which loads later */
+.app .maplibregl-ctrl-attrib.maplibregl-compact { min-height: 44px; min-width: 44px; border-radius: 22px; }
+.app .maplibregl-ctrl-attrib.maplibregl-compact-show { display: flex; align-items: center; padding: 4px 50px 4px 14px; }
+.app .maplibregl-ctrl-attrib-button { top: 0; right: 0; background-repeat: no-repeat; border-radius: 22px; }
+@media (max-width: 759px), (pointer: coarse) and (orientation: portrait) { .maplibregl-ctrl-top-right { display: none; } } /* pinch and two-finger tilt do the same */
+
+/* visitor feedback (Feedback.tsx): a quiet disclosure under the list and on each loop */
+.ask { margin: 18px 0 0; border-top: 1.5px solid var(--line); }
+.ask summary { display: flex; align-items: center; min-height: 48px; font-weight: 650; cursor: pointer; }
+.ask summary { list-style: none; }
+.ask summary::-webkit-details-marker { display: none; }
+.ask summary::after { content: ""; flex: none; width: 9px; height: 9px; margin: -4px 4px 0 auto; border: solid var(--ink); border-width: 0 2px 2px 0; rotate: 45deg; }
+.ask[open] summary::after { margin-top: 4px; rotate: 225deg; }
+.ask.far { margin: 0 0 12px; padding: 4px 14px 14px; border: 0; border-radius: var(--radius); background: var(--suntint); }
+.ask.far summary { font-size: 17px; }
+.ask form { display: grid; gap: 6px; padding-bottom: 6px; }
+.ask fieldset { margin: 0 0 8px; padding: 0; border: 0; display: grid; gap: 2px; }
+.ask legend { padding: 0; margin-bottom: 4px; font-weight: 650; }
+.ask label:not(.choice) { font-weight: 650; }
+.ask .opt { font-weight: 400; color: var(--mute); }
+.choice { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
+.choice input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
+.ask input[type=text], .ask textarea { width: 100%; min-height: 48px; padding: 10px 12px; font: inherit; font-size: max(1rem, 1em); color: inherit;
+  border: 1.5px solid var(--mute); border-radius: 10px; background: var(--surface); }
+.ask textarea { resize: vertical; margin-bottom: 8px; }
+.ask input[type=text] { margin-bottom: 8px; }
+.ask :is(input[type=text], textarea):focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; }
+.ask input:user-invalid { border-color: var(--sunink); }
+.ask .btn { justify-self: start; }
+.note.ok { background: var(--moss); margin-top: 18px; }
+.trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }

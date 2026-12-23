@@ -39,17 +39,30 @@ async function loopInView(page) {
   });
 }
 
+// a real touch drag (CDP touch events, not a mouse), as on a phone
+async function touchDrag(page, x, y0, y1) {
+  const cdp = await page.context().newCDPSession(page);
+  const t = y => [{ x, y, id: 1 }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: t(y0) });
+  for (let i = 1; i <= 10; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: t(y0 + (y1 - y0) * i / 10) });
+    await page.waitForTimeout(30);
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(700);
+}
+
 const rendered = (page, layer) => page.evaluate(l => window.__tfMap?.getLayer(l) ? window.__tfMap.queryRenderedFeatures({ layers: [l] }).length : 0, layer);
 
 function score(R) {
   const p = R.phone, d = R.desktop, s = {};
   // tasks (35)
-  s.F1_locate = (p.locate_on_screen && p.nearest_listed ? 4 : 0) + (d.nearest_listed ? 1 : 0);
+  s.F1_find = (p.locate_on_screen && p.nearest_listed ? 2 : 0) + (d.nearest_listed ? 1 : 0) + (p.place_search && p.dropdown_on_tap > 0 && /loop/.test(p.dropdown_status) ? 2 : 0);
   s.F2_first_card_whole = p.first_card_whole ? 5 : 0;
   s.F3_loop_url = (p.url_has_loop ? 2 : 0) + (p.reload_same_loop ? 3 : 0);
   s.F4_old_links = (p.old_loop_link ? 3 : 0) + (p.old_area_link ? 2 : 0);
   s.F5_download = (p.download_works ? 4 : 0) + (d.download_works ? 3 : 0) + (p.download_on_screen ? 3 : 0);
-  s.F6_sheet_drag = (p.drag_closes ? 3 : 0) + (p.tap_opens ? 2 : 0);
+  s.F6_sheet = (p.drag_closes ? 1 : 0) + (p.drag_up_full ? 2 : 0) + (p.tap_opens ? 1 : 0) + (R.desktop_site_phone?.sheet ? 1 : 0);
   // quality (20)
   const axeTypes = new Set([p, d].flatMap(x => [...(x.home_axe || []), ...(x.loop_axe || [])]).map(v => v.split(' ')[0]));
   s.Q1_axe = Math.max(0, 8 - 3 * axeTypes.size);
@@ -73,6 +86,9 @@ function score(R) {
   for (const [name, opts] of [['phone', { ...devices['iPhone 13'] }], ['desktop', { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }]]) {
     const ctx = await browser.newContext({ ...opts, geolocation: LONDON, permissions: ['geolocation'] });
     const page = await ctx.newPage();
+    // the place search's geocoder, answered locally so the check needs no network
+    await page.route('https://photon.komoot.io/**', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({
+      features: [{ geometry: { type: 'Point', coordinates: [-0.3330, 51.2320] }, properties: { name: 'Dorking', county: 'Surrey', country: 'United Kingdom', osm_id: 1 } }] }) }));
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
@@ -87,6 +103,23 @@ function score(R) {
     r.horizontal_overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
     r.cards = await page.locator('.card').count();
     r.cards_with_preview = await page.locator('.card svg.pv:has(image):has(polyline)').count();
+
+    // a place search lists the loops nearest to that place
+    // a tap opens a dropdown of the places we have; typing suggests any place, with its loops nearby
+    const box = page.getByRole('combobox', { name: 'Town or city' });
+    await box.click();
+    r.dropdown_on_tap = await page.getByRole('listbox', { name: 'Places' }).getByRole('option').count();
+    await box.fill('Dorking');
+    await page.getByRole('option', { name: /Dorking/ }).waitFor({ timeout: 4000 }).catch(() => {});
+    r.dropdown_status = await page.getByRole('option', { name: /Dorking/ }).first().innerText().catch(() => '');
+    await page.screenshot({ path: path.join(out, `${name}-dropdown.png`) });
+    await box.press('Enter');
+    await page.waitForTimeout(2500);
+    const firstAway = await page.locator('.card .meta').first().innerText().catch(() => '');
+    r.place_search = await page.getByText('Nearest to Dorking').isVisible() && parseFloat(firstAway) < 15;
+    await page.screenshot({ path: path.join(out, `${name}-place.png`) });
+    await page.getByRole('button', { name: 'Clear' }).click();
+    await page.waitForTimeout(800);
 
     const cta = page.getByRole('button', { name: /use my location/i });
     const cb = await cta.boundingBox();
@@ -131,18 +164,19 @@ function score(R) {
     r.reload_same_loop = (await page.locator('h1').innerText()) === h1;
 
     if (name === 'phone') {
-      // the pull tab: drag it down to close the sheet, tap it to open again
+      // the sheet, with touch: drag the tab down to close, tap it to open, then drag the sheet's
+      // own text (not the tab) up to full height
       const g = await page.locator('.grip').boundingBox();
-      await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
-      await page.mouse.down();
-      for (let i = 1; i <= 8; i++) { await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2 + i * 35); await page.waitForTimeout(16); }
-      await page.mouse.up();
-      await page.waitForTimeout(600);
+      await touchDrag(page, g.x + g.width / 2, g.y + g.height / 2, g.y + 300);
       r.drag_closes = await page.locator('.panel.closed').count() === 1;
       await page.screenshot({ path: path.join(out, `${name}-closed.png`) });
-      await page.locator('.grip').click();
+      await page.locator('.grip').tap();
       await page.waitForTimeout(600);
-      r.tap_opens = await page.locator('.panel.closed').count() === 0;
+      r.tap_opens = await page.locator('.panel.half').count() === 1;
+      const h = await page.locator('.panel h1').boundingBox();
+      await touchDrag(page, h.x + 40, h.y + h.height / 2, 80);
+      r.drag_up_full = await page.locator('.panel.full').count() === 1;
+      await page.screenshot({ path: path.join(out, `${name}-full.png`) });
       // links shared before the area pages were retired
       await page.goto(base + 'london/#loop-3', { waitUntil: 'load' });
       await page.waitForTimeout(2000);
@@ -152,6 +186,17 @@ function score(R) {
       r.old_area_link = /[?&]area=london\b/.test(page.url()) && (await page.locator('.card').count()) > 0;
     }
     r.js_errors = errors;
+    await ctx.close();
+  }
+  // Chrome's "desktop site" mode on a portrait Android phone: a desktop-wide viewport, touch only
+  {
+    const ctx = await browser.newContext({ viewport: { width: 980, height: 2180 }, deviceScaleFactor: 1.2, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    await page.goto(base, { waitUntil: 'load' });
+    await page.locator('.card').first().waitFor();
+    await page.waitForTimeout(1500);
+    result.desktop_site_phone = { sheet: await page.locator('.grip').isVisible() };
+    await page.screenshot({ path: path.join(out, 'desktop-site-phone.png') });
     await ctx.close();
   }
   await browser.close();

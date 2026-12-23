@@ -28,9 +28,10 @@ def write_gpx(path, name, desc, lat, lon, ele):
 """)
 
 
-# The wordmark, as in the map app (web/src/Logo.tsx): "Flat" squashed flat, type only.
-LOGO = ('<span style="font-weight:800;letter-spacing:-.03em;white-space:nowrap">Too<span style="display:inline-block;'
-        'margin:0 .95em 0 .2em;letter-spacing:-.01em;transform:scale(1.38,.6);transform-origin:0 78%">Flat</span></span>')
+# The wordmark, as in the map app (web/src/Logo.tsx): Anybody Black outlines (SIL OFL 1.1),
+# "Flat" drawn extra wide and squashed flat.
+LOGO = ('<svg viewBox="0.8 -20.2 155.8 20.4" height="20" aria-hidden="true" style="display:block">'
+        '<path fill="#1E2B22" d="M5.45 0H11.82V-15.87H16.48V-20.25H0.78V-15.87H5.45Z M26.49 0.13Q32.08 0.13 33.62 -2.41Q35.16 -4.95 35.16 -9Q35.16 -13.06 33.62 -15.56Q32.08 -18.06 26.49 -18.06Q20.93 -18.06 19.38 -15.56Q17.84 -13.06 17.84 -9Q17.84 -4.95 19.38 -2.41Q20.93 0.13 26.49 0.13ZM26.49 -4.19Q25.41 -4.19 24.77 -4.96Q24.12 -5.72 24.12 -8.98Q24.12 -12.25 24.77 -12.99Q25.41 -13.73 26.49 -13.73Q27.6 -13.73 28.24 -12.99Q28.88 -12.25 28.88 -8.98Q28.88 -5.72 28.24 -4.96Q27.6 -4.19 26.49 -4.19Z M45.06 0.13Q50.65 0.13 52.19 -2.41Q53.73 -4.95 53.73 -9Q53.73 -13.06 52.19 -15.56Q50.65 -18.06 45.06 -18.06Q39.5 -18.06 37.95 -15.56Q36.41 -13.06 36.41 -9Q36.41 -4.95 37.95 -2.41Q39.5 0.13 45.06 0.13ZM45.06 -4.19Q43.98 -4.19 43.34 -4.96Q42.69 -5.72 42.69 -8.98Q42.69 -12.25 43.34 -12.99Q43.98 -13.73 45.06 -13.73Q46.17 -13.73 46.81 -12.99Q47.45 -12.25 47.45 -8.98Q47.45 -5.72 46.81 -4.96Q46.17 -4.19 45.06 -4.19Z M60.89 0H69.38V-4.1H82.46V-7.43H69.38V-9.78H83.9V-13.37H60.89Z M88.61 0H97.01V-15.54H88.61Z M112.56 0.18Q114.11 0.18 115.56 0.04Q117.02 -0.09 118.26 -0.33Q119.5 -0.57 120.42 -0.9Q121.35 -1.23 121.85 -1.63L122.44 0H129.88V-6.67Q129.88 -8.31 128.24 -9.43Q126.6 -10.55 123.45 -11.14Q120.3 -11.73 115.72 -11.73Q113.78 -11.73 111.69 -11.59Q109.59 -11.44 107.66 -11.21Q105.72 -10.98 104.21 -10.66Q102.69 -10.35 101.94 -10L109.77 -7.52Q110.25 -7.75 111.21 -7.93Q112.16 -8.12 113.38 -8.22Q114.59 -8.33 115.79 -8.33Q117.56 -8.33 118.84 -8.19Q120.11 -8.05 120.81 -7.81Q121.5 -7.56 121.5 -7.23V-7.21H113.39Q110.48 -7.21 108.25 -6.97Q106.02 -6.73 104.52 -6.28Q103.01 -5.82 102.25 -5.15Q101.49 -4.48 101.49 -3.6Q101.49 -2.71 102.23 -2Q102.97 -1.3 104.41 -0.81Q105.84 -0.33 107.88 -0.07Q109.92 0.18 112.56 0.18ZM113.94 -2.97Q113 -2.97 112.24 -3.02Q111.48 -3.08 110.95 -3.17Q110.42 -3.27 110.15 -3.41Q109.88 -3.54 109.88 -3.74Q109.88 -3.94 110.12 -4.09Q110.36 -4.24 110.85 -4.32Q111.33 -4.41 112.11 -4.46Q112.89 -4.5 113.96 -4.5H121.29V-4.48Q120.68 -4.06 119.5 -3.71Q118.32 -3.36 116.86 -3.16Q115.4 -2.97 113.94 -2.97Z M148.7 0.2Q152 0.2 154.94 -0.24V-3.6Q153.05 -3.15 151.34 -3.15Q149.75 -3.15 148.83 -3.47Q147.92 -3.78 147.92 -4.81V-8.02H156.56V-11.6H147.92V-14.59H139.55V-11.6H132.83V-8.02H139.55V-3.48Q139.55 -1.54 142.36 -0.67Q145.16 0.2 148.7 0.2Z"/></svg>')
 
 
 def font_css():
@@ -113,7 +114,6 @@ button,select{font:inherit;color:inherit}
 .top{grid-area:head;display:flex;align-items:center;gap:8px;padding:0 16px;background:var(--surface);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:8px;min-height:44px;font-size:18px;font-weight:700;letter-spacing:-.01em;color:var(--ink);text-decoration:none}
 .brand svg{flex:none}
-.top .where{margin-left:auto;font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #side{grid-area:side;overflow:auto;background:var(--bg);border-right:1px solid var(--line);overscroll-behavior:contain}
 #map{grid-area:map;height:100%;background:#E6E9EE}
 .intro{padding:16px 16px 4px}
@@ -224,8 +224,7 @@ h1{font:700 28px/32px var(--font-display);letter-spacing:-.02em;margin:0}
   .hh-attr-btn{display:block}
   .hh-attr-closed .leaflet-control-attribution{font-size:0!important;line-height:0!important;padding:0!important;background:none!important}}
 </style></head><body>
-<header class="top"><a class="brand" href="../" aria-label="Too Flat, the map of all loops">__LOGO__</a>
-<span class="where">Loops only · at most 10% paved</span></header>
+<header class="top"><a class="brand" href="../" aria-label="Too Flat, the map of all loops">__LOGO__</a></header>
 <main id="side">
 <div class="intro"><h1>__TITLE__</h1><p id="o-count" aria-live="polite"></p></div>
 <div class="tools">
@@ -250,7 +249,6 @@ h1{font:700 28px/32px var(--font-display);letter-spacing:-.02em;margin:0}
 <div id="list"></div>
 <div class="empty" id="empty" hidden><p>No loops match these filters.</p><button type="button" class="btn" id="e-reset">Reset filters</button></div>
 <details class="about"><summary>About this map</summary>
-<p>Every loop is a circuit over paths, never out and back, with at most 10% on tarmac. Numbers on the map match the list.</p>
 <p>The built-in background shows relief from __RELIEF_TEXT__ elevation data, with land cover and paths from OpenStreetMap
 (brown dashes unpaved, grey paved). Paths appear when you zoom in. __SUBTITLE__</p>
 </details>
@@ -554,7 +552,7 @@ function applyFilter() {
   const active = (F.kmin !== def.kmin || F.kmax !== def.kmax) + (F.pav !== def.pav) + (F.gain > 0) + (F.gpk > 0) + (F.off.length > 0);
   $('f-n').hidden = !active; $('f-n').textContent = active;
   $('f-open').setAttribute('aria-label', active ? `Filters, ${active} active` : 'Filters');
-  $('o-count').textContent = n === routes.length ? `${n} loops · tap one for the GPX` : `${n} of ${routes.length} loops match`;
+  $('o-count').textContent = n === routes.length ? `${n} loops` : `${n} of ${routes.length} loops match`;
   $('f-done').textContent = `Show ${n} loop${n === 1 ? '' : 's'}`;
   $('empty').hidden = n > 0;
   try { localStorage.setItem('hh-filter', JSON.stringify(F)); } catch {}

@@ -74,5 +74,11 @@ export function distanceKm(a: LngLat, b: LngLat): number {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
+// Phones get the bottom sheet. Width alone isn't enough: Chrome's "desktop site" mode and some
+// in-app browsers report a desktop-wide viewport on a portrait phone (Arwin's Android, 23 Dec).
+// Keep in step with the @media rule in styles.css.
+export const SHEET_QUERY = '(max-width: 759px), (pointer: coarse) and (orientation: portrait)';
+export const isSheet = () => matchMedia(SHEET_QUERY).matches;
+
 export const fmtKm = (km: number) => `${km.toFixed(1)} km`;
 export const fmtAway = (km: number) => (km < 10 ? `${km.toFixed(1)} km away` : `${Math.round(km)} km away`);

@@ -3,7 +3,8 @@ import { Map as MlMap, NavigationControl, setWorkerUrl, type StyleSpecification,
 // the map's worker is bundled as its own file; MapLibre would otherwise look for it beside the bundle
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import type { Area, Loop, LoopDetail, LngLat } from './data';
+import type { Sheet } from './App';
+import { isSheet, type Area, type Loop, type LoopDetail, type LngLat } from './data';
 
 declare const __MAPBOX_TOKEN__: string;
 setWorkerUrl(workerUrl);
@@ -45,7 +46,7 @@ function baseStyle(): StyleSpecification {
 // keep the loop clear of the panel: beside it on wide screens, above the bottom sheet on phones
 function padding() {
   const panel = document.querySelector('.panel')?.getBoundingClientRect();
-  if (innerWidth < 760) return { top: 70, bottom: (panel ? innerHeight - panel.top : innerHeight * 0.5) + 16, left: 24, right: 24 };
+  if (isSheet()) return { top: 70, bottom: (panel ? innerHeight - panel.top : innerHeight * 0.5) + 16, left: 24, right: 24 };
   return { top: 70, bottom: 60, left: (panel?.right ?? 440) + 30, right: 70 };
 }
 
@@ -76,24 +77,25 @@ interface Props {
   hovered: string | null;
   me: LngLat | null;
   focus: { bounds: [LngLat, LngLat]; key: number } | null;
-  sheetOpen: boolean;
+  sheet: Sheet;
   onSelect: (id: string) => void;
   onHover: (id: string | null) => void;
+  onView: (b: [number, number, number, number]) => void;
 }
 
-export default function MapView({ areas, loops, selected, detail, hovered, me, focus, sheetOpen, onSelect, onHover }: Props) {
+export default function MapView({ areas, loops, selected, detail, hovered, me, focus, sheet, onSelect, onHover, onView }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
   const ready = useRef(false);
   const queue = useRef<((m: MlMap) => void)[]>([]);
-  const handlers = useRef({ onSelect, onHover });
-  handlers.current = { onSelect, onHover };
+  const handlers = useRef({ onSelect, onHover, onView });
+  handlers.current = { onSelect, onHover, onView };
 
   useEffect(() => {
     const map = new MlMap({
       container: box.current!, style: baseStyle(), attributionControl: { compact: true },
       bounds: areas.length ? [areas[0].bounds[0], areas[0].bounds[1]] : [[-1, 51], [0.5, 52]],
-      fitBoundsOptions: { padding: innerWidth < 760 ? { top: 60, bottom: innerHeight * 0.5, left: 20, right: 20 } : { top: 60, bottom: 40, left: 470, right: 40 } }, maxPitch: 70, dragRotate: true,
+      fitBoundsOptions: { padding: isSheet() ? { top: 60, bottom: innerHeight * 0.5, left: 20, right: 20 } : { top: 60, bottom: 40, left: 470, right: 40 } }, maxPitch: 70, dragRotate: true,
     });
     mapRef.current = map;
     (window as unknown as { __tfMap?: MlMap }).__tfMap = map; // read by scripts/site_check.js
@@ -145,6 +147,19 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
     };
     map.on('mousemove', e => { if (ready.current) setHover(hit(e.point)); });
     map.on('mouseout', () => setHover(null));
+    // the list follows the visible map: report its bounds once it settles
+    // (only the part not covered by the panel, which is what the visitor can see)
+    const report = () => {
+      const c = map.getContainer(), p = document.querySelector('.panel')?.getBoundingClientRect();
+      let [x0, y0, x1, y1] = [0, 0, c.clientWidth, c.clientHeight];
+      if (p && isSheet()) y1 = Math.max(80, Math.min(y1, p.top));
+      else if (p) x0 = Math.min(x1 - 80, p.right);
+      const pts = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => map.unproject([x, y]));
+      handlers.current.onView([Math.min(...pts.map(q => q.lng)), Math.min(...pts.map(q => q.lat)),
+        Math.max(...pts.map(q => q.lng)), Math.max(...pts.map(q => q.lat))]);
+    };
+    map.on('moveend', report);
+    map.once('load', report);
     map.on('click', e => { const id = ready.current && hit(e.point); if (id) handlers.current.onSelect(id); });
     return () => { map.remove(); mapRef.current = null; ready.current = false; };
   }, []);
@@ -173,13 +188,14 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
     if (selected) fitLoop(m, selected);
   }), [selected, detail, loops]);
 
-  // on a phone, closing the sheet gives the loop the whole screen; refit once it has moved
+  // on a phone, moving the sheet gives the loop the whole screen; refit once it has moved
   const firstSheet = useRef(true);
   useEffect(() => {
     if (firstSheet.current) { firstSheet.current = false; return; }
+    if (sheet === 'full') return; // the list covers the map; refit when it comes down
     const t = setTimeout(() => whenReady(m => { if (selected) fitLoop(m, selected); }), 380);
     return () => clearTimeout(t);
-  }, [sheetOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sheet]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // hover comes from the map or the list; one state, drawn on both the line and its start
   const shown = useRef<string | null>(null);
@@ -195,11 +211,13 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
     (m.getSource('me') as GeoJSONSource).setData(me ? { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: me } } : empty);
   }), [me]);
 
-  useEffect(() => whenReady(m => {
+  // wait for the sheet to settle first: the padding is measured from it, and a full sheet leaves no room
+  useEffect(() => {
     if (!focus) return;
-    m.fitBounds(focus.bounds, { pitch: 0, bearing: 0, maxZoom: 11.5, padding: padding(),
-      duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1200 });
-  }), [focus]);
+    const t = setTimeout(() => whenReady(m => m.fitBounds(focus.bounds, { pitch: 0, bearing: 0, maxZoom: 11.5, padding: padding(),
+      duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1200 })), isSheet() ? 380 : 0);
+    return () => clearTimeout(t);
+  }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <div ref={box} className="map" role="region" aria-label="Map of hilly loops" />;
 }

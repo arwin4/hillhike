@@ -35,8 +35,6 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/23px "Bricolage Gr
 .hero div{max-width:720px;margin:0 auto;padding:40px 20px 0}
 h1{margin:0;font-size:36px;line-height:42px;font-weight:700;letter-spacing:-.02em;max-width:15ch}
 .hero p{margin:14px 0 0;max-width:52ch;color:var(--ink2);font-size:17px;line-height:25px}
-.facts{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 0;padding:0;list-style:none}
-.facts li{padding:6px 12px;border-radius:20px;background:var(--suntint);font-size:14px;font-weight:600}
 .hills{display:block;width:100%;height:72px;margin-top:28px}
 main{flex:1;width:100%;max-width:720px;margin:0 auto;padding:28px 20px 48px;display:flex;flex-direction:column;gap:14px}
 h2{margin:0;font-size:20px;line-height:26px}
@@ -51,11 +49,9 @@ a.card:hover{border-color:var(--sun)}
 :focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 @media(max-width:480px){h1{font-size:30px;line-height:36px}.hero div{padding-top:28px}.card{padding:16px}}
 </style></head><body>
-<header class="top"><a class="brand" href="./">__LOGO__</a></header>
+<header class="top"><a class="brand" href="./" aria-label="Too Flat">__LOGO__</a></header>
 <section class="hero"><div>
 <h1>The hilliest day hikes, found for you</h1>
-<p>Too Flat searches every footpath around a city for the walks with the most climbing, then keeps only the good ones.</p>
-<ul class="facts"><li>Loops, never out and back</li><li>At most 10% on tarmac</li><li>GPX for any hiking app</li></ul>
 </div>
 <svg class="hills" viewBox="0 0 720 72" preserveAspectRatio="none" aria-hidden="true"><circle cx="560" cy="22" r="10" fill="#E9A23B"></circle><path d="M0 72 L0 60 L90 34 L150 50 L250 12 L330 44 L400 30 L470 52 L560 40 L640 58 L720 48 L720 72 Z" fill="#1E2B22"></path></svg>
 </section>
