@@ -11,7 +11,9 @@
 /* the panel. Browsers without anchor positioning (Firefox before 147, older Safari and Chrome) keep
    the browser's centred popover */
 .filter-pop { width: min(340px, calc(100vw - 24px)); padding: 14px; border: 0; border-radius: var(--radius); background: var(--surface);
-  box-shadow: var(--lift), 0 0 0 1px var(--line); font-family: var(--font); color: var(--ink); overflow: visible; }
+  box-shadow: var(--lift), 0 0 0 1px var(--line); font-family: var(--font); color: var(--ink); overflow: visible;
+  /* it lives inside the list heading: don't inherit its small capitals */
+  text-transform: none; letter-spacing: normal; font-size: var(--t-ui); font-weight: 400; }
 .filter-pop:popover-open { display: grid; gap: var(--s-3); }
 .filter-pop .clear { justify-self: start; margin: 0; }
 @supports (position-area: block-end) {

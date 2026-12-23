@@ -2,6 +2,7 @@ import type { Preview } from '@storybook/react-vite';
 import '@fontsource-variable/bricolage-grotesque';
 import '../src/styles/tokens.css';
 import '../src/styles/base.css';
+import '../src/styles/glass.css';
 
 // Components are shown as they sit in the panel: on paper, at the panel's width or a phone's.
 const preview: Preview = {

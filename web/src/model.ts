@@ -60,8 +60,6 @@ export function flag(name: string, dflt = false): boolean {
 }
 // on for everyone since 23 Dec (Arwin); ?toppick=0 still turns it off in one browser
 export const topPickOn = flag('toppick', true);
-/** trial: a light glass look on what floats over the map, and no zoom buttons on wide screens */
-export const glassOn = flag('glass');
 const lenClass = (km: number) => (km < 12 ? 0 : km < 20 ? 1 : 2);
 export function topPick(loops: { q?: number; km: number; id: string }[], margin = 2): string | null {
   const byClass: { id: string; q: number }[][] = [[], [], []];

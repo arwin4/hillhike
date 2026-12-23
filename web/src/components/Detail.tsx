@@ -4,7 +4,8 @@ import Profile from './Profile';
 import Surface from './Surface';
 import StartIcon from './StartIcon';
 import { ReportLoop } from './Feedback';
-import { fmtAway, fmtDist, fmtRate, fmtUp } from '../units';
+import { fmtAway, fmtDist, fmtUp } from '../units';
+import Grade from './Grade';
 import { title } from '../model';
 import { toGpx, type FoundLoop } from '../search';
 import copy from '../copy.json';
@@ -30,8 +31,8 @@ export default function Detail({ loop, detail, away, reliefs, onBack, onShowStar
   };
   return (
     <article className="detail">
-      <button type="button" className="back" onClick={onBack}>← All loops</button>
-      <span className="tag">↑ {fmtUp(loop.gain)} of climbing</span>
+      {/* stays at the top while the panel scrolls (Arwin, 23 Dec) */}
+      <div className="backbar"><button type="button" className="back" onClick={onBack}>← All loops</button></div>
       <h1>{title(loop)}</h1>
       <p className="lede start"><StartIcon kind={loop.kind} />
         {/* plain text to the eye; a tap brings the loop back into view and pings its start */}
@@ -40,7 +41,7 @@ export default function Detail({ loop, detail, away, reliefs, onBack, onShowStar
       <dl className="stats">
         <div><dt>Length</dt><dd>{fmtDist(loop.km)}</dd></div>
         <div><dt>Climbing</dt><dd>{fmtUp(loop.gain)}</dd></div>
-        <div><dt>Steepness</dt><dd>{fmtRate(loop.gain_per_km)}</dd></div>
+        <div><dt>Steepness</dt><dd><Grade mPerKm={loop.gain_per_km} /></dd></div>
       </dl>
       {/* the small map stays in the panel: it shows the whole loop at a glance beside the big map */}
       <div className="pvbox detail-pv"><Preview loop={detail ? { ...loop, line: detail.line } /* the full route, not the list's simplified one */ : loop} relief={loop.relief ? reliefs?.[loop.relief] : undefined} wide={560} tag={false} aspect={isSheet() ? 3 : 2.2} /></div>

@@ -325,7 +325,7 @@ export default function App() {
         </button>
       </header>
       {data && <MapView areas={data.areas} loops={allLoops} selected={selected} detail={detail} hovered={hovered}
-        me={here?.at ?? null} focus={focus} sheet={collapsed && !isSheet() ? 'closed' : sheet /* putting the panel away refits the loop, like the sheet */} onSelect={select} onHover={setHovered} onView={(b, z) => { setView(b); setZoom(z); }}
+        me={here?.at ?? null} focus={focus} sheet={sheet /* putting the desktop panel away leaves the map where it is (Arwin, 23 Dec) */} onSelect={select} onHover={setHovered} onView={(b, z) => { setView(b); setZoom(z); }}
         layer={layer} steep={steep} ping={ping} trails={making && !making.done ? drafts.map(l => l.line) : null} seeking={making && !making.done ? making.at : null} pin={exactOn ? pin : null} onPin={exactOn && !making ? (p => { pinMoved.current = true; movePin(p); }) : undefined} />}
       {data && <LayerSwitch layer={layer} steep={steep} satellite={hasSatellite} note={steepNote} onLayer={setLayer} onSteep={setSteep} />}
       <section ref={panelRef} id="panel" className={`panel ${sheet}${collapsed ? ' aside' : ''}`} inert={collapsed && !isSheet() ? true : undefined} aria-label={selected ? title(selected) : 'Find a loop'}>
