@@ -1,0 +1,212 @@
+[
+ {
+  "name": "Malmedy / Hautes Fagnes two-day 1",
+  "file": "01-malmedy-hautes-fagnes-53km.gpx",
+  "preview": "01-malmedy-hautes-fagnes-53km.svg",
+  "start": "parking near Trois H\u00eatres",
+  "km": 52.9,
+  "gain_m": 3711,
+  "paved_frac": 0.091,
+  "day1": {
+   "km": 26.4,
+   "gain": 1290
+  },
+  "day2": {
+   "km": 26.4,
+   "gain": 2420
+  },
+  "overnight": "Tero Lodge",
+  "overnight_kind": "hotel",
+  "overnight_walk_m": 913,
+  "score": 2973.9
+ },
+ {
+  "name": "TEST Teutoburger Wald paved 20 two-day 2",
+  "file": "02-test-teutoburger-wald-paved-20-58km.gpx",
+  "preview": "02-test-teutoburger-wald-paved-20-58km.svg",
+  "start": "parking near Mentrup",
+  "km": 58.5,
+  "gain_m": 3767,
+  "paved_frac": 0.165,
+  "day1": {
+   "km": 29.2,
+   "gain": 1777
+  },
+  "day2": {
+   "km": 29.2,
+   "gain": 1991
+  },
+  "overnight": "Kasselmann",
+  "overnight_kind": "guest_house",
+  "overnight_walk_m": 760,
+  "score": 2759.2
+ },
+ {
+  "name": "TEST Teutoburger Wald paved 20 two-day 3",
+  "file": "03-test-teutoburger-wald-paved-20-60km.gpx",
+  "preview": "03-test-teutoburger-wald-paved-20-60km.svg",
+  "start": "Wanderparkplatz \"Am Sunderbach\", Bad Iburg",
+  "km": 59.8,
+  "gain_m": 3594,
+  "paved_frac": 0.196,
+  "day1": {
+   "km": 29.9,
+   "gain": 2042
+  },
+  "day2": {
+   "km": 29.9,
+   "gain": 1553
+  },
+  "overnight": "guest_house",
+  "overnight_kind": "guest_house",
+  "overnight_walk_m": 737,
+  "score": 2595.7
+ },
+ {
+  "name": "TEST Teutoburger Wald paved 20 two-day 4",
+  "file": "04-test-teutoburger-wald-paved-20-60km.gpx",
+  "preview": "04-test-teutoburger-wald-paved-20-60km.svg",
+  "start": "Wanderparkplatz \"Schweinekamp\", Sentrup",
+  "km": 59.9,
+  "gain_m": 3133,
+  "paved_frac": 0.13,
+  "day1": {
+   "km": 30.0,
+   "gain": 1685
+  },
+  "day2": {
+   "km": 30.0,
+   "gain": 1448
+  },
+  "overnight": "Haus Deutsch Krone",
+  "overnight_kind": "hotel",
+  "overnight_walk_m": 881,
+  "score": 2209.6
+ },
+ {
+  "name": "Malmedy / Hautes Fagnes two-day 5",
+  "file": "05-malmedy-hautes-fagnes-44km.gpx",
+  "preview": "05-malmedy-hautes-fagnes-44km.svg",
+  "start": "parking near Noupr\u00e9",
+  "km": 44.5,
+  "gain_m": 2557,
+  "paved_frac": 0.073,
+  "day1": {
+   "km": 22.2,
+   "gain": 1046
+  },
+  "day2": {
+   "km": 22.2,
+   "gain": 1512
+  },
+  "overnight": "H\u00f4tel Le Mont Rigi",
+  "overnight_kind": "hotel",
+  "overnight_walk_m": 1326,
+  "score": 1861.5
+ },
+ {
+  "name": "Winterberg / Sauerland two-day 6",
+  "file": "06-winterberg-sauerland-59km.gpx",
+  "preview": "06-winterberg-sauerland-59km.svg",
+  "start": "Wanderparkplatz Ehrenscheider M\u00fchle, Ronsfeld",
+  "km": 58.8,
+  "gain_m": 2463,
+  "paved_frac": 0.081,
+  "day1": {
+   "km": 29.4,
+   "gain": 1438
+  },
+  "day2": {
+   "km": 29.4,
+   "gain": 1025
+  },
+  "overnight": "Waldhaus Ohlenbach",
+  "overnight_kind": "hotel",
+  "overnight_walk_m": 1016,
+  "score": 1639.7
+ },
+ {
+  "name": "Winterberg / Sauerland two-day 7",
+  "file": "07-winterberg-sauerland-58km.gpx",
+  "preview": "07-winterberg-sauerland-58km.svg",
+  "start": "parking near Hoher Knochen",
+  "km": 58.2,
+  "gain_m": 2400,
+  "paved_frac": 0.064,
+  "day1": {
+   "km": 29.9,
+   "gain": 1282
+  },
+  "day2": {
+   "km": 28.2,
+   "gain": 1118
+  },
+  "overnight": "Pension Hof Dambach",
+  "overnight_kind": "guest_house",
+  "overnight_walk_m": 1496,
+  "score": 1617.1
+ },
+ {
+  "name": "Winterberg / Sauerland two-day 8",
+  "file": "08-winterberg-sauerland-60km.gpx",
+  "preview": "08-winterberg-sauerland-60km.svg",
+  "start": "parking near Elkeringhausen",
+  "km": 59.6,
+  "gain_m": 2304,
+  "paved_frac": 0.075,
+  "day1": {
+   "km": 29.8,
+   "gain": 1318
+  },
+  "day2": {
+   "km": 29.8,
+   "gain": 987
+  },
+  "overnight": "Centrum Savita",
+  "overnight_kind": "hotel",
+  "overnight_walk_m": 677,
+  "score": 1487.5
+ },
+ {
+  "name": "Monschau / Hohes Venn two-day 9",
+  "file": "09-monschau-hohes-venn-50km.gpx",
+  "preview": "09-monschau-hohes-venn-50km.svg",
+  "start": "parking near Widdau",
+  "km": 50.1,
+  "gain_m": 1913,
+  "paved_frac": 0.069,
+  "day1": {
+   "km": 25.0,
+   "gain": 1112
+  },
+  "day2": {
+   "km": 25.0,
+   "gain": 801
+  },
+  "overnight": "Ferienhaus im Nationalpark Eifel",
+  "overnight_kind": "guest_house",
+  "overnight_walk_m": 330,
+  "score": 1225.4
+ },
+ {
+  "name": "Valkenburg / Cauberg two-day 10",
+  "file": "10-valkenburg-cauberg-51km.gpx",
+  "preview": "10-valkenburg-cauberg-51km.svg",
+  "start": "parking near Schin op Geul",
+  "km": 51.5,
+  "gain_m": 1072,
+  "paved_frac": 0.098,
+  "day1": {
+   "km": 25.8,
+   "gain": 617
+  },
+  "day2": {
+   "km": 25.7,
+   "gain": 454
+  },
+  "overnight": "Camping Groenendaal",
+  "overnight_kind": "camp_site",
+  "overnight_walk_m": 396,
+  "score": 250.4
+ }
+]

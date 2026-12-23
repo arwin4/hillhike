@@ -1,0 +1,104 @@
+# Two-day profile: one loop of 40-60 km with a bed for the night about halfway round.
+# Run: python -m hillhike twoday --config twoday.yaml   (the first run is long; see the workflow)
+title: Two-day loops
+home: {lat: 51.9850, lon: 5.8987}     # Arnhem Centraal, for the record only (drive times are off)
+cache_dir: cache_twoday
+out_dir: out_twoday
+drive_times: false                    # candidate areas are picked by straight-line distance instead
+max_drive_min: null                   # no drive-time limit (drive_times is off)
+geofabrik:
+  europe/netherlands/limburg: data/limburg.osm.pbf
+  europe/germany/nordrhein-westfalen/koeln-regbez: data/koeln-regbez.osm.pbf
+  europe/germany/nordrhein-westfalen/arnsberg-regbez: data/arnsberg-regbez.osm.pbf
+  europe/belgium: data/belgium.osm.pbf
+  europe/germany/niedersachsen: data/niedersachsen.osm.pbf
+pbf_files:
+  - data/limburg.osm.pbf
+  - data/koeln-regbez.osm.pbf
+  - data/arnsberg-regbez.osm.pbf
+  - data/belgium.osm.pbf
+  - data/niedersachsen.osm.pbf
+margin_km: 7
+hotspots:
+  # South Limburg is in, as Arwin asked (no exclusions for this search)
+  - {name: Vaals / Vaalserberg,       lat: 50.770, lon: 5.900, r_km: 5, dem: [ahn, nrw]}
+  - {name: Valkenburg / Cauberg,      lat: 50.865, lon: 5.830, r_km: 4, dem: [ahn]}
+  - {name: Vijlen / Gulpen,           lat: 50.810, lon: 5.870, r_km: 5, dem: [ahn]}
+  # German Eifel (Hohes Venn, Monschau), in NRW
+  - {name: Monschau / Hohes Venn,     lat: 50.550, lon: 6.250, r_km: 5, dem: [nrw]}
+  # Sauerland, in NRW
+  - {name: Winterberg / Sauerland,    lat: 51.190, lon: 8.520, r_km: 5, dem: [nrw]}
+  # Belgian Ardennes edge (Hautes Fagnes, Malmedy): no national model in config, so Copernicus
+  - name: Malmedy / Hautes Fagnes
+    lat: 50.450
+    lon: 6.050
+    r_km: 5
+    dem: [cop30]
+    search: {starts_per_hotspot: 20, trials_per_start: 40}
+  # Teutoburger Wald, Osnabrueck side (Lower Saxony): Copernicus, no Lower Saxony model in config
+  - name: Teutoburger Wald / Osnabrueck
+    lat: 52.190
+    lon: 8.100
+    r_km: 8
+    dem: [cop30]
+    search: {starts_per_hotspot: 30, trials_per_start: 40}
+  # Malmedy again, with Wallonia's LiDAR terrain model first (Copernicus where it is missing)
+  - name: Malmedy / Hautes Fagnes (Wallonia LiDAR)
+    lat: 50.450
+    lon: 6.050
+    r_km: 5
+    dem: [wal, cop30]
+    search: {starts_per_hotspot: 20, trials_per_start: 40}
+  # Test only, not for the list: the same ridge with the paved cap at 20%, to see whether the
+  # 10% rule is what leaves Teutoburger Wald empty. Loops from this area are marked TEST.
+  - name: TEST Teutoburger Wald paved 20
+    lat: 52.190
+    lon: 8.100
+    r_km: 8
+    dem: [cop30]
+    search: {starts_per_hotspot: 30, trials_per_start: 40}
+    constraints: {max_paved_frac: 0.20}
+dem_resolution_m: 5
+constraints:
+  min_km: 40                # both days together
+  max_km: 60
+  max_paved_frac: 0.10
+two_day:
+  day_min_km: 20            # each day
+  day_max_km: 30
+  lodging_radius_m: 1500    # the bed may be up to this far off the route (Naturfreundehaus, campsite cabins)
+  max_per_region: 3
+  max_overlap: 0.25
+score:
+  per_km: 18
+  per_revisit_m: 0.5
+  per_repeat_climb: 40
+  per_parallel_m: 0.15
+  per_scenic_km: 5
+metrics:
+  smooth_m: 25
+  gain_threshold_m: 1.0
+  revisit_radius_m: 40
+  revisit_gap_m: 1000
+  revisit_min_run_m: 150
+  climb_min_m: 8
+  summit_radius_m: 150
+  parallel_radius_m: 100
+surface_weights:
+  unpaved: 1.0
+  steps: 1.3
+  paved: 4.0
+  busy_road: 8.0
+search:
+  starts_per_hotspot: 10
+  trials_per_start: 10
+  improve_iters: 80
+  climb_bonus: 40
+  corridor_factor: 4
+  waypoint_radius_m: 450
+  workers: 0
+  grasp_prob: 0.5
+  scenery_discount: 0.25
+selection:
+  count: 50
+  min_score: -400           # longer loops need more climbing for the same score (18 m per km)

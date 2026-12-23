@@ -1,0 +1,61 @@
+# Manual build of the two-day loops (40-60 km with an overnight bed). Runs only from the
+# "Run workflow" button or the API: a full run takes a long time. Outputs are uploaded as an
+# artifact, so nothing is committed to main.
+name: Build two-day loops
+
+on:
+  push:
+    branches: [claude/two-day-loops]
+    paths: ["hillhike/**", "twoday.yaml", "tests/**", ".github/workflows/twoday.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Restore data and caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            data
+            cache_twoday
+          key: twoday-${{ hashFiles('twoday.yaml', 'hillhike/**') }}
+          restore-keys: |
+            twoday-
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Download OpenStreetMap extracts
+        run: python -m hillhike fetch --config twoday.yaml
+
+      - name: Search two-day loops
+        run: python -m hillhike twoday --config twoday.yaml
+
+      - name: Upload the loops
+        uses: actions/upload-artifact@v4
+        with:
+          name: two-day-loops
+          path: out_twoday/
+
+      - name: Commit the loops to this branch (skip CI, so no new run starts)
+        if: always()
+        run: |
+          mkdir -p two-day-out && cp -r out_twoday/. two-day-out/ 2>/dev/null || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f two-day-out
+          if git diff --cached --quiet; then echo "nothing new"; else
+            git commit -m "Two-day loop outputs from the cloud build [skip ci]"
+            git push origin HEAD:${GITHUB_REF_NAME}
+          fi
