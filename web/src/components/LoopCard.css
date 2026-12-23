@@ -3,14 +3,16 @@
 .card { position: relative; width: 100%; display: grid; padding: 0; overflow: hidden; text-align: left; cursor: pointer;
   border: var(--border) solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow);
   transition: box-shadow 150ms ease-out, border-color 150ms ease-out, translate 150ms ease-out; }
-.card:hover, .card.hot { border-color: var(--ink); box-shadow: 4px 4px 0 var(--ink); translate: -1px -1px; }
+/* .hot comes from a real mouse (or keyboard focus) only, set in LoopCard: a finger never leaves it
+   stuck, and only one card at a time (Arwin, 23 Dec) */
+.card.hot { border-color: var(--ink); box-shadow: 4px 4px 0 var(--ink); translate: -1px -1px; }
 .card:active { translate: 0 0; box-shadow: none; }
 .body { display: grid; gap: 2px; padding: 8px 16px 10px; }
 .pvbox { position: relative; display: block; aspect-ratio: 2.2; background: var(--moss); }
 .pv { display: block; width: 100%; height: 100%; }
 .pv .rc { fill: none; stroke: #fff; stroke-width: 6px; stroke-opacity: .85; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .pv .rl { fill: none; stroke: var(--ink); stroke-width: 2.6px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-.card:hover .pv .rl, .card.hot .pv .rl { stroke: var(--sunink); }
+.card.hot .pv .rl { stroke: var(--sunink); }
 .pv .st { fill: var(--sun); stroke: var(--ink); }
 .pvbox .tag { position: absolute; left: 0; bottom: 12px; margin: 0; }
 .tag { justify-self: start; display: inline-flex; align-items: center; height: 28px; margin: 0 0 6px -16px; padding: 0 16px 0 14px;

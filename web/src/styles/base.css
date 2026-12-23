@@ -15,10 +15,10 @@ h1 { margin: 0; font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.5rem); line-height: 1
   border-radius: var(--pill); border: var(--border) solid var(--ink); background: var(--surface); color: var(--ink);
   font-size: var(--t-body); font-weight: 650; text-decoration: none; cursor: pointer; white-space: nowrap;
   transition: box-shadow 150ms ease-out, scale 150ms ease-out, background-color 150ms ease-out; }
-.btn:hover { box-shadow: 3px 3px 0 var(--ink); }
+@media (hover: hover) and (pointer: fine) { .btn:hover { box-shadow: 3px 3px 0 var(--ink); } }
 .btn:active { scale: .97; box-shadow: none; }
 .btn.primary { background: var(--sun); }
-.btn.primary:hover { background: var(--sun-deep); }
+@media (hover: hover) and (pointer: fine) { .btn.primary:hover { background: var(--sun-deep); } }
 .btn[aria-pressed=true] { background: var(--ink); color: var(--surface); }
 .btn:disabled { opacity: .6; cursor: progress; }
 .btn.wide { flex: 1 1 100%; }
@@ -32,7 +32,7 @@ h1 { margin: 0; font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.5rem); line-height: 1
 .fine { margin: var(--s-5) 0 0; font-size: var(--t-fine); line-height: 1.45; color: var(--mute); }
 .fine a { color: var(--ink2); }
 .back { min-height: var(--target); margin: -8px 0 8px -10px; padding: 0 10px; border: 0; border-radius: var(--pill); background: none; font-weight: 650; cursor: pointer; }
-.back:hover { background: var(--subtle); }
+@media (hover: hover) and (pointer: fine) { .back:hover { background: var(--subtle); } }
 .fatal { padding: 40px 20px; }
 
 /* cursors, once for the whole app: a hand on everything that acts, the plain arrow elsewhere
@@ -45,7 +45,7 @@ h1 { margin: 0; font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.5rem); line-height: 1
 .listhead { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
 .clear { flex: none; min-height: var(--target); margin: -6px 0; /* a full-size target in a compact row */ padding: 0 16px; border: var(--border) solid var(--line); border-radius: var(--pill); background: var(--surface);
   font: inherit; font-size: var(--t-small); font-weight: 650; letter-spacing: 0; text-transform: none; color: var(--ink); cursor: pointer; }
-.clear:hover { border-color: var(--ink); }
+@media (hover: hover) and (pointer: fine) { .clear:hover { border-color: var(--ink); } }
 .listhead { min-height: 32px; margin: 10px 0 8px; font-size: var(--t-label); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }
 .listhead h2 { flex: 1; min-width: 0; margin: 0; font: inherit; }
 .listhead .clear { margin-left: auto; }

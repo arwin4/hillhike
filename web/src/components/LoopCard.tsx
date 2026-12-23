@@ -12,7 +12,8 @@ export default function LoopCard({ l, d, relief, hot, top = false, onPick, onHov
   return (
     <li style={style}>
       <button type="button" className={`card${hot ? ' hot' : ''}${top ? ' top' : ''}`} onClick={() => onPick(l.id)}
-        onMouseEnter={() => onHover(l.id)} onMouseLeave={() => onHover(null)} onFocus={() => onHover(l.id)} onBlur={() => onHover(null)}>
+        onPointerEnter={e => { if (e.pointerType === 'mouse') onHover(l.id); }} onPointerLeave={e => { if (e.pointerType === 'mouse') onHover(null); }}
+        onFocus={e => { if (e.currentTarget.matches(':focus-visible')) onHover(l.id); }} onBlur={() => onHover(null)}>
         {/* the climb flag on the left; length and grade on the map, bottom right (Arwin, 23 Dec) */}
         <span className="pvbox"><Preview loop={l} relief={relief} aspect={top ? 1.7 : undefined} />{top && <span className="pick">Top pick</span>}<span className="tag">↑ {fmtUp(l.gain)}</span>
           <span className="facts">{fmtDist(l.km)}<Grade mPerKm={l.gain_per_km} /></span></span>
