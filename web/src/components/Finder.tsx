@@ -43,7 +43,9 @@ export default function Finder({ data, list, mode, here, locating, filters, bias
         <FilterMenu data={data} filters={filters} onFilters={onFilters} />
       </div>
       {far && <RequestArea me={here?.mine ? here.at : null} far />}
-      {list.length === 0 && <Hint live>No loops match these filters.</Hint>}
+      {list.length === 0 && (filters.len || filters.climb.length
+        ? <Hint live>No hikes nearby with these filters. <button type="button" className="linkish" onClick={() => onFilters({ len: '', climb: [] })}>Reset filters</button></Hint>
+        : <Hint live>No hikes nearby yet.</Hint>)}
       {/* "Generate your own hikes" (Arwin, 23 Dec, on trial): where the visible area has hikes they come
           first and generating is an extra option after the third; where it has none but generating works
           there, it is the first card. Where generating doesn't work, the option asks for a place first. */}

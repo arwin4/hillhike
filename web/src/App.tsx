@@ -14,7 +14,7 @@ import { fmtDist, useUnits } from './units';
 import { loadMine, minePlaces, saveMine } from './mine';
 import { SETS, coverageReady, covers, findLoops, loopFromShareId, shareId, type FoundLoop, type Progress } from './search';
 import { areaCentre, distanceKm, isSheet, loadIndex, loadLoop, type Index, type Loop, type LoopDetail, type LngLat } from './data';
-import { LEN, SPEC_KM, inGrades, areaFromUrl, boxAround, loopFromUrl, specFrom, startOf, title, type Filters, type Here, type Locating, type Sheet, type Spec, topPick, topPickOn } from './model';
+import { FAR_KM, LEN, REACH_KM, SPEC_KM, inGrades, areaFromUrl, boxAround, loopFromUrl, specFrom, startOf, title, type Filters, type Here, type Locating, type Sheet, type Spec, topPick, topPickOn } from './model';
 
 export default function App() {
   useUnits(); // a unit switch redraws every number
@@ -169,7 +169,7 @@ export default function App() {
     return l.km >= lo && l.km < hi && inGrades(l.gain_per_km, filters.climb);
   }), [listed, filters]);
   const { list: plain, mode } = useMemo(() => {
-    const near = (p: LngLat) => matching.map(l => ({ l, d: distanceKm(p, l.start) })).sort((a, b) => a.d - b.d);
+    const near = (p: LngLat) => matching.map(l => ({ l, d: distanceKm(p, l.start) })).filter(x => x.d <= REACH_KM).sort((a, b) => a.d - b.d);
     if (here) return { list: near(here.at), mode: 'near' as const };
     if (view) {
       const [w, s, e, n] = view;
@@ -183,7 +183,10 @@ export default function App() {
   const { list, pick } = useMemo(() => {
     if (!topPickOn) return { list: plain, pick: null };
     const ranked = mode === 'view' || mode === 'all' ? [...plain].sort((a, b) => (b.l.q ?? 0) - (a.l.q ?? 0)) : plain;
-    const id = topPick(ranked.map(x => x.l), data?.top_pick_margin ?? 2);
+    // in a nearest list, distance leads and a top pick may only come from hikes close by
+    const reach = Math.min(FAR_KM, Math.max(25, 1.5 * (ranked[0]?.d ?? 0)));
+    const pool = mode === 'near' ? ranked.filter(x => (x.d ?? Infinity) <= reach) : ranked;
+    const id = topPick(pool.map(x => x.l), data?.top_pick_margin ?? 2);
     return { list: id ? [...ranked.filter(x => x.l.id === id), ...ranked.filter(x => x.l.id !== id)] : ranked, pick: id };
   }, [plain, mode, data]);
 
