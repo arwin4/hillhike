@@ -151,3 +151,14 @@ search keeps trying. Ashdown Forest, 10-20 km, 49 tries: 9 loops, 4 replaced by 
 headings per start) was tried and dropped: over 4 places x 2 lengths x 48 tries it gave fewer
 loops (89 vs 111) and fewer different ones (35 vs 41). The builds keep their own stricter rule
 (select.py: 25% of shared 50 m cells).
+
+## Arnhem region (23 Dec, built in the sandbox)
+
+`python -m hillhike tiles --config config.yaml`: Gelderland + Regierungsbezirk Düsseldorf
+extracts (uploaded; Geofabrik is unreachable from the sandbox, so they go in cache/pbf under
+their region names), elevation from the store (AHN, NRW). 118 tiles, 7.8 MB, about 55 minutes
+the first time (store downloads), 2.5 minutes after. Utrecht and Limburg are missing, so
+index.json lists `offer`: the 69 tiles whose neighbours within one tile all have paths; the
+phone offers loops only there. 24 tries at 5–10 / 10–20 / 20–30 km: Posbank 18/13/8,
+Nijmegen hills 8/14/9, Reichswald 10/7/6, Wageningen 6/2/2, Arnhem centre 4/5/4; Amerongen
+(Utrecht border) is not offered.

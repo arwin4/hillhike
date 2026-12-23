@@ -192,6 +192,23 @@ def encode_tile(i, j, edges, ele, scen, starts=()):
     return gzip.compress(bytes(out), 9, mtime=0)   # same input, same bytes
 
 
+def offered_tiles(by_tile, ring=1, share=0.05):
+    """The tiles the phone may search from: every tile within `ring` tiles (about 5.5 km)
+    has at least `share` of the median path length. Where a neighbouring province's extract
+    is missing, or the region ends, its tiles are (nearly) empty, so loops near that edge
+    would run into a cut-off network and are not offered. Farmland tiles hold a tenth to a
+    third of the median (Gelderland, 23 Dec), so the bar is set well below that."""
+    km = {ti: sum(float(np.sum(np.hypot(np.diff(ed[2]) * 111.2,
+                                         np.diff(ed[3]) * 111.2 * np.cos(np.radians(ed[2][0])))))
+                  for ed in edges) for ti, edges in by_tile.items()}
+    if not km:
+        return []
+    full = share * float(np.median(list(km.values())))
+    return [[i, j] for (i, j) in sorted(km)
+            if all(km.get((i + di, j + dj), 0.0) >= full
+                   for di in range(-ring, ring + 1) for dj in range(-ring, ring + 1))]
+
+
 def build(cfg, cache_dir, out, files=None):
     """Write <out>/<i>_<j>.bin.gz for the region in cfg['tiles'], plus index.json. The map
     extracts are tiles.extracts (downloaded once into cache_dir/pbf) unless files are given."""
@@ -265,10 +282,12 @@ def build(cfg, cache_dir, out, files=None):
         index.append([ti[0], ti[1], len(data)])
         if k % 50 == 0:
             print(f"  tile {k + 1}/{len(by_tile)}, {total / 1e6:.1f} MB, {time.time() - t0:.0f}s", flush=True)
+    offer = offered_tiles(by_tile)
+    print(f"  loops offered from {len(offer)} of {len(by_tile)} tiles")
     meta = {"format": FORMAT, "name": t.get("name", ""), "tile_dlat": TILE_DLAT, "tile_dlon": TILE_DLON,
             "region": region, "dem": t["dem"], "built": time.strftime("%Y-%m-%d"),
             # names this data in a loop's recipe: a rebuild with other data gets another one
             "version": digest.hexdigest()[:8],
-            "tiles": index}
+            "tiles": index, "offer": offer}
     (out / "index.json").write_text(json.dumps(meta, separators=(",", ":")))
     print(f"Wrote {len(index)} tiles, {total / 1e6:.1f} MB, in {time.time() - t0:.0f}s")
