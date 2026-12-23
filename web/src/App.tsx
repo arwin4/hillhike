@@ -3,12 +3,12 @@ import MapView from './MapView';
 import Profile from './Profile';
 import Preview from './Preview';
 import Logo from './Logo';
-import { fmtAway, fmtDist, fmtRate, fmtUp, roundDist, fmtAtLeast, setUnits, useUnits } from './units';
+import { fmtAway, fmtDist, fmtRate, fmtUp, roundDist, fmtAtLeast, setUnits, unitDist, useUnits } from './units';
 import PlaceSearch, { type Place } from './PlaceSearch';
 import StartIcon from './StartIcon';
 import { ReportLoop, RequestArea } from './Feedback';
 import { SETS, coverageReady, covers, findLoops, loopFromShareId, shareId, toGpx, type FoundLoop, type Progress } from './search';
-import { distanceKm, isSheet, loadIndex, loadLoop, type Index, type Loop, type LoopDetail, type LngLat } from './data';
+import { distanceKm, isSheet, loadIndex, loadLoop, type Index, type Loop, type LoopDetail, type LngLat, type Relief } from './data';
 
 type Locating = 'idle' | 'asking' | 'denied' | 'failed';
 // where the list measures from: the visitor's own position, or a place they searched for
@@ -27,13 +27,16 @@ const LEN: Record<Filters['len'], [number, number]> = { '': [0, 1e9], u10: [0, 1
 const lenLabel = (k: Exclude<Filters['len'], ''>) => { const [lo, hi] = LEN[k], u = fmtDist(1).split(' ')[1];
   return lo === 0 ? `Under ${roundDist(hi)} ${u}` : hi > 1e8 ? `Over ${roundDist(lo)} ${u}` : `${roundDist(lo)}–${roundDist(hi)} ${u}`; };
 const LENS = ['u10', '10-15', '15-25', 'o25'] as const;
-// lengths for a search on the device: the filter's band, or 10–20 km (fast and reliable) with none
+// lengths for a search on the device (made loops are 5–30 km)
 // where a made loop starts, in the words and signs of the precomputed loops
 const startOf = (l: FoundLoop) => ({
   kind: l.startKind === 'parking' ? 'car park' : l.startKind === 'station' ? 'station' : '',
   name: l.startName || (l.startKind === 'parking' ? 'Car park' : l.startKind === 'station' ? 'Station' : 'Path junction'),
 });
-const MAKE: Record<Filters['len'], [number, number]> = { '': [10, 20], u10: [5, 10], '10-15': [10, 15], '15-25': [15, 25], o25: [25, 30] };
+export type Spec = { len: 'short' | 'mid' | 'long'; climb: '' | '30' | '40' };
+const SPEC_KM: Record<Spec['len'], [number, number]> = { short: [5, 10], mid: [10, 20], long: [20, 30] };
+// the generate step starts from the list's filters, but changing it never changes them
+const specFrom = (f: Filters): Spec => ({ len: f.len === 'u10' ? 'short' : f.len === 'o25' ? 'long' : 'mid', climb: f.climb });
 
 const boxAround = (pts: LngLat[]): [LngLat, LngLat] => [
   [Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1]))],
@@ -54,7 +57,9 @@ export default function App() {
   const [sheet, setSheet] = useState<Sheet>('half');
   // loops made on this device from a chosen spot, where the map data for that is published
   const [found, setFound] = useState<FoundLoop[]>([]);
-  const [making, setMaking] = useState<(Progress & { from: string }) | null>(null);
+  const [making, setMaking] = useState<(Progress & { from: string; kept: number }) | null>(null);
+  const [flow, setFlow] = useState<'find' | 'make'>('find');
+  const [spec, setSpec] = useState<Spec>({ len: 'mid', climb: '' });
   const [shared, setShared] = useState<'idle' | 'busy' | 'gone'>('idle');
   const [coverReady, setCoverReady] = useState(false);
   const makeAbort = useRef<AbortController | null>(null);
@@ -156,16 +161,22 @@ export default function App() {
     if (!origin || makeState !== 'ok') return;
     const here = origin; // fixed for this run, even if the map moves
     makeAbort.current?.abort();
-    const ctl = new AbortController(), from = here.mine ? 'you' : here.label, [minKm, maxKm] = MAKE[filters.len];
+    const ctl = new AbortController(), from = here.mine ? 'you' : here.label, [minKm, maxKm] = SPEC_KM[spec.len], climb = Number(spec.climb || 0);
     makeAbort.current = ctl;
     setFound([]);
-    setMaking({ tried: 0, found: 0, rejected: { paved: 0, length: 0, reuse: 0, 'no route': 0 }, done: false, from });
-    let n = 0;
-    findLoops({ lat: here.at[1], lon: here.at[0], minKm, maxKm }, l => {
-      n++;
-      const name = here.mine ? `New loop ${n} near you` : here.label.startsWith('the map') ? `New loop ${n}` : `New loop ${n} near ${here.label}`;
+    setMaking({ tried: 0, found: 0, rejected: { paved: 0, length: 0, reuse: 0, 'no route': 0 }, done: false, from, kept: 0 });
+    // the search has no climbing target: loops below the chosen climbing are skipped, and the search
+    // keeps going until five pass or it runs out of tries or time
+    let kept = 0;
+    findLoops({ lat: here.at[1], lon: here.at[0], minKm, maxKm, want: climb ? 40 : 5, maxTries: climb ? 80 : 40 }, l => {
+      if (l.gain_per_km < climb) return;
+      kept++;
+      const name = here.mine ? `New loop ${kept} near you` : here.label.startsWith('the map') ? `New loop ${kept}` : `New loop ${kept} near ${here.label}`;
       setFound(f => [...f, { ...l, id: shareId(l), region: name, ...startOf(l) }]);
-    }, ctl.signal, p => { if (!ctl.signal.aborted) setMaking({ ...p, from }); }).catch(() => { if (!ctl.signal.aborted) setMaking(m => m && { ...m, done: true }); });
+      if (kept >= 5) ctl.abort();
+    }, ctl.signal, p => { if (makeAbort.current === ctl) setMaking({ ...p, from, kept, done: p.done || kept >= 5 }); })
+      .then(() => { if (makeAbort.current === ctl) setMaking(m => m && { ...m, kept, done: true }); },
+        () => { if (makeAbort.current === ctl) setMaking(m => m && { ...m, kept, done: true }); });
   };
   const stopMaking = () => { makeAbort.current?.abort(); makeAbort.current = null; setMaking(null); setFound(f => f.filter(l => l.id === selectedId)); };
 
@@ -209,9 +220,14 @@ export default function App() {
         <div className="scroll" ref={scroller}>
           {selected
             ? <Detail loop={selected} detail={detail} away={here ? distanceKm(here.at, selected.start) : null} reliefs={data?.reliefs} onBack={() => select(null)} />
+            : flow === 'make'
+            ? <MakeFlow origin={origin} makeState={makeState} spec={spec} onSpec={setSpec} making={making} found={found} reliefs={data?.reliefs}
+                hovered={hovered} onPick={select} onHover={setHovered} onMake={make} onStop={() => { makeAbort.current?.abort(); makeAbort.current = null; setMaking(m => m && { ...m, done: true }); }}
+                onAgain={() => { stopMaking(); }} onBack={() => { stopMaking(); setFlow('find'); }}
+                onShowWhere={coverBox ? () => { setHere(null); if (isSheet()) setSheet('half'); setFocus({ bounds: coverBox, key: Date.now() }); } : undefined} />
             : <Finder data={data} list={list} mode={mode} here={here} locating={locating} filters={filters} bias={view ? [(view[0] + view[2]) / 2, (view[1] + view[3]) / 2] : null}
                 hovered={hovered} onLocate={locate} onPlace={pickPlace} onSearchFocus={() => { if (isSheet()) setSheet('full'); }} onFilters={setFilters} onClear={() => { stopMaking(); setHere(null); }}
-                makeState={makeState} origin={origin} onShowWhere={coverBox ? () => { setHere(null); if (isSheet()) setSheet('half'); setFocus({ bounds: coverBox, key: Date.now() }); } : undefined} making={making} found={found} onMake={make} onStopMaking={stopMaking} shared={shared}
+                onOpenMake={() => { setSpec(specFrom(filters)); setFlow('make'); scroller.current?.scrollTo({ top: 0 }); }} shared={shared}
                 onPick={select} onHover={setHovered} />}
         </div>
       </section>
@@ -220,30 +236,14 @@ export default function App() {
 }
 
 function Finder({ data, list, mode, here, locating, filters, bias, hovered, onLocate, onPlace, onSearchFocus, onFilters, onClear, onPick, onHover,
-  makeState, origin, onShowWhere, making, found, onMake, onStopMaking, shared }: {
+  onOpenMake, shared }: {
   data: Index | null; list: { l: Loop; d: number | null }[]; mode: 'near' | 'view' | 'centre' | 'all'; here: Here | null;
   locating: Locating; filters: Filters; bias: LngLat | null; hovered: string | null;
   onLocate: () => void; onPlace: (p: Place) => void; onSearchFocus: () => void; onFilters: (f: Filters) => void; onClear: () => void;
   onPick: (id: string) => void; onHover: (id: string | null) => void;
-  makeState: 'wait' | 'ok' | 'outside'; origin: Here | null; onShowWhere?: () => void; making: (Progress & { from: string }) | null; found: FoundLoop[]; onMake: () => void; onStopMaking: () => void; shared: 'idle' | 'busy' | 'gone';
+  onOpenMake: () => void; shared: 'idle' | 'busy' | 'gone';
 }) {
-  const card = (l: Loop, d: number | null) => (
-    <li key={l.id}>
-      <button type="button" className={`card${hovered === l.id ? ' hot' : ''}`} onClick={() => onPick(l.id)}
-        onMouseEnter={() => onHover(l.id)} onMouseLeave={() => onHover(null)} onFocus={() => onHover(l.id)} onBlur={() => onHover(null)}>
-        <span className="pvbox"><Preview loop={l} relief={l.relief ? data?.reliefs[l.relief] : undefined} /><span className="tag">↑ {fmtUp(l.gain)}</span></span>
-        <span className="body">
-          <span className="name">{title(l)}</span>
-          <span className="meta"><StartIcon kind={l.kind} />{'startKm' in l ? `${l.name} · ${fmtAway((l as FoundLoop).startKm)}` : d !== null ? fmtAway(d) : l.name}</span>
-          <span className="nums"><b>{fmtDist(l.km)}</b><b>{fmtRate(l.gain_per_km)}</b></span>
-        </span>
-      </button>
-    </li>
-  );
-  const made = found.filter(l => l.region !== 'Shared loop');
-  const why = making && (making.rejected.paved >= Math.max(making.rejected.length, making.rejected.reuse) && making.rejected.paved > 0
-    ? 'No loop with under 10% tarmac from here. Try a spot nearer the hills.'
-    : making.rejected.length > making.rejected.reuse ? 'No loop of this length from here. Try another length.' : 'No loop from here. Try a spot nearer the hills.');
+  const card = (l: Loop, d: number | null) => <LoopCard key={l.id} l={l} d={d} relief={l.relief ? data?.reliefs[l.relief] : undefined} hot={hovered === l.id} onPick={onPick} onHover={onHover} />;
   // more than about an hour's drive to the nearest loop: offer to ask for the area up front
   const far = !!here && (list[0]?.d ?? Infinity) > FAR_KM;
   const head = mode === 'near' ? (here?.mine ? 'Nearest to you' : `Nearest to ${here?.label}`)
@@ -274,20 +274,10 @@ function Finder({ data, list, mode, here, locating, filters, bias, hovered, onLo
       {locating === 'failed' && <p className="note" role="status">Your location could not be found. Search for a place instead.</p>}
       {shared === 'busy' && <p className="note" role="status">Rebuilding the shared loop…</p>}
       {shared === 'gone' && <p className="note" role="status">This shared loop can’t be rebuilt any more: the map data has been updated since.</p>}
-      {/* make new loops on this device: always shown, so it can be found; it works inside the shaded area on the map */}
-      {makeState !== 'wait' && !making && <>
-        <button type="button" className="btn wide make" onClick={onMake} disabled={makeState !== 'ok'} aria-describedby={makeState === 'outside' ? 'make-where' : undefined}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-          New loops from {origin?.mine ? 'here' : origin?.label}</button>
-        {makeState === 'outside' && <p className="note small where" id="make-where">Not here yet: only inside the shaded area.
-          {onShowWhere && <button type="button" className="linkish" onClick={onShowWhere}>Show where</button>}</p>}
-      </>}
-      {making && <>
-        <h2 className="listhead making">{making.done ? `New from ${making.from === 'you' ? 'here' : making.from}` : `Making loops… ${making.found} so far`}
-          <button type="button" className="clear" onClick={onStopMaking}>{making.done ? 'Clear' : 'Stop'}</button></h2>
-        {making.done && !made?.length && <p className="note" role="status">{why}</p>}
-        {!!made?.length && <ol className="loops">{made.map(l => card(l, null))}</ol>}
-      </>}
+      {/* making new loops is its own short flow; this opens it */}
+      <button type="button" className="btn wide make" onClick={onOpenMake}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        Make new loops</button>
       <h2 className="listhead">{head}{here && <button type="button" className="clear" onClick={onClear}>Clear</button>}</h2>
       {far && <RequestArea me={here?.mine ? here.at : null} far />}
       {list.length === 0 && <p className="note" role="status">No loops match these filters.</p>}
@@ -295,6 +285,65 @@ function Finder({ data, list, mode, here, locating, filters, bias, hovered, onLo
       {!far && <RequestArea me={here?.mine ? here.at : null} far={false} />}
       <p className="fine">Elevation: Environment Agency LIDAR and OS Terrain 50 (© Crown copyright) for the search; Mapzen terrain tiles for the map. Paths © OpenStreetMap contributors. Place search: Photon, OpenStreetMap data.</p>
     </>
+  );
+}
+
+function LoopCard({ l, d, relief, hot, onPick, onHover }: { l: Loop; d: number | null; relief?: Relief; hot: boolean; onPick: (id: string) => void; onHover: (id: string | null) => void }) {
+  return (
+    <li>
+      <button type="button" className={`card${hot ? ' hot' : ''}`} onClick={() => onPick(l.id)}
+        onMouseEnter={() => onHover(l.id)} onMouseLeave={() => onHover(null)} onFocus={() => onHover(l.id)} onBlur={() => onHover(null)}>
+        <span className="pvbox"><Preview loop={l} relief={relief} /><span className="tag">↑ {fmtUp(l.gain)}</span></span>
+        <span className="body">
+          <span className="name">{title(l)}</span>
+          <span className="meta"><StartIcon kind={l.kind} />{'startKm' in l ? `${l.name} · ${fmtAway((l as FoundLoop).startKm)}` : d !== null ? fmtAway(d) : l.name}</span>
+          <span className="nums"><b>{fmtDist(l.km)}</b><b>{fmtRate(l.gain_per_km)}</b></span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
+// Making new loops on this device: its own short flow. Where from, how long, how hilly, then the
+// loops as they come. The choices start from the list's filters but never change them.
+function MakeFlow({ origin, makeState, spec, onSpec, making, found, reliefs, hovered, onPick, onHover, onMake, onStop, onAgain, onBack, onShowWhere }: {
+  origin: Here | null; makeState: 'wait' | 'ok' | 'outside'; spec: Spec; onSpec: (s: Spec) => void;
+  making: (Progress & { from: string; kept: number }) | null; found: FoundLoop[]; reliefs?: Index['reliefs'];
+  hovered: string | null; onPick: (id: string) => void; onHover: (id: string | null) => void;
+  onMake: () => void; onStop: () => void; onAgain: () => void; onBack: () => void; onShowWhere?: () => void;
+}) {
+  useUnits();
+  const made = found.filter(l => l.region !== 'Shared loop');
+  const choice = <K extends keyof Spec>(k: K, opts: [Spec[K], string][], legend: string) => (
+    <fieldset className="choice" disabled={!!making}>
+      <legend>{legend}</legend>
+      {opts.map(([v, t]) => (
+        <label key={v || 'any'}><input type="radio" name={k} value={v} checked={spec[k] === v} onChange={() => onSpec({ ...spec, [k]: v })} /><span>{t}</span></label>
+      ))}
+    </fieldset>
+  );
+  const km = (k: Spec['len']) => `${roundDist(SPEC_KM[k][0])}–${roundDist(SPEC_KM[k][1])} ${unitDist()}`;
+  const r = making?.rejected;
+  const why = !r ? '' : r.paved > 0 && r.paved >= Math.max(r.length, r.reuse) ? 'No loop with under 10% tarmac from here. Try a spot nearer the hills.'
+    : spec.climb && making && making.found > made.length ? 'Loops from here are flatter than that. Try less climbing or a spot nearer the hills.'
+    : r.length > r.reuse ? 'No loop of this length from here. Try another length.' : 'No loop from here. Try a spot nearer the hills.';
+  return (
+    <article className="flow">
+      <button type="button" className="back" onClick={onBack}>← All loops</button>
+      <h1>Make new loops</h1>
+      <p className="from"><span className="k">From</span> <b>{origin ? (origin.mine ? 'your location' : origin.label) : '…'}</b></p>
+      {makeState === 'outside' && <p className="note small where" id="make-where">Not here yet: only inside the shaded area.
+        {onShowWhere && <button type="button" className="linkish" onClick={onShowWhere}>Show where</button>}</p>}
+      {choice('len', [['short', `Short · ${km('short')}`], ['mid', `Medium · ${km('mid')}`], ['long', `Long · ${km('long')}`]], 'Length')}
+      {choice('climb', [['', 'Any'], ['30', fmtAtLeast(30)], ['40', fmtAtLeast(40)]], 'Climbing')}
+      {!making && <button type="button" className="btn primary wide" onClick={onMake} disabled={makeState !== 'ok'} aria-describedby={makeState === 'outside' ? 'make-where' : undefined}>Make loops</button>}
+      {making && <>
+        <h2 className="listhead making" aria-live="polite">{making.done ? `${made.length} new loop${made.length === 1 ? '' : 's'}` : `Making loops… ${made.length} so far`}
+          {making.done ? <button type="button" className="clear" onClick={onAgain}>Change</button> : <button type="button" className="clear" onClick={onStop}>Stop</button>}</h2>
+        {making.done && !made.length && <p className="note" role="status">{why}</p>}
+        {!!made.length && <ol className="loops">{made.map(l => <LoopCard key={l.id} l={l} d={null} relief={l.relief ? reliefs?.[l.relief] : undefined} hot={hovered === l.id} onPick={onPick} onHover={onHover} />)}</ol>}
+      </>}
+    </article>
   );
 }
 

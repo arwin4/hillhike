@@ -25,7 +25,8 @@ function baseStyle(): StyleSpecification {
   };
   const layers: StyleSpecification['layers'] = [{ id: 'paper', type: 'background', paint: { 'background-color': '#F4F1E9' } }];
   if (token) {
-    sources.mapbox = { type: 'raster', tileSize: 512, maxzoom: 18,
+    // @2x tiles shown at 512 px look soft on 3x phone screens; at 384 px they are drawn denser
+    sources.mapbox = { type: 'raster', tileSize: devicePixelRatio > 2.2 ? 384 : 512, maxzoom: 18,
       tiles: [`https://api.mapbox.com/styles/v1/mapbox/outdoors-v12/tiles/512/{z}/{x}/{y}@2x?access_token=${token}`],
       attribution: '© Mapbox © OpenStreetMap contributors' };
     layers.push({ id: 'mapbox', type: 'raster', source: 'mapbox', paint: { 'raster-saturation': -0.15 } });
@@ -102,7 +103,6 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
     (window as unknown as { __tfMap?: MlMap }).__tfMap = map; // read by scripts/site_check.js
     map.addControl(new NavigationControl({ visualizePitch: true }), 'top-right');
     map.on('load', () => {
-      map.setTerrain({ source: 'dem', exaggeration: 1.35 });
       map.addSource('loops', { type: 'geojson', data: empty, promoteId: 'id' });
       map.addSource('starts', { type: 'geojson', data: empty, promoteId: 'id' });
       map.addSource('picked', { type: 'geojson', data: empty });
@@ -198,7 +198,12 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
       ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } } : empty);
     (m.getSource('picked-start') as GeoJSONSource).setData(selected
       ? { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: selected.start } } : empty);
+    // 3D terrain only for an opened loop: draped over terrain, the map's tiles render softer, so
+    // browsing stays flat and sharp (Arwin, 23 Dec: "a little low dpi")
+    const want = !!selected;
+    if (want !== !!m.getTerrain()) m.setTerrain(want ? { source: 'dem', exaggeration: 1.35 } : null);
     if (selected) fitLoop(m, selected);
+    else if (m.getPitch() > 0) m.easeTo({ pitch: 0, bearing: 0, duration: 600 });
   }), [selected, detail, loops]);
 
   // on a phone, moving the sheet gives the loop the whole screen; refit once it has moved

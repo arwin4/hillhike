@@ -48,7 +48,7 @@ export default function Preview({ loop, relief, wide = 480 }: { loop: Loop; reli
   // tiles: the zoom that gives about `wide` CSS pixels across, at 512 px a tile
   let tiles: { href: string; x: number; y: number; size: number }[] = [];
   if (TOKEN && near) {
-    const z = Math.max(5, Math.min(15, Math.round(Math.log2((wide * S) / (W * 512)))));
+    const z = Math.max(5, Math.min(16, Math.ceil(Math.log2((wide * S) / (W * 512))))); // never below the card's resolution
     const k = 2 ** z, a0 = x0 / S + ox, a1 = x1 / S + ox, b0 = y0 / S + oy, b1 = y1 / S + oy;
     for (let tx = Math.floor(a0 * k); tx <= Math.floor(a1 * k); tx++)
       for (let ty = Math.floor(b0 * k); ty <= Math.floor(b1 * k); ty++)
