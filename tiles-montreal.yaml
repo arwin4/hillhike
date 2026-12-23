@@ -1,5 +1,6 @@
 # Network tiles for the search on the phone around Montreal (hillhike/tiles.py, core/).
 # Build: the "Build network tiles" workflow with config tiles-montreal.yaml
+# Quebec only: the Ontario sliver west of -74.4 is left out (no loops offered there)
 cache_dir: cache_tiles_montreal
 dem_resolution_m: 5
 surface_weights:         # routing cost multipliers per metre, as in the city profiles
@@ -13,4 +14,3 @@ tiles:
   dem: [mapterhorn:13, terrarium:13]    # national laser data via Mapterhorn; terrain tiles fill gaps (no WCS to hang on)
   extracts:                             # Geofabrik regions, downloaded into cache_dir/pbf
     - north-america/canada/quebec
-    - north-america/canada/ontario

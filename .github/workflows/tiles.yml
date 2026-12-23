@@ -47,8 +47,8 @@ jobs:
           HILLHIKE_OSM_MIRROR: ${{ github.repository }}
           HILLHIKE_OSM_MIRROR_UPLOAD: "1"
           GH_TOKEN: ${{ github.token }}
-        # a hang (an elevation service that stops answering) dumps every thread's stack after 75 min
-        run: timeout --signal=ABRT 75m python -X faulthandler -m hillhike tiles --config ${{ inputs.config || 'london.yaml' }}
+        # a hang (an elevation service that stops answering) dumps every thread's stack after 200 min (Toronto took over 75)
+        run: timeout --signal=ABRT 200m python -X faulthandler -m hillhike tiles --config ${{ inputs.config || 'london.yaml' }}
 
       - name: Commit them
         run: |
