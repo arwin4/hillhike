@@ -1,14 +1,11 @@
 # Compares the worldwide terrain tiles with AHN, NRW and EA laser data on forest squares
 # (scripts/compare_dem.py). Runs here because the national services are reachable from
-# GitHub's runners and not from every sandbox. Results are in the job log.
+# GitHub's runners and not from every sandbox. Results are in the job log. The EA service
+# rate-limits and can make the last square slow; the others finish within a few minutes.
 name: Compare elevation sources
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - scripts/compare_dem.py
-      - hillhike/dem.py
 
 jobs:
   compare:
