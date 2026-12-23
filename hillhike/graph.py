@@ -17,6 +17,8 @@ UNPAVED = {"unpaved", "ground", "dirt", "earth", "grass", "gravel", "fine_gravel
            "compacted", "sand", "mud", "pebblestone", "woodchips", "rock",
            "forest_floor", "shells", "stone"}
 
+CLASSIFY_VERSION = 2    # bump when classify() changes, so cached path networks are rebuilt
+
 SAMPLE_STEP = 5.0   # metres between elevation samples along edges
 GRID = 50.0         # metres per spatial-index cell
 
@@ -46,6 +48,9 @@ def classify(tags, weights):
     elif hw in ("path", "bridleway"):
         paved = False
     elif hw == "steps":
+        paved = False
+    elif right_of_way:
+        # an English footpath or bridleway without a surface tag crosses fields and woods
         paved = False
     else:
         # roads, cycleways and untagged footways are nearly always paved in NL

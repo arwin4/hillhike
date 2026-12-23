@@ -17,7 +17,7 @@ import yaml
 from . import osm
 from .dem import DEM, make_raster
 from .geo import LocalProj, haversine, resample
-from .graph import Net
+from .graph import CLASSIFY_VERSION, Net
 from .output import bundle_index, slug, write_gpx, write_index
 from .route import metrics
 from . import scenery
@@ -81,7 +81,7 @@ def area_key(h, cfg):
 def net_path(h, cfg, cache_dir):
     parts = [area_key(h, cfg), cfg["surface_weights"], cfg["dem_resolution_m"], h["dem"],
              h.get("max_drive_min", cfg["max_drive_min"]), cfg["home"],
-             cfg["search"]["starts_per_hotspot"], scenery.SCENERY_VERSION]
+             cfg["search"]["starts_per_hotspot"], scenery.SCENERY_VERSION, CLASSIFY_VERSION]
     if not cfg.get("drive_times", True):   # only when off, so existing caches keep their keys
         parts.append(False)
     k = _h(parts)
