@@ -78,3 +78,4 @@ selection:
   length_classes: [[5, 12], [12, 20], [20, 30]]  # short, medium, long: ranked apart, and each gets a third of the search trials
   max_per_class: 1       # loops per area per length class (max_per_region caps the total)
   min_score_ref_km: 15   # min_score holds for 15 km loops and scales with length (5 km: a third of it)
+  min_gain_per_km: 20    # leave out loops flatter than this (open-pit rims and gentle ridges scored 12-16)
