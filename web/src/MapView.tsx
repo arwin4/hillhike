@@ -4,7 +4,7 @@ import { Map as MlMap, NavigationControl, setWorkerUrl, type StyleSpecification,
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Sheet } from './App';
-import { isSheet, type Area, type Loop, type LoopDetail, type LngLat } from './data';
+import { isSheet, nearestArea, type Area, type Loop, type LoopDetail, type LngLat } from './data';
 
 declare const __MAPBOX_TOKEN__: string;
 setWorkerUrl(workerUrl);
@@ -94,7 +94,7 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
   useEffect(() => {
     const map = new MlMap({
       container: box.current!, style: baseStyle(), attributionControl: { compact: true },
-      bounds: areas.length ? [areas[0].bounds[0], areas[0].bounds[1]] : [[-1, 51], [0.5, 52]],
+      bounds: nearestArea(areas)?.bounds ?? [[-1, 51], [0.5, 52]],
       fitBoundsOptions: { padding: isSheet() ? { top: 60, bottom: innerHeight * 0.5, left: 20, right: 20 } : { top: 60, bottom: 40, left: 470, right: 40 } }, maxPitch: 70, dragRotate: true,
     });
     mapRef.current = map;

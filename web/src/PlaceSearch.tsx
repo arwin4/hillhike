@@ -41,7 +41,11 @@ export default function PlaceSearch({ areas, loops, bias, onPick, onFocus, child
   const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
   const box = useRef<HTMLDivElement>(null);
 
-  const ours: Option[] = useMemo(() => areas.map(a => ({ id: `a${a.id}`, at: centre(a), label: a.title, sub: '', area: a })).sort((x, y) => (y.area?.loops ?? 0) - (x.area?.loops ?? 0)), [areas]);
+  // our places, nearest to the map first, so the list is useful once there are many
+  const ours: Option[] = useMemo(() => {
+    const o = areas.map(a => ({ id: `a${a.id}`, at: centre(a), label: a.title, sub: '', area: a }));
+    return bias ? o.sort((x, y) => distanceKm(bias, x.at) - distanceKm(bias, y.at)) : o;
+  }, [areas, bias?.[0], bias?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const t = fold(q);
@@ -66,7 +70,7 @@ export default function PlaceSearch({ areas, loops, bias, onPick, onFocus, child
 
   // how many loops start near each suggestion, or how far away the nearest one is
   const status = (o: Option) => {
-    if (o.area) return `${o.area.loops} loops`;
+    if (o.area) return `${o.area.loops} loop${o.area.loops === 1 ? "" : "s"}`;
     let n = 0, best = Infinity;
     for (const l of loops) { const d = distanceKm(o.at, l.start); if (d <= NEAR_KM) n++; best = Math.min(best, d); }
     return n ? `${n} loop${n > 1 ? 's' : ''}` : best < Infinity ? `nearest ${fmtAway(best).replace(' away', '')}` : 'none yet';

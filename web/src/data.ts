@@ -80,3 +80,27 @@ export function distanceKm(a: LngLat, b: LngLat): number {
 export const SHEET_QUERY = '(max-width: 759px), (pointer: coarse) and (orientation: portrait)';
 export const isSheet = () => matchMedia(SHEET_QUERY).matches;
 
+
+// Where the visitor probably is, from the time zone alone (no permission, nothing sent), so the
+// first view opens on the nearest area rather than whichever comes first in the index.
+const ZONES: Record<string, LngLat> = {
+  'Europe/London': [-0.13, 51.5], 'Europe/Dublin': [-6.26, 53.35], 'Europe/Amsterdam': [4.9, 52.37], 'Europe/Brussels': [4.35, 50.85],
+  'Europe/Luxembourg': [6.13, 49.6], 'Europe/Paris': [2.35, 48.86], 'Europe/Berlin': [10.4, 51.2], 'Europe/Zurich': [8.54, 47.37],
+  'Europe/Vienna': [16.37, 48.21], 'Europe/Copenhagen': [12.57, 55.68], 'Europe/Madrid': [-3.7, 40.42], 'Europe/Rome': [12.5, 41.9],
+  'America/New_York': [-74, 40.71], 'America/Toronto': [-79.38, 43.65], 'America/Montreal': [-73.57, 45.5], 'America/Chicago': [-87.63, 41.88],
+  'America/Denver': [-104.99, 39.74], 'America/Los_Angeles': [-118.24, 34.05], 'America/Vancouver': [-123.12, 49.28],
+  'Australia/Melbourne': [144.96, -37.81], 'Australia/Sydney': [151.21, -33.87],
+};
+const REGIONS: Record<string, LngLat> = { Europe: [4.9, 52.37], America: [-74, 40.71], Australia: [144.96, -37.81] };
+export function guessHome(): LngLat | null {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';
+    return ZONES[tz] ?? REGIONS[tz.split('/')[0]] ?? null;
+  } catch { return null; }
+}
+export const areaCentre = (a: Area): LngLat => [(a.bounds[0][0] + a.bounds[1][0]) / 2, (a.bounds[0][1] + a.bounds[1][1]) / 2];
+export function nearestArea(areas: Area[]): Area | undefined {
+  const home = guessHome();
+  if (!home) return areas[0];
+  return [...areas].sort((a, b) => distanceKm(home, areaCentre(a)) - distanceKm(home, areaCentre(b)))[0];
+}
