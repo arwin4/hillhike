@@ -39,4 +39,35 @@ HTTP 404 image/jpeg 19840B
 
 (((((((((((((((((((((((((((((((((((((((((((((((((((ÿÀÌÍ"ÿÄÿÄR
 !R‘Ñ1TU“”Òã2AQbq’¡"aÓ#56BSt²³Á$3E%47Cr„±Ds‚ÂáÿÄÿÄ8Q!¡1ASa‘Ñq"Ááğ234±Bbc‚ñÿÚ?é@õHó¿÷¹ùOÕ#ë?÷¸¬pÊ>©ò€Ä‡”Ô\¦¥ıŠ¤æ~6}@Ts?>¡™øÙõP-Ìülú†gãgÔ@·3ñ³êŸŸPÜÏÆÏ¨f~6}@Ts?>¡™øÙõP-Ìülú†gãgÔ@·3ñ³êŸŸPÜÏÆÏ¨f~6}@T
+== hrdem caps
+HTTP 308 text/html 180B
+<html>
+<head><title>308 Permanent Redirect</title></head>
+<body>
+<center><h1>308 Permanent Redirect</h1></center>
+<hr><center>nginx/1.24.0 (Ubuntu)</center>
+</body>
+</html>
+
+== ga caps
+HTTP 200 text/xml 9512B
+<?xml version="1.0" encoding="UTF-8"?>
+<wcs:Capabilities xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ows="http://www.opengis.net/ows/2.0" xmlns:wcs="http://www.opengis.net/wcs/2.0" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:crs="http://www.opengis.net/wcs/service-extension/crs/1.0" xmlns:int="http://www.opengis.net/WCS_service-extension_interpolation/1.0" xmlns="http://www.opengis.net/ows/2.0" xmlns:xlink="http://www.w3.org/1999/xlink" xsi:schemaLocation="http://www.opengis.net/wcs/2.0 http://schemas.opengis.net/wcs/2.0/wcsAll.xsd" version="2.0.1">
+	<ows:ServiceIdentific
+Traceback (most recent call last):
+  File "/home/runner/work/hillhike/hillhike/probes/sample.py", line 17, in <module>
+    v = float(r.sample([lat], [lon])[0])
+              ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/hillhike/hillhike/hillhike/dem.py", line 294, in sample
+    a = self._tile(i, j)
+        ^^^^^^^^^^^^^^^^
+  File "/home/runner/work/hillhike/hillhike/hillhike/dem.py", line 263, in _tile
+    a = self._fetch_tile(i, j)
+        ^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: hrdem: no coverages in capabilities
+ign: 79.6 m at Chevreuse plateau (expected about 160)
+usgs18: 51.6 m at Bear Mountain summit (expected about 390)
+hrdem: FAILED
+  [ga5m] coverage Coverage1, axes ('y', 'x')
+ga5m: nan m at Mount Dandenong (expected about 600)
 geofabrik ile-de-france 301
