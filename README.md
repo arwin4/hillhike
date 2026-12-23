@@ -81,7 +81,9 @@ All settings are in `config.yaml`, with a comment on each. The groups:
    summit" are measured. `search.scenery_discount` makes the router prefer scenic edges.
 5. **`surface_weights`**: how strongly the router prefers unpaved paths.
 6. **`search`**: how much effort goes into each area.
-7. **`selection`**: how the final list is picked from all loops found.
+7. **`selection`**: how the final list is picked from all loops found. `length_classes` ranks
+   short, medium and long loops apart (one per area per class, `max_per_class`), and
+   `min_score_ref_km` scales the `min_score` floor with loop length.
 8. **Map background** (environment, not `config.yaml`): set `HILLHIKE_MAPBOX_TOKEN` to a Mapbox public
    (`pk.`) token when running `python -m hillhike run`. The overview page then uses Mapbox outdoors tiles
    everywhere, with the built-in relief as fallback. Without it, the page uses the built-in relief only.

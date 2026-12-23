@@ -5,7 +5,7 @@ Read `README.md` for usage and settings, and `docs/design.md` before changing th
 
 ## What this project is
 
-A generator of hilly loop hikes (15–30 km by default) around Arnhem, the Netherlands: OSM paths
+A generator of hilly loop hikes (5–30 km by default) around Arnhem, the Netherlands, and other cities (one profile per city, see below): OSM paths
 plus AHN/NRW elevation in, GPX files and an offline overview page (`out/index.html`) out. Most
 changes people ask for are configuration (`config.yaml`), not code: other lengths, new areas,
 paving limits, drive limits, list size. Prefer a config change when one does the job.
@@ -23,6 +23,14 @@ paving limits, drive limits, list size. Prefer a config change when one does the
 7. The list must be varied (cap per area, length bands, little overlap), not ten versions of the
    best hotspot.
 8. A long loop shape is fine; there is no roundness requirement.
+9. Loops are 5–30 km (Arwin, Dec 2026; was 15–30). Each area should offer a mix of lengths:
+   `selection.length_classes` ranks short, medium and long loops apart and gives each a share
+   of the search trials, so short loops are neither crowded out nor crowding out long ones.
+10. New cities are chosen by expected users (people within reach × how much they hike × how
+   hidden the good hills are), worldwide. Profiles: `london.yaml`, `cologne.yaml`, `ruhr.yaml`,
+   `birmingham.yaml`, `randstad.yaml`, `paris.yaml`, `newyork.yaml`, `toronto.yaml`; they run in
+   the cloud through the "Build city loops" workflow (`cities.json` lists which a push builds).
+   Areas are found with the worldwide Terrain Tiles; climbing always comes from bare-earth data.
 
 ## Commands
 

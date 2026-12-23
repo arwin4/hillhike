@@ -28,7 +28,7 @@ auto_hotspots:
   max_count: 12
 
 dem_resolution_m: 5
-constraints: {min_km: 15, max_km: 30, max_paved_frac: 0.10}
+constraints: {min_km: 5, max_km: 30, max_paved_frac: 0.10}
 
 # The rest of the settings are the same as config.yaml (the code reads every section from the profile).
 # score = gain - per_km*km - per_revisit_m*revisit_m - per_repeat_climb*repeat_climbs
@@ -72,3 +72,6 @@ selection:
   max_per_region: 3      # loops per area
   band_km: 5             # one loop per area per length band of this width (unless one_per_band: false)
   max_overlap: 0.25      # max share of a loop that may overlap a loop already listed
+  length_classes: [[5, 12], [12, 20], [20, 30]]  # short, medium, long: ranked apart, and each gets a third of the search trials
+  max_per_class: 1       # loops per area per length class (max_per_region caps the total)
+  min_score_ref_km: 15   # min_score holds for 15 km loops and scales with length (5 km: a third of it)

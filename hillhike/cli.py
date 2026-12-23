@@ -90,8 +90,11 @@ def net_path(h, cfg, cache_dir):
 
 def search_fp(h, cfg):
     """Fingerprint of everything that affects the loops found in one area."""
-    return _h([net_path(h, cfg, Path(".")).name, cfg["constraints"], cfg["score"],
-               cfg["search"], cfg["metrics"]])
+    parts = [net_path(h, cfg, Path(".")).name, cfg["constraints"], cfg["score"],
+             cfg["search"], cfg["metrics"]]
+    if cfg.get("selection", {}).get("length_classes"):   # they steer the search's targets
+        parts.append(cfg["selection"]["length_classes"])
+    return _h(parts)
 
 
 # ---- per-hotspot preparation ----------------------------------------------------

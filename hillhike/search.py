@@ -295,10 +295,16 @@ class Searcher:
         import time
         c = self.cfg["constraints"]
         out = []
-        for _ in range(n_trials):
+        classes = self.cfg.get("selection", {}).get("length_classes")
+        for t in range(n_trials):
             if deadline and time.time() > deadline:
                 break
-            target = self.rng.uniform(c["min_km"] + 1, c["max_km"] - 1) * 1000
+            if classes:
+                # each length class gets its share of trials, so short loops are searched for
+                lo, hi = classes[t % len(classes)]
+                target = self.rng.uniform(lo + 0.5, hi - 0.5) * 1000
+            else:
+                target = self.rng.uniform(c["min_km"] + 1, c["max_km"] - 1) * 1000
             r = self.construct(start, target * 0.85)
             if r is None:
                 continue
