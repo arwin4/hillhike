@@ -201,3 +201,6 @@ h1 { margin: 0; font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.5rem); line-height: 1
 .units { pointer-events: auto; display: inline-flex; border-radius: var(--pill); background: var(--surface); box-shadow: var(--shadow), 0 0 0 1px var(--line); }
 .units button { min-width: 44px; min-height: 44px; padding: 0 10px; border: 0; border-radius: var(--pill); background: none; font: inherit; font-size: 13px; font-weight: 700; color: var(--mute); cursor: pointer; }
 .units button[aria-pressed=true] { background: var(--ink); color: var(--surface); }
+/* make loops on this device: a quieter, dashed action so it doesn't compete with the search */
+.btn.make { margin: 16px 0 0; border-style: dashed; background: transparent; }
+.btn.make:hover { background: var(--surface); }
