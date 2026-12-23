@@ -60,6 +60,33 @@ export interface Progress {
   done: boolean;
   /** an exact-point search found nothing there and went on with the starts nearby */
   fellBack?: boolean;
+  /** loops dropped because they ran mostly on the paths of a better one already found */
+  similar?: number;
+}
+
+/** Above this share of the shorter loop on or right beside the other's paths (within about
+ *  40 m), two loops count as the same walk. Tuned on Ashdown Forest, 23 Dec: loops from one
+ *  car park shared 35-58%, and the pairs that looked alike to a walker were above 40%. */
+export const SIMILAR = 0.4;
+
+type Cells = { cells: Set<string>; pts: [number, number][]; km: number };
+const CELL = 25;
+function cellsOf(l: FoundLoop): Cells {
+  const k = Math.cos(l.line[0][1] * Math.PI / 180);
+  const pts = l.line.map(([lon, lat]) => [Math.floor(lon * 111320 * k / CELL), Math.floor(lat * 110540 / CELL)] as [number, number]);
+  return { cells: new Set(pts.map(([i, j]) => `${i},${j}`)), pts, km: l.km };
+}
+/** Share of the shorter loop's track points within one cell of the other loop's track. */
+function similarity(a: Cells, b: Cells): number {
+  const [s, o] = a.km <= b.km ? [a, b] : [b, a];
+  let near = 0;
+  for (const [i, j] of s.pts) {
+    let hit = false;
+    for (let di = -1; di <= 1 && !hit; di++)
+      for (let dj = -1; dj <= 1 && !hit; dj++) hit = o.cells.has(`${i + di},${j + dj}`);
+    if (hit) near++;
+  }
+  return near / s.pts.length;
 }
 
 interface TileSet {
@@ -68,19 +95,29 @@ interface TileSet {
   dlat: number;
   dlon: number;
   have: Set<string>;
+  /** where loops are offered: tiles whose surroundings have complete path data (index.json
+   *  "offer"; where it is missing, every tile) */
+  offer: Set<string>;
 }
 
 let sets: TileSet[] = [];
 export const coverageReady: Promise<void> = Promise.all(SETS.map(async name => {
-  const r = await fetch(`/tiles/${name}/index.json`);
-  if (!r.ok) return null;
-  const j = await r.json();
-  return { name, version: j.version, dlat: j.tile_dlat, dlon: j.tile_dlon,
-           have: new Set<string>(j.tiles.map((t: number[]) => `${t[0]}_${t[1]}`)) } as TileSet;
-})).then(all => { sets = all.filter((s): s is TileSet => s !== null); }, () => { sets = []; });
+  // one set that fails to load (not built yet, or a host that answers with its home page)
+  // must not hide the others
+  try {
+    const r = await fetch(`/tiles/${name}/index.json`);
+    if (!r.ok) return null;
+    const j = await r.json();
+    const have = new Set<string>(j.tiles.map((t: number[]) => `${t[0]}_${t[1]}`));
+    return { name, version: j.version, dlat: j.tile_dlat, dlon: j.tile_dlon, have,
+             offer: j.offer ? new Set<string>(j.offer.map((t: number[]) => `${t[0]}_${t[1]}`)) : have } as TileSet;
+  } catch {
+    return null;
+  }
+})).then(all => { sets = all.filter((s): s is TileSet => s !== null); });
 
 const key = (s: TileSet, lat: number, lon: number) => `${Math.floor(lat / s.dlat)}_${Math.floor(lon / s.dlon)}`;
-const setFor = (lat: number, lon: number) => sets.find(s => s.have.has(key(s, lat, lon)));
+const setFor = (lat: number, lon: number) => sets.find(s => s.offer.has(key(s, lat, lon)));
 
 /** True where network tiles exist for the point (false until coverageReady resolves). */
 export function covers(lat: number, lon: number): boolean {
@@ -210,19 +247,41 @@ const runTrial = (w: Worker, seed: number, exact = false) => new Promise<{ loop?
  * With `exact`, the loops start at the point itself (snapped to the nearest path). If its
  * first `exactTries` seeds give no loop, the search goes on by itself from the starts near
  * the point, as without `exact`, and the progress says so (fellBack).
+ *
+ * Look-alikes: a loop running mostly (SIMILAR) on the paths of one already found is dropped,
+ * or, if it scores better, sent with `replaces` set to the loop it should take the place of
+ * (the screen decides when, e.g. not while that loop is open). Only different loops count
+ * towards `want`, so the search goes on trying for those.
  */
 export async function findLoops(
   q: { lat: number; lon: number; minKm: number; maxKm: number; want?: number; maxTries?: number; maxMs?: number;
        exact?: boolean; exactTries?: number },
-  onLoop: (l: FoundLoop) => void,
+  onLoop: (l: FoundLoop, replaces?: FoundLoop) => void,
   signal?: AbortSignal,
   onProgress?: (p: Progress) => void,
 ): Promise<Progress> {
   await coverageReady;
   const want = q.want ?? 5, maxTries = q.maxTries ?? 40, until = performance.now() + (q.maxMs ?? 25000);
   const n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
-  const prog: Progress = { tried: 0, found: 0, rejected: { paved: 0, length: 0, reuse: 0, 'no route': 0 }, done: false };
+  const prog: Progress = { tried: 0, found: 0, rejected: { paved: 0, length: 0, reuse: 0, 'no route': 0 }, done: false, similar: 0 };
   const [pool, rs] = await Promise.all([startPool(q.lat, q.lon, q.minKm, q.maxKm, n, signal), loadReliefs()]);
+  const kept: { l: FoundLoop; c: Cells }[] = [];
+  const offer = (l: FoundLoop) => {
+    const c = cellsOf(l);
+    const twin = kept.find(k => similarity(c, k.c) > SIMILAR);
+    if (!twin) {
+      kept.push({ l, c });
+      prog.found++;
+      onLoop(l);
+    } else if (l.score > twin.l.score) {
+      const old = twin.l;
+      twin.l = l;
+      twin.c = c;
+      onLoop(l, old);
+    } else {
+      prog.similar = (prog.similar ?? 0) + 1;
+    }
+  };
   const stop = () => pool.workers.forEach(w => w.terminate());
   signal?.addEventListener('abort', stop, { once: true });
   const base = { lat: q.lat, lon: q.lon, minKm: q.minKm, maxKm: q.maxKm, v: `${pool.set.name}@${pool.set.version}`, s: SETTINGS };
@@ -234,8 +293,7 @@ export async function findLoops(
         const r = await runTrial(w, seed, exact);
         prog.tried++;
         if (r.loop) {
-          prog.found++;
-          onLoop(toLoop(r.loop, exact ? { ...base, seed, exact } : { ...base, seed }, rs));
+          offer(toLoop(r.loop, exact ? { ...base, seed, exact } : { ...base, seed }, rs));
         } else if (r.rejected && r.rejected in prog.rejected) {
           prog.rejected[r.rejected as keyof Progress['rejected']]++;
         }
