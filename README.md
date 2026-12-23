@@ -79,7 +79,8 @@ All settings are in `config.yaml`, with a comment on each. The groups:
    water or nature reserves (from OpenStreetMap areas in the extracts).
 4. **`metrics`**: how climbing, "alongside", "parallel path" (`parallel_radius_m`) and "same
    summit" are measured. `search.scenery_discount` makes the router prefer scenic edges.
-5. **`surface_weights`**: how strongly the router prefers unpaved paths.
+5. **`surface_weights`**: how strongly the router prefers unpaved paths. `untagged_footway:
+   unpaved` reads footways without a surface tag as unpaved (North American park trails).
 6. **`search`**: how much effort goes into each area.
 7. **`selection`**: how the final list is picked from all loops found. `length_classes` ranks
    short, medium and long loops apart (one per area per class, `max_per_class`), and

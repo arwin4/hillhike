@@ -19,6 +19,9 @@ pbf_files:
   - data/utrecht.osm.pbf
   - data/gelderland.osm.pbf
 margin_km: 7
+# The coastal dunes rank below the scan threshold but are the Randstad's own hills
+hotspots:
+  - {name: Kennemerland dunes,   lat: 52.410, lon: 4.580, r_km: 5, dem: [ahn], max_drive_min: null}
 auto_hotspots:
   region: [51.72, 4.30, 52.80, 6.20]    # south, west, north, east; kept inside the Netherlands
   detect_dem: terrarium

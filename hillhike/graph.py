@@ -49,6 +49,10 @@ def classify(tags, weights):
         paved = False
     elif hw == "steps":
         paved = False
+    elif (hw == "footway" and weights.get("untagged_footway") == "unpaved"
+          and tags.get("footway") not in ("sidewalk", "crossing")):
+        # North American park trails are often plain footways; pavements are tagged as such
+        paved = False
     elif right_of_way:
         # an English footpath or bridleway without a surface tag crosses fields and woods
         paved = False

@@ -141,6 +141,9 @@ def detect(cfg, base, cache_dir):
         return np.column_stack([np.asarray(lo) * kx, np.asarray(la) * 110.574])
 
     tree = cKDTree(xy([s["lat"] for s in st], [s["lon"] for s in st]))
+    # areas are named after the nearest station that has a name (some stops have none)
+    named = [s for s in st if s["name"] != "station"] or st
+    name_tree = cKDTree(xy([s["lat"] for s in named], [s["lon"] for s in named]))
     lat_g, lon_g = np.meshgrid(lats, lons, indexing="ij")
     st_km, st_idx = tree.query(xy(lat_g.ravel(), lon_g.ravel()))
     st_km = st_km.reshape(lat_g.shape)
@@ -154,7 +157,7 @@ def detect(cfg, base, cache_dir):
     hotspots, names = [], {}
     for i, j, s in picks:
         lat, lon = float(lat_g[i, j]), float(lon_g[i, j])
-        station = st[int(st_idx[i, j])]["name"]
+        station = named[int(name_tree.query(xy([lat], [lon]))[1][0])]["name"]
         names[station] = names.get(station, 0) + 1
         suffix = f" {names[station]}" if names[station] > 1 else ""
         hotspots.append({
@@ -172,7 +175,7 @@ def detect(cfg, base, cache_dir):
 def auto_hotspots(cfg, base, cache_dir):
     """Hotspots for the profile's auto_hotspots section, cached per settings."""
     a = {k: v for k, v in _settings(cfg).items() if k != "reference"}   # checks do not change the areas
-    key = _h([a, cfg["home"], cfg.get("pbf_files", [])])
+    key = _h([a, cfg["home"], cfg.get("pbf_files", []), 2])   # 2: named after named stations
     cache = Path(cache_dir) / f"auto_hotspots_{key}.json"
     if cache.exists():
         return json.loads(cache.read_text())
