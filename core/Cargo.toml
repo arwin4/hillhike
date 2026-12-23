@@ -1,0 +1,24 @@
+[package]
+name = "hillhike-core"
+version = "0.1.0"
+edition = "2021"
+description = "Loop search for hillhike, for phones (WebAssembly) and the command line"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "hillhike-core"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[dependencies]
+# gzip for the command line only (browsers decompress tiles themselves)
+miniz_oxide = "0.8"
+# pure-Rust maths, so a search gives the same loop natively and in WebAssembly
+libm = "0.2"

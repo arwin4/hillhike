@@ -91,7 +91,7 @@ CREDITS = {
     "ahn": "AHN", "nrw": "Geobasis NRW",
     "ea": "Environment Agency LIDAR (OGL)", "ea1m": "Environment Agency LIDAR (OGL)",
     "os50": "OS Terrain 50 © Crown copyright",
-    "terrarium": "Mapzen Terrain Tiles (SRTM and others)",
+    "terrarium": "Mapzen Terrain Tiles (AWS)", "terrarium:13": "Mapzen Terrain Tiles (AWS)",
     "ign": "IGN RGE ALTI", "usgs18": "USGS 3DEP", "usgs13": "USGS 3DEP",
     "hrdem": "NRCan HRDEM", "ga5m": "Geoscience Australia",
 }
@@ -106,8 +106,9 @@ def make_raster(name, cache_dir, res=5.0):
     """The raster for one provider name as used in config.yaml (`dem:` lists)."""
     if name == "os50":
         r = Terrain50Raster(cache_dir)
-    elif name == "terrarium":
-        r = TerrariumRaster(cache_dir)
+    elif name.startswith("terrarium"):
+        # "terrarium" is zoom 15; "terrarium:13" picks another zoom (13 is as good in England)
+        r = TerrariumRaster(cache_dir, zoom=int(name.split(":")[1]) if ":" in name else 15)
     elif name == "usgs13":
         r = USGSTileRaster(cache_dir)
     elif PROVIDERS[name].get("kind") in ("wms", "arcgis", "wcs11"):
@@ -497,75 +498,6 @@ class USGSTileRaster:
         return out
 
 
-TERRARIUM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
-
-
-class TerrariumRaster:
-    """Mapzen/AWS Terrain Tiles: worldwide, open, about 50 m at zoom 11 in these latitudes.
-    Only used to *find* hilly areas (scan.py) outside Great Britain. It is a blend of
-    surface models, so it measures treetops in forests and must not score loops."""
-
-    def __init__(self, cache_dir, zoom=11):
-        self.name = "terrarium"
-        self.zoom = zoom
-        self.dir = Path(cache_dir) / f"dem_terrarium_{zoom}"
-        self.dir.mkdir(parents=True, exist_ok=True)
-        self.tiles = {}
-        self.failed = False
-
-    def _xy(self, lat, lon):
-        n = 2 ** self.zoom
-        x = (np.asarray(lon) + 180.0) / 360.0 * n
-        lr = np.radians(np.asarray(lat))
-        y = (1 - np.log(np.tan(lr) + 1 / np.cos(lr)) / math.pi) / 2 * n
-        return x, y
-
-    def _tile(self, tx, ty):
-        if (tx, ty) in self.tiles:
-            return self.tiles[(tx, ty)]
-        path = self.dir / f"{tx}_{ty}.npy"
-        if path.exists():
-            a = np.load(path)
-        else:
-            from PIL import Image
-            url = TERRARIUM.format(z=self.zoom, x=tx, y=ty)
-            for attempt in range(4):
-                try:
-                    r = requests.get(url, timeout=60, headers={"User-Agent": USER_AGENT})
-                    r.raise_for_status()
-                    break
-                except requests.RequestException:
-                    if attempt == 3:
-                        raise
-                    time.sleep(2 ** attempt)
-            rgb = np.asarray(Image.open(io.BytesIO(r.content)).convert("RGB"), dtype=np.float32)
-            a = (rgb[..., 0] * 256 + rgb[..., 1] + rgb[..., 2] / 256 - 32768).astype(np.float32)
-            np.save(path, a)
-        self.tiles[(tx, ty)] = a
-        return a
-
-    def ensure_bbox(self, bbox, budget=None):
-        s, w, n, e = bbox
-        x0, y1 = self._xy(s, w)
-        x1, y0 = self._xy(n, e)
-        for tx in range(int(x0), int(x1) + 1):
-            for ty in range(int(y0), int(y1) + 1):
-                self._tile(tx, ty)
-
-    def sample(self, lat, lon):
-        """Nearest-pixel sample; NaN at sea (bathymetry is below zero there)."""
-        x, y = self._xy(np.atleast_1d(lat), np.atleast_1d(lon))
-        tx, ty = np.floor(x).astype(int), np.floor(y).astype(int)
-        out = np.full(x.shape, np.nan)
-        for i, j in set(zip(tx.tolist(), ty.tolist())):
-            m = (tx == i) & (ty == j)
-            a = self._tile(i, j)
-            px = np.clip(((x[m] - i) * a.shape[1]).astype(int), 0, a.shape[1] - 1)
-            py = np.clip(((y[m] - j) * a.shape[0]).astype(int), 0, a.shape[0] - 1)
-            out[m] = a[py, px]
-        return out
-
-
 def read_asc(text, n):
     """ESRI ASCII grid to an (n, n) float32 array, row 0 at the north edge."""
     lines = text.splitlines()
@@ -584,6 +516,74 @@ def read_asc(text, n):
         out[:min(n, rows), :min(n, cols)] = a[:n, :n]
         a = out
     return a
+
+
+TERRARIUM_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
+
+
+class TerrariumRaster:
+    """Mapzen/Tilezen terrain tiles (open, worldwide, PNG-encoded heights on the web
+    map grid). The same tiles a phone can fetch, so a search in the browser sees the same
+    ground. In England they follow the EA laser data closely (climbing within ~5% on the
+    London loops); elsewhere they may fall back to SRTM, which measures treetops."""
+    failed = False
+
+    def __init__(self, cache_dir, zoom=15):
+        self.name = f"terrarium:{zoom}"
+        self.z = zoom          # z15: ~3 m pixels at 51 degrees north
+        self.dir = Path(cache_dir) / f"dem_terrarium_{zoom}"
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.tiles = {}
+
+    def _pix(self, lat, lon):
+        n = 2 ** self.z * 256
+        fx = (np.asarray(lon) + 180.0) / 360.0 * n
+        fy = (1 - np.arcsinh(np.tan(np.radians(lat))) / math.pi) / 2 * n
+        return fx - 0.5, fy - 0.5
+
+    def _tile(self, x, y):
+        a = self.tiles.get((x, y))
+        if a is not None:
+            return a
+        path = self.dir / f"{x}_{y}.npy"
+        if path.exists():
+            a = np.load(path)
+        else:
+            from PIL import Image
+            r = requests.get(TERRARIUM_URL.format(z=self.z, x=x, y=y), timeout=60,
+                             headers={"User-Agent": USER_AGENT})
+            if r.status_code == 404:
+                a = np.full((256, 256), np.nan, np.float32)
+            else:
+                r.raise_for_status()
+                c = np.asarray(Image.open(io.BytesIO(r.content)).convert("RGB")).astype(np.float32)
+                a = c[..., 0] * 256 + c[..., 1] + c[..., 2] / 256 - 32768
+            np.save(path, a)
+        self.tiles[(x, y)] = a
+        return a
+
+    def ensure_bbox(self, bbox, budget=None):
+        s, w, n, e = bbox
+        fx, fy = self._pix([n, s], [w, e])
+        for x in range(int(fx[0]) // 256, int(fx[1]) // 256 + 1):
+            for y in range(int(fy[0]) // 256, int(fy[1]) // 256 + 1):
+                self._tile(x, y)
+
+    def sample(self, lat, lon):
+        fx, fy = self._pix(np.atleast_1d(lat), np.atleast_1d(lon))
+        x0, y0 = np.floor(fx).astype(int), np.floor(fy).astype(int)
+        dx, dy = fx - x0, fy - y0
+        out = np.zeros(len(fx))
+        for ox, oy, wgt in ((0, 0, (1 - dx) * (1 - dy)), (1, 0, dx * (1 - dy)),
+                            (0, 1, (1 - dx) * dy), (1, 1, dx * dy)):
+            px, py = x0 + ox, y0 + oy
+            v = np.empty(len(fx))
+            tx, ty = px // 256, py // 256
+            for t in set(zip(tx.tolist(), ty.tolist())):
+                m = (tx == t[0]) & (ty == t[1])
+                v[m] = self._tile(*t)[py[m] % 256, px[m] % 256]
+            out += wgt * v
+        return out
 
 
 class DEM:

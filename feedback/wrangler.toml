@@ -1,0 +1,10 @@
+# Deployed through the Cloudflare API from Claude; this file lets anyone redeploy it by hand:
+#   npx wrangler deploy   (from this folder)
+name = "too-flat-feedback"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "too-flat-feedback"
+database_id = "TO_BE_FILLED"

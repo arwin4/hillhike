@@ -18,7 +18,7 @@ pbf_files:
 margin_km: 7
 auto_hotspots:
   region: [50.58, 6.20, 51.22, 7.80]    # south, west, north, east; kept inside NRW, where the elevation is
-  detect_dem: terrarium                 # worldwide tiles to find the areas (os50 is Great Britain only)
+  detect_dem: terrarium:11                 # worldwide tiles to find the areas (os50 is Great Britain only)
   dem: [nrw]                            # Geobasis NRW 1 m bare earth for the search itself
   radius_km: 5
   min_relief_m: 150                     # terrarium reads about 1.2x the os50 relief (London check)

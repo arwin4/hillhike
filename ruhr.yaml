@@ -18,7 +18,7 @@ pbf_files:
 margin_km: 7
 auto_hotspots:
   region: [51.22, 6.40, 51.80, 8.05]    # south, west, north, east
-  detect_dem: terrarium
+  detect_dem: terrarium:11
   dem: [nrw]
   radius_km: 5
   min_relief_m: 150

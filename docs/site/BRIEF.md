@@ -27,7 +27,20 @@ Arwin, 23 Dec 2026: no separate page per loop or area; a picked loop opens on th
 the URL says which (`/?loop=london-3`; old `/london/#loop-3` links redirect there). Cards look
 like the old loop pages' cards (relief preview, sun climbing tag) and lead with the hill area,
 not the start's name. The paved share is not shown on cards: it is always low, so it doesn't
-tell loops apart. The logo is type only, nothing outdoorsy: "Too" with "Flat" squashed flat.
+tell loops apart. The logo is type only, nothing outdoorsy: "Too" with "Flat" squashed flat,
+in Anybody Black (SIL OFL) drawn at 150% width before squashing, so the horizontals stay heavy
+(Arwin asked for a font that looks good flattened). It ships as outlines, not as a web font.
+Starts show as signs, not words: P for a car park, a train for a station.
+
+Copy rule (Arwin, 23 Dec 2026): no explanatory filler, no taglines, no "how it works" lines
+("Hilly loops · GPX · free", "Every footpath around a city, searched…", "A loop over paths
+with almost no tarmac…"). Keep headlines, labels, numbers, errors and the required credits.
+If a sentence only explains or sells, delete it.
+
+Arwin, 23 Dec 2026: more cities are welcome again, bigger cities in fairly flat country, since
+that is where the audience lives. Another thread generates them; the site has to hold up with
+several cities and many more loops (the map, the list and the area buttons). Beyond Europe too
+(New York is planned after Paris), so US loops need miles and feet.
 
 ## Principles
 
@@ -66,12 +79,11 @@ tell loops apart. The logo is type only, nothing outdoorsy: "Too" with "Flat" sq
 
 ## Off limits unless Arwin says otherwise
 
-1. New cities or areas (Arwin, 5 Dec 2026: improve the site instead).
-2. Changing the route search or scoring as part of site work.
-3. Changing the wordmark again (Arwin asked for the type-only one on 23 Dec).
-4. A backend or server-side search.
-5. Tracking or analytics that would need a cookie banner.
-6. Committing the Mapbox token. It lives in the `HILLHIKE_MAPBOX_TOKEN` env var on Render.
+1. Changing the route search or scoring as part of site work.
+2. Changing the wordmark again (Arwin asked for the type-only one on 23 Dec).
+3. A backend or server-side search.
+4. Tracking or analytics that would need a cookie banner.
+5. Committing the Mapbox token. It lives in the `HILLHIKE_MAPBOX_TOKEN` env var on Render.
 
 ## How changes ship
 
@@ -80,3 +92,12 @@ with before/after screenshots and the scorecard result. Arwin allows merging a c
 passes. A round is finished only after a clean-up, QA and maintenance pass (dead code, stale
 docs, unused files, the checks below, a look at every screen on a phone and a desktop), the
 merge, and a check that the live site deployed. Arwin hears about a round only then.
+
+**Look one step up (Arwin, 23 Dec 2026).** Every change ends with a look at the whole screen, on a
+phone and on a desktop, not only at the new thing. Ask what can be merged, moved or removed, so
+controls don't pile up as a row of buttons. This covers what other threads add to the screen too.
+Example: "Use my location" became "Near me" inside the search box, filters became quiet text, and
+the unit switch went beside the logo.
+
+**Units.** Kilometres and metres, or miles and feet, with a small switch beside the logo. The
+default follows the browser's region; a choice is remembered on the device.

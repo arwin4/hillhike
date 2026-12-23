@@ -47,14 +47,15 @@ def classify(tags, weights):
         paved = tags.get("tracktype") == "grade1"
     elif hw in ("path", "bridleway"):
         paved = False
+    elif hw == "footway" and right_of_way:
+        # England and Wales: a public footpath or bridleway mapped as highway=footway with no
+        # surface is nearly always a field or woodland path (860 km of them in Surrey alone)
+        paved = False
     elif hw == "steps":
         paved = False
     elif (hw == "footway" and weights.get("untagged_footway") == "unpaved"
           and tags.get("footway") not in ("sidewalk", "crossing")):
         # North American park trails are often plain footways; pavements are tagged as such
-        paved = False
-    elif right_of_way:
-        # an English footpath or bridleway without a surface tag crosses fields and woods
         paved = False
     else:
         # roads, cycleways and untagged footways are nearly always paved in NL

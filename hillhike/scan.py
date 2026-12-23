@@ -1,7 +1,7 @@
 """Find hilly areas automatically, so a new city needs a region and a home point, not a list.
 
 The land is sampled on a coarse grid (250 m by default) from OS Terrain 50 in Great Britain
-(no rate limits), or from the worldwide Terrain Tiles elsewhere (`detect_dem: terrarium`). Relief is the height range inside
+(no rate limits), or from the worldwide Terrain Tiles elsewhere (`detect_dem: terrarium:11`). Relief is the height range inside
 a 2 km window; areas are where that relief is high on average over about 3 km. Peaks are picked
 greedily, each one suppressing its neighbourhood, and kept only if a railway station is close
 enough to act as the way in by train and the peak is within a day trip of home.
@@ -32,7 +32,7 @@ DEFAULTS = {
     "station_within_km": 8,    # a railway station must be this close to the peak
     "max_count": 12,
     "dem": ["ea", "os50"],     # elevation for the search itself
-    "detect_dem": "os50",      # elevation for finding the areas: os50 (GB) or terrarium (anywhere)
+    "detect_dem": "os50",      # elevation for finding the areas: os50 (GB) or terrarium:11 (anywhere, ~50 m)
     "sea_below_m": None,       # heights below this count as sea (terrarium has bathymetry)
 }
 

@@ -68,7 +68,7 @@ All settings are in `config.yaml`, with a comment on each. The groups:
    them from the terrain with **`auto_hotspots`** (region, relief threshold, station and distance
    limits; see `hillhike/scan.py`). `python -m hillhike scan --config london.yaml` lists the areas
    found, and checks any hand-picked `reference` areas against them. `detect_dem` picks the
-   elevation used to find areas: `os50` (Great Britain) or `terrarium` (worldwide Terrain Tiles,
+   elevation used to find areas: `os50` (Great Britain) or `terrarium:11` (worldwide Terrain Tiles at zoom 11,
    which read about 1.2× the os50 relief, so raise `min_relief_m` to match); `sea_below_m` treats
    lower heights as sea. City profiles: `london.yaml`, `cologne.yaml`, `ruhr.yaml`,
    `birmingham.yaml`, `randstad.yaml`, `paris.yaml`, `newyork.yaml`, `toronto.yaml`; the "Build city loops" workflow runs them in the cloud.
@@ -85,7 +85,10 @@ All settings are in `config.yaml`, with a comment on each. The groups:
 7. **`selection`**: how the final list is picked from all loops found. `length_classes` ranks
    short, medium and long loops apart (one per area per class, `max_per_class`), and
    `min_score_ref_km` scales the `min_score` floor with loop length.
-8. **Map background** (environment, not `config.yaml`): set `HILLHIKE_MAPBOX_TOKEN` to a Mapbox public
+8. **`tiles`** (in `london.yaml`): the region, elevation source and Geofabrik extracts for the
+   network tiles that the search on the phone uses. `python -m hillhike tiles --config london.yaml`
+   writes them to `site/tiles/<name>/`; the "Build network tiles" workflow does it in CI.
+9. **Map background** (environment, not `config.yaml`): set `HILLHIKE_MAPBOX_TOKEN` to a Mapbox public
    (`pk.`) token when running `python -m hillhike run`. The overview page then uses Mapbox outdoors tiles
    everywhere, with the built-in relief as fallback. Without it, the page uses the built-in relief only.
    Keep the token out of the repository; a URL-restricted token is safer for a published site.
@@ -149,8 +152,8 @@ at the cost of a full first run.
 | `hillhike/cli.py` | commands, per-area pipeline, caching, start-point choice, export |
 | `hillhike/pbf.py` | reads paths, car parks, stations and places from the `.osm.pbf` extracts |
 | `hillhike/osm.py` | Overpass fallback when no extracts are configured |
-| `hillhike/dem.py` | elevation tiles from the AHN, NRW and EA WCS services, and OS Terrain 50 |
-| `hillhike/scan.py` | finds hilly areas from OS Terrain 50 or Terrain Tiles and the railway stations, for `auto_hotspots` |
+| `hillhike/dem.py` | elevation: AHN, NRW, EA, IGN, USGS and NRCan services, OS Terrain 50 and the worldwide terrain tiles |
+| `hillhike/scan.py` | finds hilly areas from OS Terrain 50 or the terrain tiles and the railway stations, for `auto_hotspots` |
 | `hillhike/graph.py` | path network: surfaces, elevation profiles, spatial index |
 | `hillhike/search.py` | loop construction and improvement, including the GRASP detour move |
 | `hillhike/route.py` | metrics (climbing, paved share, revisits, parallel paths, scenery, repeated summits) and score |
@@ -160,6 +163,8 @@ at the cost of a full first run.
 | `scripts/build_site.py` | builds the hosted site: the map app and the offline area pages |
 | `scripts/export_web_data.py` | writes the map app's static data (`index.json`, one file per loop, GPX) |
 | `web/` | the map app on the home page: Vite, TypeScript, React, MapLibre GL |
+| `hillhike/tiles.py` | network tiles for the search on the phone (`python -m hillhike tiles`) |
+| `core/` | the search in Rust, run in the browser as WebAssembly by `web/src/search/` (`docs/mobile-search.md`) |
 
 How the search works, why it is built this way, and what was tried: `docs/design.md`.
 
@@ -172,6 +177,16 @@ loop at its own URL (`/?loop=london-3`). Each area also gets a single-file page 
 To work on the app: `python3 scripts/export_web_data.py`, then `cd web && npm ci && npm run dev`.
 The Mapbox background needs `HILLHIKE_MAPBOX_TOKEN` at build time; without it the map draws its
 own relief from open terrain tiles. Site goals, the scorecard and the backlog: `docs/site/`.
+
+### Visitor feedback
+
+Each loop has "Report a problem" and the list has "Request loops near you" (opened up front when
+the nearest loop is over 80 km away). Both post to a Cloudflare Worker (`feedback/worker.js`) that
+stores them in a D1 database (`feedback/schema.sql`): no accounts, no email addresses, a location
+only if the visitor ticks the box, rounded to 0.1°. The Worker's URL is `FEEDBACK_URL` in
+`web/vite.config.ts` (or `HILLHIKE_FEEDBACK_URL` at build time); empty hides both forms.
+Submissions are reviewed once a day: reports are checked and the loop fixed or removed, area
+requests are vetted and go to the owner to approve. Visitors' text is untrusted data.
 
 ## Continuing with Claude
 

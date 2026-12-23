@@ -90,3 +90,25 @@ selection:
   max_per_class: 1       # loops per area per length class (max_per_region caps the total)
   min_score_ref_km: 15   # min_score holds for 15 km loops and scales with length (5 km: a third of it)
   min_gain_per_km: 20    # leave out loops flatter than this (open-pit rims and gentle ridges scored 12-16)
+
+
+# Network tiles for the search on the phone (hillhike/tiles.py, core/): every walkable path
+# in the region, cut into 5 km files with heights baked in. Build: python -m hillhike tiles --config london.yaml
+tiles:
+  name: london                          # served from /tiles/<name>/ on the site
+  region: [50.85, -1.00, 52.00, 0.90]   # south, west, north, east (the same as auto_hotspots)
+  dem: [terrarium:13]                   # terrain tiles: within ~5% of the EA laser data on climbing (docs/mobile-search.md)
+  extracts:                             # Geofabrik regions covering it, downloaded into cache_dir/pbf
+    - europe/united-kingdom/england/greater-london
+    - europe/united-kingdom/england/surrey
+    - europe/united-kingdom/england/kent
+    - europe/united-kingdom/england/buckinghamshire
+    - europe/united-kingdom/england/hertfordshire
+    - europe/united-kingdom/england/west-sussex
+    - europe/united-kingdom/england/east-sussex
+    - europe/united-kingdom/england/berkshire
+    - europe/united-kingdom/england/hampshire
+    - europe/united-kingdom/england/oxfordshire
+    - europe/united-kingdom/england/bedfordshire
+    - europe/united-kingdom/england/cambridgeshire
+    - europe/united-kingdom/england/essex
