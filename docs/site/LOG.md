@@ -485,3 +485,11 @@ only for the lede. Bricolage removed. The Switzer licence page couldn't be read 
 (Fontshare's site needs JavaScript, its PDF host is blocked), so the files are not committed and
 load from Fontshare as its embed code intends. The logo is unchanged. axe clean, site_check 70/80,
 41 stories, 0 faults.
+
+## 23 Dec 2026, round 13d: "Flat" fallen over
+
+Arwin: "Flat" lies on the floor, seen from standing height. The letter outlines are projected in
+perspective (lines stay lines; the curves are cut into eight steps each), viewer 2.5 letter
+heights back from the feet, depth foreshortened to 0.72. Tried five tilt settings by eye at large
+and header size; this one reads best at 20 px. Same paths in Logo.tsx and hillhike/output.py.
+The favicon (an F mark) is unchanged.
