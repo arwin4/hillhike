@@ -52,8 +52,8 @@ def test_font_css_embeds_the_variable_font():
     from hillhike.output import font_css
     from pathlib import Path
     css = font_css()
-    assert css.count("@font-face") == 1 and "font-weight:200 800" in css
-    raw = (Path(__file__).resolve().parent.parent / "hillhike" / "static" / "fonts" / "bricolage-grotesque-latin.woff2").read_bytes()
+    assert css.count("@font-face") == 1 and "font-weight:100 900" in css
+    raw = (Path(__file__).resolve().parent.parent / "hillhike" / "static" / "fonts" / "outfit-latin.woff2").read_bytes()
     assert raw[:4] == b"wOF2"
     assert base64.b64encode(raw).decode() in css
 
