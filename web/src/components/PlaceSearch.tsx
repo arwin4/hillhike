@@ -1,7 +1,7 @@
 import './PlaceSearch.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ComboBox, Input, Label, ListBox, ListBoxItem, Popover } from 'react-aria-components';
-import { fmtAway, useUnits } from '../units';
+import { useUnits } from '../units';
 import { distanceKm, type Area, type Loop, type LngLat } from '../data';
 
 const PHOTON = 'https://photon.komoot.io';
@@ -20,10 +20,10 @@ export async function placeNear(at: LngLat, signal?: AbortSignal): Promise<strin
 // the search pill as one shape. Suggestions come from Photon (OpenStreetMap data, built for search-as-you-type, no key); only
 // what is typed is sent, after a pause, biased towards the map's centre.
 
-export type Place = { at: LngLat; label: string; area?: Area };
+export type Place = { at: LngLat; label: string; area?: Area; /** no loops near it, but new ones can be made there */ make?: boolean };
 type Option = Place & { id: string; sub: string };
 
-const NEAR_KM = 40;
+const NEAR_KM = 30;
 const fold = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const centre = (a: Area): LngLat => [(a.bounds[0][0] + a.bounds[1][0]) / 2, (a.bounds[0][1] + a.bounds[1][1]) / 2];
 
@@ -42,8 +42,8 @@ async function suggest(q: string, bias: LngLat | null, signal: AbortSignal): Pro
   });
 }
 
-export default function PlaceSearch({ areas, loops, bias, onPick, onFocus, children }: {
-  areas: Area[]; loops: Loop[]; bias: LngLat | null; onPick: (p: Place) => void; onFocus?: () => void; children?: React.ReactNode;
+export default function PlaceSearch({ areas, loops, bias, canMake, onPick, onFocus, children }: {
+  areas: Area[]; loops: Loop[]; bias: LngLat | null; canMake?: (at: LngLat) => boolean; onPick: (p: Place) => void; onFocus?: () => void; children?: React.ReactNode;
 }) {
   useUnits();
   const [q, setQ] = useState('');
@@ -82,26 +82,28 @@ export default function PlaceSearch({ areas, loops, bias, onPick, onFocus, child
     return () => { clearTimeout(timer); ctl.abort(); };
   }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // what each suggestion offers: loops nearby, new loops made on the device, or nothing yet
+  // (Arwin, 23 Dec: no "nearest 80 km"; it hid that loops can be made in many places)
+  const offer = (o: Option): { text: string; kind: 'has' | 'make' | 'none' } => {
+    const n = o.area ? o.area.loops : loops.reduce((c, l) => c + (distanceKm(o.at, l.start) <= NEAR_KM ? 1 : 0), 0);
+    if (n) return { text: `${n} loop${n === 1 ? '' : 's'}`, kind: 'has' };
+    return canMake?.(o.at) ? { text: 'Generate hikes here', kind: 'make' } : { text: 'No loops yet', kind: 'none' };
+  };
+
   const options = useMemo(() => {
     const t = fold(q);
     const local = ours.filter(o => !t || fold(o.label).includes(t));
     // a remote hit on top of one of our places is the same place
     const rest = remote.filter(r => !local.some(o => fold(o.label) === fold(r.label) && distanceKm(o.at, r.at) < 30));
-    return [...local, ...rest].slice(0, 8);
-  }, [q, ours, remote]);
-
-  // how many loops start near each suggestion, or how far away the nearest one is
-  const status = (o: Option) => {
-    if (o.area) return `${o.area.loops} loop${o.area.loops === 1 ? "" : "s"}`;
-    let n = 0, best = Infinity;
-    for (const l of loops) { const d = distanceKm(o.at, l.start); if (d <= NEAR_KM) n++; best = Math.min(best, d); }
-    return n ? `${n} loop${n > 1 ? 's' : ''}` : best < Infinity ? `nearest ${fmtAway(best).replace(' away', '')}` : 'none yet';
-  };
+    // places with nothing to offer go last, in their own order
+    const all = [...local, ...rest], rank = (o: Option) => (offer(o).kind === 'none' ? 1 : 0);
+    return all.map((o, i) => [o, i] as const).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([o]) => o).slice(0, 8);
+  }, [q, ours, remote, loops, canMake]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pick = (o: Option) => {
     setQ(o.label);
     (document.activeElement as HTMLElement | null)?.blur?.(); // closes the list
-    onPick({ at: o.at, label: o.label, area: o.area });
+    onPick({ at: o.at, label: o.label, area: o.area, make: offer(o).kind === 'make' });
   };
 
   const typed = fold(q).length >= 2;
@@ -128,9 +130,9 @@ export default function PlaceSearch({ areas, loops, bias, onPick, onFocus, child
         <Popover className="drop" triggerRef={pill} placement="bottom start" offset={0} isNonModal shouldFlip={false} style={{ width: wide || undefined }} UNSTABLE_portalContainer={host ?? undefined}>
           <ListBox<Option> aria-label="Places" className="drop-list" renderEmptyState={() => null}>
             {o => (
-              <ListBoxItem id={o.id} textValue={o.label}>
+              <ListBoxItem id={o.id} textValue={o.label} className={`react-aria-ListBoxItem ${offer(o).kind}`}>
                 <span className="pl"><b>{o.label}</b>{o.sub && <small>{o.sub}</small>}</span>
-                <span className={`st${o.area || !status(o).startsWith('nearest') ? ' has' : ''}`}>{status(o)}</span>
+                <span className={`st ${offer(o).kind}`}>{offer(o).text}</span>
               </ListBoxItem>
             )}
           </ListBox>

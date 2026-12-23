@@ -29,17 +29,19 @@ export default function App() {
   const [focus, setFocus] = useState<{ bounds: [LngLat, LngLat]; key: number } | null>(null);
   const [sheet, setSheet] = useState<Sheet>('half');
   // on wide screens the panel can be put away for the whole map (a button, or P); remembered
-  const [layer, setLayer] = useState<Layer>(() => { const l = localStorage.getItem('tf-layer'); return l === 'steep' || (l === 'satellite' && hasSatellite) ? l : 'map'; });
-  useEffect(() => { localStorage.setItem('tf-layer', layer); }, [layer]);
+  // the base map (map or satellite) and the steepness overlay on top of either, both remembered
+  const [layer, setLayer] = useState<Layer>(() => (localStorage.getItem('tf-layer') === 'satellite' && hasSatellite ? 'satellite' : 'map'));
+  const [steep, setSteep] = useState(() => localStorage.getItem('tf-steep') === '1' || localStorage.getItem('tf-layer') === 'steep');
+  useEffect(() => { localStorage.setItem('tf-layer', layer); localStorage.setItem('tf-steep', steep ? '1' : '0'); }, [layer, steep]);
   // steepness is drawn only over laser data; say so where the map's centre has none
   const [coarse, setCoarse] = useState(false);
   const [zoom, setZoom] = useState(0);
   useEffect(() => {
-    if (layer !== 'steep' || !view || zoom < STEEP_ZOOM) return;
+    if (!steep || !view || zoom < STEEP_ZOOM) return;
     let live = true;
     hasLaser([(view[0] + view[2]) / 2, (view[1] + view[3]) / 2]).then(ok => { if (live) setCoarse(!ok); });
     return () => { live = false; };
-  }, [layer, view, zoom]);
+  }, [steep, view, zoom]);
   const steepNote = zoom < STEEP_ZOOM ? 'Zoom in to see steepness' : coarse ? 'No steepness data here yet' : undefined;
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('tf-panel') === 'hidden');
   useEffect(() => { localStorage.setItem('tf-panel', collapsed ? 'hidden' : 'shown'); }, [collapsed]);
@@ -55,7 +57,16 @@ export default function App() {
   }, []);
   // loops made on this device from a chosen spot, where the map data for that is published
   const [found, setFound] = useState<FoundLoop[]>([]);
-  const [making, setMaking] = useState<(Progress & { from: string; kept: number }) | null>(null);
+  const [ping, setPing] = useState(0);
+  // loops being made wait here, drawn only as trails on the map, until the search is done
+  // (Arwin, 23 Dec: no cards while they are still being made); then they become cards together
+  const [drafts, setDrafts] = useState<FoundLoop[]>([]);
+  const [making, setMaking] = useState<(Progress & { from: string; kept: number; max: number; at: LngLat }) | null>(null);
+  useEffect(() => {
+    if (!making?.done || !drafts.length) return;
+    setFound(f => [...f, ...drafts]);
+    setDrafts([]);
+  }, [making?.done, drafts]);
   const [flow, setFlow] = useState<'find' | 'make'>('find');
   const [spec, setSpec] = useState<Spec>({ len: 'mid', climb: '', exact: false });
   const [shared, setShared] = useState<'idle' | 'busy' | 'gone'>('idle');
@@ -180,42 +191,34 @@ export default function App() {
     makeAbort.current?.abort();
     const ctl = new AbortController(), from = here.mine ? 'you' : here.label, [minKm, maxKm] = SPEC_KM[spec.len], climb = Number(spec.climb || 0);
     makeAbort.current = ctl;
-    setFound([]);
-    setMaking({ tried: 0, found: 0, rejected: { paved: 0, length: 0, reuse: 0, 'no route': 0 }, done: false, from, kept: 0 });
+    const max = climb ? 80 : 40;
+    if (isSheet() && sheet === 'full') setSheet('half'); // the map shows the search at work
+    setFound([]); setDrafts([]);
+    setMaking({ tried: 0, found: 0, rejected: { paved: 0, length: 0, reuse: 0, 'no route': 0 }, done: false, from, kept: 0, max, at: here.at });
     // the search has no climbing target: loops below the chosen climbing are skipped, and the search
     // keeps going until five pass or it runs out of tries or time
     let kept = 0;
     const listed = new Set<string>();
-    findLoops({ lat: here.at[1], lon: here.at[0], minKm, maxKm, exact, want: climb ? 40 : 5, maxTries: climb ? 80 : 40 }, (l, replaces) => {
+    findLoops({ lat: here.at[1], lon: here.at[0], minKm, maxKm, exact, want: climb ? 40 : 5, maxTries: max }, (l, replaces) => {
       if (l.gain_per_km < climb) return;
-      // a better look-alike of an earlier loop takes its place in the list, under the same name;
-      // if that loop is open, the swap waits until the visitor goes back to the list
+      // a better look-alike of an earlier loop takes its place, under the same name
       const old = replaces && shareId(replaces);
       if (old && listed.has(old)) {
         listed.delete(old); listed.add(shareId(l));
         const swap = (f: FoundLoop[]) => f.map(x => (x.id === old ? { ...l, id: shareId(l), region: x.region, ...startOf(l) } : x));
-        if (selectedRef.current === old) pendingSwaps.current.push(swap); else setFound(swap);
+        setDrafts(swap);
         return;
       }
       kept++;
       listed.add(shareId(l));
       const name = here.mine ? `New loop ${kept} near you` : exact || here.label.startsWith('the map') ? `New loop ${kept}` : `New loop ${kept} near ${here.label}`;
-      setFound(f => [...f, { ...l, id: shareId(l), region: name, ...startOf(l) }]);
+      setDrafts(f => [...f, { ...l, id: shareId(l), region: name, ...startOf(l) }]);
       if (kept >= 5) ctl.abort();
-    }, ctl.signal, p => { if (makeAbort.current === ctl) setMaking({ ...p, from, kept, done: p.done || kept >= 5 }); })
+    }, ctl.signal, p => { if (makeAbort.current === ctl) setMaking({ ...p, from, kept, max, at: here.at, done: p.done || kept >= 5 }); })
       .then(() => { if (makeAbort.current === ctl) setMaking(m => m && { ...m, kept, done: true }); },
         () => { if (makeAbort.current === ctl) setMaking(m => m && { ...m, kept, done: true }); });
   };
-  // swaps held back while the loop they replace was open (see make)
-  const selectedRef = useRef(selectedId);
-  selectedRef.current = selectedId;
-  const pendingSwaps = useRef<((f: FoundLoop[]) => FoundLoop[])[]>([]);
-  useEffect(() => {
-    if (selectedId || !pendingSwaps.current.length) return;
-    const swaps = pendingSwaps.current.splice(0);
-    setFound(f => swaps.reduce((acc, sw) => sw(acc), f));
-  }, [selectedId]);
-  const stopMaking = () => { pendingSwaps.current = []; makeAbort.current?.abort(); makeAbort.current = null; setMaking(null); setFound(f => f.filter(l => l.id === selectedId)); };
+  const stopMaking = () => { makeAbort.current?.abort(); makeAbort.current = null; setMaking(null); setDrafts([]); setFound(f => f.filter(l => l.id === selectedId)); };
 
   const goTo = (h: Here) => {
     stopMaking();
@@ -238,6 +241,8 @@ export default function App() {
     if (isSheet()) setSheet('half'); // show the map and the nearest loops together
     if (p.area) { setHere(null); select(null); setFocus({ bounds: p.area.bounds, key: Date.now() }); return; }
     goTo({ at: p.at, label: p.label, mine: false });
+    // nothing near it yet, but loops can be made there: go straight to making them
+    if (p.make) { setSpec(specFrom(filters)); setFlow('make'); scroller.current?.scrollTo({ top: 0 }); }
   };
 
   if (error) return <main className="fatal"><h1>Too Flat</h1><p>The loops could not be loaded. Try again in a minute.</p></main>;
@@ -258,13 +263,13 @@ export default function App() {
       </header>
       {data && <MapView areas={data.areas} loops={allLoops} selected={selected} detail={detail} hovered={hovered}
         me={here?.at ?? null} focus={focus} sheet={collapsed && !isSheet() ? 'closed' : sheet /* putting the panel away refits the loop, like the sheet */} onSelect={select} onHover={setHovered} onView={(b, z) => { setView(b); setZoom(z); }}
-        layer={layer} pin={exactOn ? pin : null} onPin={exactOn && !making ? (p => { pinMoved.current = true; movePin(p); }) : undefined} />}
-      {data && <LayerSwitch layer={layer} satellite={hasSatellite} note={steepNote} onChange={setLayer} />}
+        layer={layer} steep={steep} ping={ping} trails={making && !making.done ? drafts.map(l => l.line) : null} seeking={making && !making.done ? making.at : null} pin={exactOn ? pin : null} onPin={exactOn && !making ? (p => { pinMoved.current = true; movePin(p); }) : undefined} />}
+      {data && <LayerSwitch layer={layer} steep={steep} satellite={hasSatellite} note={steepNote} onLayer={setLayer} onSteep={setSteep} />}
       <section ref={panelRef} id="panel" className={`panel ${sheet}${collapsed ? ' aside' : ''}`} inert={collapsed && !isSheet() ? true : undefined} aria-label={selected ? title(selected) : 'Find a loop'}>
         <Grip sheet={sheet} onChange={setSheet} />
         <div className="scroll" ref={scroller}>
           {selected
-            ? <Detail loop={selected} detail={detail} away={here ? distanceKm(here.at, selected.start) : null} reliefs={data?.reliefs} onBack={() => select(null)} />
+            ? <Detail loop={selected} detail={detail} away={here ? distanceKm(here.at, selected.start) : null} reliefs={data?.reliefs} onBack={() => select(null)} onShowStart={() => setPing(n => n + 1)} />
             : flow === 'make'
             ? <MakeFlow pinLabel={pinLabel} origin={origin} makeState={makeState} spec={spec} onSpec={s => { if (s.exact && !spec.exact && isSheet()) setSheet('half'); setSpec(s); }} making={making} found={found} reliefs={data?.reliefs}
                 hovered={hovered} onPick={select} onHover={setHovered} onMake={make} onStop={() => { makeAbort.current?.abort(); makeAbort.current = null; setMaking(m => m && { ...m, done: true }); }}
@@ -278,6 +283,7 @@ export default function App() {
             : <Finder data={data} list={list} mode={mode} here={here} locating={locating} filters={filters} bias={view ? [(view[0] + view[2]) / 2, (view[1] + view[3]) / 2] : null}
                 hovered={hovered} onLocate={locate} onPlace={pickPlace} onSearchFocus={() => { if (isSheet()) setSheet('full'); }} onFilters={setFilters} onClear={() => { stopMaking(); setHere(null); }}
                 onOpenMake={() => { setSpec(specFrom(filters)); setFlow('make'); scroller.current?.scrollTo({ top: 0 }); }} shared={shared}
+                canMake={coverReady ? at => covers(at[1], at[0]) : undefined}
                 onPick={select} onHover={setHovered} />}
         </div>
       </section>

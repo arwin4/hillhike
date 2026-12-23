@@ -7,7 +7,7 @@ import { made, reliefs } from '../stories/fixtures';
 
 // The "make new loops" step in each of its states.
 const rejected = { paved: 0, length: 0, reuse: 0, 'no route': 0 };
-const progress = (p: Partial<Progress> & { kept?: number }) => ({ tried: 12, found: 1, rejected, done: false, from: 'Dorking', kept: 1, ...p });
+const progress = (p: Partial<Progress> & { kept?: number }) => ({ tried: 12, found: 1, rejected, done: false, from: 'Dorking', kept: 2, max: 40, ...p });
 const noop = () => {};
 
 function Flow({ start = { len: 'mid', climb: '', exact: false } as Spec, ...rest }: Partial<React.ComponentProps<typeof MakeFlow>> & { start?: Spec }) {

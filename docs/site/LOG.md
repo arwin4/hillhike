@@ -311,3 +311,21 @@ site_check 70/80, nothing clipped, no axe issues, no cursor faults.
    Enter with nothing highlighted still takes the top suggestion.
 3. Keyboard checked: arrows through places, Enter picks; Enter opens the layer menu, arrows and
    Enter pick a layer; arrows move between chips. site_check 69/80 with no faults; 34 stories 0 faults.
+
+## 23 Dec 2026, round 10a: Arwin's afternoon feedback
+
+1. Generating hikes (renamed from "Make new loops"; icon: a loop half drawn, half to come):
+   no cards until the search is done. Meanwhile the settings fold into one line, the map draws
+   each hike the search keeps along its route (older ones stay as faint trails, other loops step
+   back), a pulse marks the start, five pips fill per hike kept and a thin bar shows routes tried.
+   The finished hikes arrive together. Reduced motion: no drawing, pulse or stagger.
+2. Choices in that step are one-line segmented controls with the unit in the row's label.
+3. Steepness is an overlay toggled on top of Map or Satellite, from zoom 11 (an opened loop's view),
+   smoothed instead of pixelated when zoomed in.
+4. Opened loop: preview and profile first, then Download, Directions, Share (site_check now accepts
+   Download one short scroll away). The preview uses the full route. Tapping the start's name brings
+   the loop back into view and pings the start.
+5. Place search: "N loops" within 30 km, else "Generate hikes here" where hikes can be generated
+   (picking it opens that step there), else "No loops yet", listed last. No distances.
+6. 3D terrain exaggeration 1.35 → 1.8; the hillshade is unchanged.
+site_check 69/80, no faults; story_check 34 stories, 0 faults.
