@@ -154,3 +154,9 @@ far the nearest is. Picking a far place fits the map to it and its nearest loops
 goes full while typing and back to half after a pick. The map fit now waits for the sheet to settle
 (it was measured against a full sheet and did nothing). Clear is a real pill button. Automated 70/80,
 no JS errors, no axe violations.
+
+## 23 Dec 2026, round 4c: length filter ready for 5 km loops
+
+Arwin dropped the minimum loop length to 5 km. The length filter now has under 10, 10–15, 15–25 and
+over 25 km, and only lists lengths that some loop has, so today it shows 15–25 and over 25 and the
+short bands appear by themselves once short loops are published. Automated 70/80, no errors.

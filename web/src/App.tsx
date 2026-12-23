@@ -11,7 +11,7 @@ import { distanceKm, isSheet, fmtAway, fmtKm, loadIndex, loadLoop, type Index, t
 type Locating = 'idle' | 'asking' | 'denied' | 'failed';
 // where the list measures from: the visitor's own position, or a place they searched for
 type Here = { at: LngLat; label: string; mine: boolean };
-type Filters = { len: '' | 'short' | 'mid' | 'long'; climb: '' | '30' | '40' };
+type Filters = { len: '' | 'u10' | '10-15' | '15-25' | 'o25'; climb: '' | '30' | '40' };
 
 // the selected loop lives in the URL (?loop=london-3), so it can be shared and Back works
 export type Sheet = 'full' | 'half' | 'closed';
@@ -21,7 +21,8 @@ const areaFromUrl = () => new URLSearchParams(location.search).get('area');
 // the byline names the hill area; the start's own name (often a car park) says little
 const title = (l: Loop) => l.region;
 const FAR_KM = 80;
-const LEN: Record<Filters['len'], [number, number]> = { '': [0, 1e9], short: [0, 15], mid: [15, 25], long: [25, 1e9] };
+const LEN: Record<Filters['len'], [number, number]> = { '': [0, 1e9], u10: [0, 10], '10-15': [10, 15], '15-25': [15, 25], o25: [25, 1e9] };
+const LEN_LABEL: [Exclude<Filters['len'], ''>, string][] = [['u10', 'Under 10 km'], ['10-15', '10–15 km'], ['15-25', '15–25 km'], ['o25', 'Over 25 km']];
 
 const boxAround = (pts: LngLat[]): [LngLat, LngLat] => [
   [Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1]))],
@@ -174,7 +175,9 @@ function Finder({ data, list, mode, here, locating, filters, bias, hovered, onLo
       <div className="filters">
         <label className="sr" htmlFor="f-len">Length</label>
         <select id="f-len" value={filters.len} onChange={e => onFilters({ ...filters, len: e.target.value as Filters['len'] })}>
-          <option value="">Any length</option><option value="short">Under 15 km</option><option value="mid">15–25 km</option><option value="long">Over 25 km</option>
+          <option value="">Any length</option>
+          {/* only the lengths some loop has, so no choice leads to an empty list */}
+          {LEN_LABEL.filter(([k]) => data?.loops.some(l => l.km >= LEN[k][0] && l.km < LEN[k][1])).map(([k, t]) => <option key={k} value={k}>{t}</option>)}
         </select>
         <label className="sr" htmlFor="f-climb">Climbing</label>
         <select id="f-climb" value={filters.climb} onChange={e => onFilters({ ...filters, climb: e.target.value as Filters['climb'] })}>
