@@ -308,7 +308,7 @@ def extract_pbf(cfg, base, cache_dir):
         print(f"  done in {time.time() - t0:.0f}s")
 
 
-def run(cfg_path, only=None):
+def run(cfg_path, only=None, shard=None, search_only=False):
     cfg = load_cfg(cfg_path)
     base = Path(cfg_path).resolve().parent
     cache_dir = base / cfg["cache_dir"]
@@ -324,9 +324,11 @@ def run(cfg_path, only=None):
     # (for example config.yaml and catalogue.yaml) keep their own results side by side
     pool_all = load_pool(pool_path)
     extract_pbf(cfg, base, cache_dir)
-    for h in cfg["hotspots"]:
+    for i, h in enumerate(cfg["hotspots"]):
         if only and only.lower() not in h["name"].lower():
             continue
+        if shard and i % shard[1] != shard[0]:
+            continue    # another cloud job searches this area (cities.yml runs areas side by side)
         name = h["name"]
         print(f"== {name}")
         fp = search_fp(h, cfg)
@@ -365,6 +367,8 @@ def run(cfg_path, only=None):
         print(f"  {len(cands)} feasible candidates in {time.time() - t0:.0f}s")
         pool_all[f"{name}|{fp}"] = cands
         pool_path.write_bytes(pickle.dumps(pool_all))
+    if search_only:
+        return
     # only areas still in config.yaml, searched with the current settings, are listed
     current = {}
     for h in cfg["hotspots"]:
@@ -592,6 +596,11 @@ def main():
     r = sub.add_parser("run")
     r.add_argument("--config", default="config.yaml")
     r.add_argument("--only", help="only hotspots whose name contains this text")
+    r.add_argument("--shard", help="k/n: only every n-th area, starting at area k (0-based)")
+    r.add_argument("--search-only", action="store_true", help="search and cache, don't export")
+    mg = sub.add_parser("merge", help="merge candidate pools (candidates.pkl) from sharded runs")
+    mg.add_argument("--config", default="config.yaml")
+    mg.add_argument("pools", nargs="+")
     sn = sub.add_parser("scan", help="list the hilly areas found from the terrain")
     sn.add_argument("--config", default="london.yaml")
     gr = sub.add_parser("graph", help="write each area's path network for the Rust search (core/)")
@@ -610,7 +619,17 @@ def main():
     if a.cmd == "fetch":
         fetch(a.config)
     elif a.cmd == "run":
-        run(a.config, a.only)
+        shard = tuple(int(x) for x in a.shard.split("/")) if a.shard else None
+        run(a.config, a.only, shard, a.search_only)
+    elif a.cmd == "merge":
+        cfg = load_cfg(a.config)
+        pool_path = Path(a.config).resolve().parent / cfg["cache_dir"] / "candidates.pkl"
+        pool_path.parent.mkdir(exist_ok=True)
+        pool = load_pool(pool_path)
+        for f in a.pools:
+            pool.update(load_pool(Path(f)))
+        pool_path.write_bytes(pickle.dumps(pool))
+        print(f"{len(pool)} area pools in {pool_path}")
     elif a.cmd == "graph":
         export_graphs(a.config, a.only)
     elif a.cmd == "tiles":
