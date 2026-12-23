@@ -24,11 +24,14 @@ after every round. Items that need Arwin are marked **ask** and are skipped unti
    to 5 km, only those with loops; km/mi switch beside the logo (default by region, remembered);
    "Near me" inside the search box and quiet filters, so the finder is one control plus two.
 
+8. Round 5 (23 Dec): "New loops from here" with the phone search (PR 23's module): streams up to
+   5 loops, Stop, an empty-state reason, GPX built in the browser, ?loop=r-… share links.
+
 ## Next rounds
 
 1. Many cities, the rest: cluster the starts at low zoom, lazy card previews in a long list, a
-   split index past about 200 KB, and a "Find loops from here" action once the phone-search
-   module (web/src/search/, the "Generate loops anywhere on the phone" thread) is on main.
+   split index past about 200 KB. With loops made on the phone, the map gets busy near popular
+   spots: dim the other loops while new ones are shown, and give made loops a relief preview.
 2. Card previews: some reliefs end short of the loop's box and leave a flat green strip
    (Haslemere); export a wider relief or crop the preview to it.
 3. Where the climbs are (M4, M5, M6): colour the profile by gradient, mark the steep stretches
