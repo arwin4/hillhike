@@ -10,15 +10,15 @@ import FilterMenu from './FilterMenu';
 import './Finder.css';
 
 export default function Finder({ data, list, mode, here, locating, filters, bias, hovered, onLocate, onPlace, onSearchFocus, onFilters, onClear, onPick, onHover,
-  onOpenMake, gen, hasHikes, shared, canMake }: {
+  onOpenMake, gen, hasHikes, shared, pick, canMake }: {
   data: Index | null; list: { l: Loop; d: number | null }[]; mode: 'near' | 'view' | 'centre' | 'all'; here: Here | null;
   locating: Locating; filters: Filters; bias: LngLat | null; hovered: string | null;
   onLocate: () => void; onPlace: (p: Place) => void; onSearchFocus: () => void; onFilters: (f: Filters) => void; onClear: () => void;
   onPick: (id: string) => void; onHover: (id: string | null) => void;
-  onOpenMake: () => void; gen: string | null; hasHikes: boolean; shared: 'idle' | 'busy' | 'gone'; canMake?: (at: LngLat) => boolean;
+  onOpenMake: () => void; gen: string | null; hasHikes: boolean; shared: 'idle' | 'busy' | 'gone'; canMake?: (at: LngLat) => boolean; pick?: string | null;
 }) {
   const genLine = <li><button type="button" className="genline" onClick={onOpenMake}><GenIcon />Generate your own hikes{gen ? ` ${gen}` : ''}</button></li>;
-  const card = (l: Loop, d: number | null) => <LoopCard key={l.id} l={l} d={d} relief={l.relief ? data?.reliefs[l.relief] : undefined} hot={hovered === l.id} onPick={onPick} onHover={onHover} />;
+  const card = (l: Loop, d: number | null) => <LoopCard key={l.id} l={l} d={d} relief={l.relief ? data?.reliefs[l.relief] : undefined} hot={hovered === l.id} top={pick === l.id} onPick={onPick} onHover={onHover} />;
   // more than about an hour's drive to the nearest loop: offer to ask for the area up front
   const far = !!here && (list[0]?.d ?? Infinity) > FAR_KM;
   const head = mode === 'near' ? (here?.mine ? 'Nearest to you' : `Nearest to ${here?.label}`)

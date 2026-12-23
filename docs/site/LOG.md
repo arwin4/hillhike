@@ -393,3 +393,9 @@ Checks: site_check 69/80, 40 stories with 0 faults, generate run clean.
 ## 23 Dec 2026, round 10g: generate icon direction
 
 1. Arwin: the generating icon went "the wrong way round". It drew clockwise; it's now mirrored so the dotted half draws in anticlockwise, from the top down the left side to the start dot.
+
+## 23 Dec 2026, round 11a: Top pick (trial, behind a switch)
+
+1. `?toppick=1` turns it on for that browser (remembered), `?toppick=0` off. Visitors see nothing new.
+2. With it on, the visible list goes by quality score `q`; at most one Top pick leads it: the leader of its length class (5–12, 12–20, 20–30 km) furthest ahead of its runner-up, by at least `top_pick_margin`. Taller picture, a small "Top pick" label, the two `qwhy` reasons under the name.
+3. Around Arnhem it picks Posbank 19.9 km, as the ranking thread expected. Story Finder/TopPick; 40 stories, 0 faults; site check 69, unchanged.
