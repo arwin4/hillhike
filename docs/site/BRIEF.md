@@ -71,8 +71,12 @@ several cities and many more loops (the map, the list and the area buttons). Bey
 3. Phones: an installable web app first, Capacitor around the same code for the stores later.
 4. Scope: finding hikes only. On-hike navigation is left to the apps that already do it well.
 5. Styling (Arwin, 23 Dec 2026): plain CSS with tokens for colour, spacing, type and radii; one CSS
-   module per component; React Aria Components for behaviour (combobox, choice chips, dialogs);
+   file per component (plain global CSS named after it, not CSS modules: the site checks select on
+   class names); React Aria Components for behaviour (combobox, choice chips, dialogs);
    Storybook for every shared component. **Never Tailwind.**
+6. Storybook runs locally only (`cd web && npm run storybook`), never in CI or the site build.
+   A new or changed component gets a story for each state, and `scripts/story_check.js` runs the
+   site's checks (axe, cut-off controls, cursors) on every story at phone and desktop width.
 
 ## Reference
 

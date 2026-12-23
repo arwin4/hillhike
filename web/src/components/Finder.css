@@ -6,9 +6,3 @@
 /* filters read as quiet text with a caret, not a second row of buttons */
 .filters select { flex: none; field-sizing: content; border-color: transparent; background-color: transparent; padding-left: 10px; font-weight: 650; }
 .filters select:hover, .filters select:focus-visible { border-color: var(--line); }
-.listhead { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
-.clear { flex: none; min-height: var(--target); margin: -6px 0; /* a full-size target in a compact row */ padding: 0 16px; border: var(--border) solid var(--line); border-radius: var(--pill); background: var(--surface);
-  font: inherit; font-size: var(--t-small); font-weight: 650; letter-spacing: 0; text-transform: none; color: var(--ink); cursor: pointer; }
-.clear:hover { border-color: var(--ink); }
-.listhead { min-height: 32px; margin: 10px 0 8px; font-size: var(--t-label); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }
-.loops { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }

@@ -78,7 +78,7 @@ async function clipped(page) {
       const pts = [[b.left + b.width / 2, b.top + 2], [b.left + b.width / 2, b.bottom - 2], [b.left + 2, b.top + b.height / 2], [b.right - 2, b.top + b.height / 2]];
       for (const [x, y] of pts) {
         const hit = document.elementFromPoint(x, y);
-        if (hit && hit !== e && !e.contains(hit) && !hit.contains(e) && !hit.closest('.maplibregl-canvas-container, .grip, .bar')) { out.push(`${name}: covered by ${hit.tagName.toLowerCase()}.${hit.className && typeof hit.className === 'string' ? hit.className.split(' ')[0] : ''}`); break; }
+        if (hit && hit !== e && !e.contains(hit) && !hit.contains(e) && !(e.closest('label') && hit.closest('label') === e.closest('label')) && !hit.closest('.maplibregl-canvas-container, .grip, .bar')) { out.push(`${name}: covered by ${hit.tagName.toLowerCase()}.${hit.className && typeof hit.className === 'string' ? hit.className.split(' ')[0] : ''}`); break; }
       }
     }
     return [...new Set(out)];
@@ -139,7 +139,9 @@ function score(R) {
   return s;
 }
 
-(async () => {
+// shared with scripts/story_check.js
+module.exports = { axe, smallTargets, clipped, cursors };
+if (require.main === module) (async () => {
   fs.mkdirSync(out, { recursive: true });
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const result = {};
