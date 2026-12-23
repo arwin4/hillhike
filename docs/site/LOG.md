@@ -144,3 +144,13 @@ Arwin: with more places coming, a row of city buttons won't do. The city buttons
 
 Scorecard F1 now includes a place search (the geocoder is answered locally in the check).
 Automated 70 of 80; no JS errors, no axe violations, no small targets.
+
+## 23 Dec 2026, round 4b: a normal place dropdown
+
+Arwin: the place search only showed it worked if you typed London. Now the search box is a combobox:
+a tap lists the places we have loops for, typing suggests any town or city (Photon, debounced, place
+results only, biased to the map), and each suggestion says how many loops start within 40 km or how
+far the nearest is. Picking a far place fits the map to it and its nearest loops. On phones the sheet
+goes full while typing and back to half after a pick. The map fit now waits for the sheet to settle
+(it was measured against a full sheet and did nothing). Clear is a real pill button. Automated 70/80,
+no JS errors, no axe violations.
