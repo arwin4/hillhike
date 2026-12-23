@@ -48,13 +48,18 @@ export const boxAround = (pts: LngLat[]): [LngLat, LngLat] => [
 // Top pick (trial, behind a flag until Arwin has seen it): at most one in the visible list. Each length
 // class (5–12, 12–20, 20–30 km) has a leader by quality score; it qualifies when it is ahead of its
 // class's runner-up by at least the margin, and the one furthest ahead gets the label.
-export const topPickOn = (() => {
+/** A trial switched on by a link (?name=1, remembered in this browser; ?name=0 turns it off), so
+ *  Arwin can compare it on a phone before visitors see it. */
+export function flag(name: string): boolean {
   try {
-    const q = new URLSearchParams(location.search).get('toppick');
-    if (q !== null) localStorage.setItem('tf-toppick', q === '0' ? '0' : '1');
-    return localStorage.getItem('tf-toppick') === '1';
+    const q = new URLSearchParams(location.search).get(name);
+    if (q !== null) localStorage.setItem(`tf-${name}`, q === '0' ? '0' : '1');
+    return localStorage.getItem(`tf-${name}`) === '1';
   } catch { return false; }
-})();
+}
+export const topPickOn = flag('toppick');
+/** trial: a light glass look on what floats over the map, and no zoom buttons on wide screens */
+export const glassOn = flag('glass');
 const lenClass = (km: number) => (km < 12 ? 0 : km < 20 ? 1 : 2);
 export function topPick(loops: { q?: number; km: number; id: string }[], margin = 2): string | null {
   const byClass: { id: string; q: number }[][] = [[], [], []];

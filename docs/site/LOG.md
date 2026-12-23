@@ -405,3 +405,11 @@ Checks: site_check 69/80, 40 stories with 0 faults, generate run clean.
 1. Arwin approved the plan: no accounts, no new screen. Every generated hike is saved in localStorage (`tf-mine`, route included so it opens after a map data update; newest 25 kept, about 80 kB each).
 2. They sit on the map and in the list with the published hikes, marked with the generate icon. Tapping the search box shows "Dorking · Your 5 hikes" first (up to three places). An opened one has "Remove from your hikes".
 3. One device only; clearing browser data removes them; the share link moves one. 41 stories, 0 faults; site check 69; pytest 31 passed.
+
+## 23 Dec 2026, round 11c: glass trial (behind a switch)
+
+1. `?glass=1` turns it on in that browser (remembered), `?glass=0` off. Visitors see nothing new.
+2. Logo, unit switch, panel button, layer button, compass, map credits and the length/grade pill on cards get a light glass: 72% white, 14 px blur, a thin light edge. .58 went murky over dark (satellite-like) imagery; the unpressed unit label moves from --mute to --ink2 for contrast. Panel and sheet stay solid.
+3. Solid without backdrop-filter support or with prefers-reduced-transparency.
+4. Fewer controls: with glass on, the + and − buttons go on wide screens (scroll, double-click and pinch zoom); the layer button moves up under the compass. Phones already had no zoom buttons.
+5. Flags share `flag()` in model.ts. Satellite and Mapbox can't be reached from the sandbox, so contrast was checked over a dark striped stand-in.
