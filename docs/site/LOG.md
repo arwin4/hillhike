@@ -118,3 +118,13 @@ look 8, total 83.
 
 Automated 70 of 80 (F6 now drags the sheet's heading, not the tab). No JS errors, no axe
 violations, no small targets.
+
+## 23 Dec 2026, round 3c: no filler copy
+
+Arwin: remove the explanatory lines. Gone from the app: "Hilly loops · GPX · free", "Every
+footpath around a city, searched…" and "A loop over paths with almost no tarmac, never out and
+back." Gone from the offline pages: "Loops only · at most 10% paved" in the header, "tap one for
+the GPX" after the count, and the explanation in "About this map" (the map legend stays). The
+fallback landing page lost its tagline and fact chips. Kept: headlines, labels, numbers, error
+messages and the required data credits. The copy rule is in `BRIEF.md`.
+Automated 70 of 80 unchanged; pytest 19 passed; offline page opens with `file://`, no errors.

@@ -32,6 +32,11 @@ in Anybody Black (SIL OFL) drawn at 150% width before squashing, so the horizont
 (Arwin asked for a font that looks good flattened). It ships as outlines, not as a web font.
 Starts show as signs, not words: P for a car park, a train for a station.
 
+Copy rule (Arwin, 23 Dec 2026): no explanatory filler, no taglines, no "how it works" lines
+("Hilly loops · GPX · free", "Every footpath around a city, searched…", "A loop over paths
+with almost no tarmac…"). Keep headlines, labels, numbers, errors and the required credits.
+If a sentence only explains or sells, delete it.
+
 Arwin, 23 Dec 2026: more cities are welcome again, bigger cities in fairly flat country, since
 that is where the audience lives. Another thread generates them; the site has to hold up with
 several cities and many more loops (the map, the list and the area buttons). Beyond Europe too

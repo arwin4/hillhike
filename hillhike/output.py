@@ -114,7 +114,6 @@ button,select{font:inherit;color:inherit}
 .top{grid-area:head;display:flex;align-items:center;gap:8px;padding:0 16px;background:var(--surface);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:8px;min-height:44px;font-size:18px;font-weight:700;letter-spacing:-.01em;color:var(--ink);text-decoration:none}
 .brand svg{flex:none}
-.top .where{margin-left:auto;font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #side{grid-area:side;overflow:auto;background:var(--bg);border-right:1px solid var(--line);overscroll-behavior:contain}
 #map{grid-area:map;height:100%;background:#E6E9EE}
 .intro{padding:16px 16px 4px}
@@ -225,8 +224,7 @@ h1{font:700 28px/32px var(--font-display);letter-spacing:-.02em;margin:0}
   .hh-attr-btn{display:block}
   .hh-attr-closed .leaflet-control-attribution{font-size:0!important;line-height:0!important;padding:0!important;background:none!important}}
 </style></head><body>
-<header class="top"><a class="brand" href="../" aria-label="Too Flat, the map of all loops">__LOGO__</a>
-<span class="where">Loops only · at most 10% paved</span></header>
+<header class="top"><a class="brand" href="../" aria-label="Too Flat, the map of all loops">__LOGO__</a></header>
 <main id="side">
 <div class="intro"><h1>__TITLE__</h1><p id="o-count" aria-live="polite"></p></div>
 <div class="tools">
@@ -251,7 +249,6 @@ h1{font:700 28px/32px var(--font-display);letter-spacing:-.02em;margin:0}
 <div id="list"></div>
 <div class="empty" id="empty" hidden><p>No loops match these filters.</p><button type="button" class="btn" id="e-reset">Reset filters</button></div>
 <details class="about"><summary>About this map</summary>
-<p>Every loop is a circuit over paths, never out and back, with at most 10% on tarmac. Numbers on the map match the list.</p>
 <p>The built-in background shows relief from __RELIEF_TEXT__ elevation data, with land cover and paths from OpenStreetMap
 (brown dashes unpaved, grey paved). Paths appear when you zoom in. __SUBTITLE__</p>
 </details>
@@ -555,7 +552,7 @@ function applyFilter() {
   const active = (F.kmin !== def.kmin || F.kmax !== def.kmax) + (F.pav !== def.pav) + (F.gain > 0) + (F.gpk > 0) + (F.off.length > 0);
   $('f-n').hidden = !active; $('f-n').textContent = active;
   $('f-open').setAttribute('aria-label', active ? `Filters, ${active} active` : 'Filters');
-  $('o-count').textContent = n === routes.length ? `${n} loops · tap one for the GPX` : `${n} of ${routes.length} loops match`;
+  $('o-count').textContent = n === routes.length ? `${n} loops` : `${n} of ${routes.length} loops match`;
   $('f-done').textContent = `Show ${n} loop${n === 1 ? '' : 's'}`;
   $('empty').hidden = n > 0;
   try { localStorage.setItem('hh-filter', JSON.stringify(F)); } catch {}
