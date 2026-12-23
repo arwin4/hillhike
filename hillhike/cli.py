@@ -19,7 +19,7 @@ import yaml
 from . import osm
 from .dem import DEM, make_raster
 from .geo import LocalProj, haversine, resample
-from .graph import Net
+from .graph import CLASSIFY_VERSION, Net
 from .output import bundle_index, slug, write_gpx, write_index
 from .route import evaluate, feasible, metrics
 from . import scenery
@@ -83,7 +83,7 @@ def area_key(h, cfg):
 def net_path(h, cfg, cache_dir):
     parts = [area_key(h, cfg), cfg["surface_weights"], cfg["dem_resolution_m"], h["dem"],
              h.get("max_drive_min", cfg["max_drive_min"]), cfg["home"],
-             cfg["search"]["starts_per_hotspot"], scenery.SCENERY_VERSION]
+             cfg["search"]["starts_per_hotspot"], scenery.SCENERY_VERSION, CLASSIFY_VERSION]
     if not cfg.get("drive_times", True):   # only when off, so existing caches keep their keys
         parts.append(False)
     k = _h(parts)
@@ -95,8 +95,10 @@ def search_fp(h, cfg):
     s = dict(cfg["search"])
     if s.get("engine") == "python":
         del s["engine"]                    # the default: keeps results cached before the setting
-    return _h([net_path(h, cfg, Path(".")).name, cfg["constraints"], cfg["score"],
-               s, cfg["metrics"]])
+    parts = [net_path(h, cfg, Path(".")).name, cfg["constraints"], cfg["score"], s, cfg["metrics"]]
+    if cfg.get("selection", {}).get("length_classes"):   # they steer the search's targets
+        parts.append(cfg["selection"]["length_classes"])
+    return _h(parts)
 
 
 # ---- per-hotspot preparation ----------------------------------------------------
@@ -332,7 +334,13 @@ def run(cfg_path, only=None):
         if cached is not None:
             print(f"  {len(cached)} candidates cached")
             continue
-        net, starts = prepare(h, cfg, cache_dir)
+        try:
+            net, starts = prepare(h, cfg, cache_dir)
+        except RuntimeError as e:
+            # one area's data failing (an elevation service down) must not stop the others;
+            # nothing is cached for it, so the next run tries it again
+            print(f"  skipped this run: {e}")
+            continue
         print(f"  {len(starts)} start points: " + ", ".join(
             f"{s['name']} ({s['kind']}, {s['drive_min'] and round(s['drive_min'])} min)" for s in starts))
         if not starts:
@@ -543,7 +551,15 @@ def fetch(cfg_path):
             print(f"  {dest} already there")
             continue
         print(f"  downloading {region} ...")
-        f = download(region, base / cfg["cache_dir"])
+        for attempt in range(5):   # Geofabrik drops connections now and then; downloads resume
+            try:
+                f = download(region, base / cfg["cache_dir"])
+                break
+            except requests.RequestException as e:
+                if attempt == 4:
+                    raise
+                print(f"  {e.__class__.__name__}, retrying in {30 * (attempt + 1)} s")
+                time.sleep(30 * (attempt + 1))
         target.parent.mkdir(parents=True, exist_ok=True)
         f.replace(target)
     print("done")

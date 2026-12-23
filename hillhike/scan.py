@@ -1,7 +1,7 @@
 """Find hilly areas automatically, so a new city needs a region and a home point, not a list.
 
-The land is sampled on a coarse grid (250 m by default) from OS Terrain 50, the one elevation
-source that covers all of Great Britain without rate limits. Relief is the height range inside
+The land is sampled on a coarse grid (250 m by default) from OS Terrain 50 in Great Britain
+(no rate limits), or from the worldwide Terrain Tiles elsewhere (`detect_dem: terrarium:11`). Relief is the height range inside
 a 2 km window; areas are where that relief is high on average over about 3 km. Peaks are picked
 greedily, each one suppressing its neighbourhood, and kept only if a railway station is close
 enough to act as the way in by train and the peak is within a day trip of home.
@@ -31,7 +31,9 @@ DEFAULTS = {
     "max_home_km": 65,         # straight-line limit from home (rail distance is not modelled)
     "station_within_km": 8,    # a railway station must be this close to the peak
     "max_count": 12,
-    "dem": ["ea", "os50"],     # elevation for the search itself (detection always uses os50)
+    "dem": ["ea", "os50"],     # elevation for the search itself
+    "detect_dem": "os50",      # elevation for finding the areas: os50 (GB) or terrarium:11 (anywhere, ~50 m)
+    "sea_below_m": None,       # heights below this count as sea (terrarium has bathymetry)
 }
 
 
@@ -70,7 +72,7 @@ def stations(pbf_files, bbox, cache_dir):
     return out
 
 
-def elevation_grid(bbox, cache_dir, cell_m):
+def elevation_grid(bbox, cache_dir, cell_m, source="os50", sea_below_m=None):
     """Land heights on a regular lat/lon grid, row 0 at the south edge. Sea is NaN."""
     south, west, north, east = bbox
     lat0 = (south + north) / 2
@@ -78,10 +80,12 @@ def elevation_grid(bbox, cache_dir, cell_m):
     dlon = cell_m / (111320.0 * math.cos(math.radians(lat0)))
     lats = np.arange(south, north, dlat)
     lons = np.arange(west, east, dlon)
-    raster = make_raster("os50", Path(cache_dir), res=50.0)
+    raster = make_raster(source, Path(cache_dir), res=50.0)
     raster.ensure_bbox(bbox)
     lon2, lat2 = np.meshgrid(lons, lats)
     z = raster.sample(lat2.ravel(), lon2.ravel()).reshape(lat2.shape)
+    if sea_below_m is not None:
+        z[z < sea_below_m] = np.nan
     return lats, lons, z
 
 
@@ -126,7 +130,7 @@ def detect(cfg, base, cache_dir):
     if not st:
         raise RuntimeError("no railway stations in the region; check pbf_files")
 
-    lats, lons, z = elevation_grid(bbox, cache_dir, a["cell_m"])
+    lats, lons, z = elevation_grid(bbox, cache_dir, a["cell_m"], a["detect_dem"], a["sea_below_m"])
     strength = hill_strength(z, a["cell_m"], a["window_m"], a["smooth_m"])
     cell_km = a["cell_m"] / 1000.0
 
@@ -137,6 +141,9 @@ def detect(cfg, base, cache_dir):
         return np.column_stack([np.asarray(lo) * kx, np.asarray(la) * 110.574])
 
     tree = cKDTree(xy([s["lat"] for s in st], [s["lon"] for s in st]))
+    # areas are named after the nearest station that has a name (some stops have none)
+    named = [s for s in st if s["name"] != "station"] or st
+    name_tree = cKDTree(xy([s["lat"] for s in named], [s["lon"] for s in named]))
     lat_g, lon_g = np.meshgrid(lats, lons, indexing="ij")
     st_km, st_idx = tree.query(xy(lat_g.ravel(), lon_g.ravel()))
     st_km = st_km.reshape(lat_g.shape)
@@ -150,7 +157,7 @@ def detect(cfg, base, cache_dir):
     hotspots, names = [], {}
     for i, j, s in picks:
         lat, lon = float(lat_g[i, j]), float(lon_g[i, j])
-        station = st[int(st_idx[i, j])]["name"]
+        station = named[int(name_tree.query(xy([lat], [lon]))[1][0])]["name"]
         names[station] = names.get(station, 0) + 1
         suffix = f" {names[station]}" if names[station] > 1 else ""
         hotspots.append({
@@ -168,7 +175,7 @@ def detect(cfg, base, cache_dir):
 def auto_hotspots(cfg, base, cache_dir):
     """Hotspots for the profile's auto_hotspots section, cached per settings."""
     a = {k: v for k, v in _settings(cfg).items() if k != "reference"}   # checks do not change the areas
-    key = _h([a, cfg["home"], cfg.get("pbf_files", [])])
+    key = _h([a, cfg["home"], cfg.get("pbf_files", []), 2])   # 2: named after named stations
     cache = Path(cache_dir) / f"auto_hotspots_{key}.json"
     if cache.exists():
         return json.loads(cache.read_text())
