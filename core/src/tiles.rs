@@ -275,9 +275,9 @@ fn bridges(n: usize, ea: &[u32], eb: &[u32]) -> Vec<bool> {
     is_bridge
 }
 
-/// Nodes of the largest 2-edge-connected part (from any of them a loop can leave and
+/// Nodes of a large 2-edge-connected part (from any of them a loop can leave and
 /// come back without walking an edge twice); see graph.Net._compute_core.
-fn core_nodes(n: usize, ea: &[u32], eb: &[u32]) -> Vec<bool> {
+fn core_nodes(n: usize, ea: &[u32], eb: &[u32], nx: &[f64], ny: &[f64]) -> Vec<bool> {
     let br = bridges(n, ea, eb);
     let mut parent: Vec<u32> = (0..n as u32).collect();
     fn find(p: &mut [u32], mut x: u32) -> u32 {
@@ -309,7 +309,12 @@ fn core_nodes(n: usize, ea: &[u32], eb: &[u32]) -> Vec<bool> {
             size[r as usize] += 1;
         }
     }
-    let best = (0..n).max_by_key(|&u| size[u]).unwrap_or(0) as u32;
+    // the part around the start point (the origin) if it is big enough for loops; with a
+    // wide load the largest part can be another town across a river with one bridge
+    let mut near: Vec<usize> = (0..n).filter(|&u| has_edge[u] && nx[u] * nx[u] + ny[u] * ny[u] < 1500.0 * 1500.0).collect();
+    near.sort_by(|&p, &q| (nx[p] * nx[p] + ny[p] * ny[p]).total_cmp(&(nx[q] * nx[q] + ny[q] * ny[q])));
+    let best = near.iter().map(|&u| find(&mut parent, u as u32)).find(|&r| size[r as usize] >= 1000)
+        .unwrap_or_else(|| (0..n).max_by_key(|&u| size[u]).unwrap_or(0) as u32);
     (0..n).map(|u| has_edge[u] && find(&mut parent, u as u32) == best).collect()
 }
 
@@ -359,7 +364,7 @@ pub fn assemble(tiles: &[&[u8]], lat0: f64, lon0: f64, snap_m: f64) -> Result<Gr
         nele[b.ea[e] as usize] = b.sele[b.soff[e] as usize];
         nele[b.eb[e] as usize] = b.sele[b.soff[e + 1] as usize - 1];
     }
-    let core = core_nodes(n, &b.ea, &b.eb);
+    let core = core_nodes(n, &b.ea, &b.eb, &b.nx, &b.ny);
     let mut deg = vec![0u32; n];
     for e in 0..b.ea.len() {
         deg[b.ea[e] as usize] += 1;
