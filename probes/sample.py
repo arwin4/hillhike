@@ -28,12 +28,8 @@ for name, (lat0, lon0) in AREAS.items():
     except Exception:
         print(f"{name}: FAILED"); traceback.print_exc(limit=4)
 
-for url in ["https://datacube.services.geo.ca/ows/elevation?service=WCS&request=GetCapabilities&version=2.0.1",
-            "https://datacube.services.geo.ca/ows/elevation/?service=WCS&request=GetCapabilities&version=2.0.1"]:
-    r = requests.get(url, timeout=60)
-    print(url, r.status_code, r.url)
-    import re
-    print("  ids:", re.findall(r"CoverageId>([^<]+)<", r.text)[:20])
-r = requests.get(PROVIDERS["ga5m"]["url"], params={"service": "WCS", "version": "2.0.1",
-                 "request": "DescribeCoverage", "coverageId": "Coverage1"}, timeout=60)
-print("ga describe:", r.text[:1500])
+r = requests.get(PROVIDERS["hrdem"]["url"], params={"service": "WCS", "request": "GetCapabilities",
+                 "version": "2.0.1"}, timeout=60)
+print("hrdem caps:", r.status_code, r.headers.get("content-type"), r.text[:300])
+import re
+print("  ids:", re.findall(r"(?:CoverageId|Identifier|name)>([^<]+)<", r.text)[:30])

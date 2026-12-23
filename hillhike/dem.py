@@ -51,7 +51,7 @@ PROVIDERS = {
     # Canada: NRCan HRDEM mosaic (1-2 m laser DTM), open licence. Its WCS serves the
     # Canada-wide mosaic in the Canada Atlas Lambert projection.
     "hrdem": {
-        "url": "https://datacube.services.geo.ca/ows/elevation",
+        "url": "https://datacube.services.geo.ca/wrapper/ogc/elevation-hrdem-mosaic",
         "epsg": 3979,
         "coverage_hint": "dtm",
         "native_res": 1.0,
@@ -59,9 +59,10 @@ PROVIDERS = {
     # Australia: Geoscience Australia's 5 m DEM from laser surveys (bare earth), CC BY.
     "ga5m": {
         "url": "https://services.ga.gov.au/gis/services/DEM_LiDAR_5m_2025/MapServer/WCSServer",
-        "epsg": 3577,
+        "epsg": 4283,           # served in GDA94 degrees, axes listed as "y x"
+        "degrees": True,
         "coverage_hint": "",
-        "native_res": 5.0,
+        "native_res": 0.00005,
     },
     # France: IGN RGE ALTI (1 m laser / 5 m), bare earth, open licence. The Géoplateforme
     # has no WCS; its raster WMS returns real heights as GeoTIFF (-99999 = no data).
@@ -123,6 +124,10 @@ class WCSRaster:
 
     def __init__(self, name, cache_dir, res=5.0, tile_m=2000.0):
         p = PROVIDERS[name]
+        if p.get("degrees"):
+            # Geographic CRS: tiles are 0.02° (about 2 km), sampled at the same pixel count.
+            n = int(round(tile_m / res))
+            tile_m, res = 0.02, 0.02 / n
         self.name = name
         self.url = p["url"]
         self.epsg = p["epsg"]
@@ -179,6 +184,9 @@ class WCSRaster:
         m = re.search(r'axisLabels="([^"]+)"', r.text)
         if m:
             labels = m.group(1).split()
+            # SUBSETs are built as (easting, northing); some services list northing first
+            if labels[0].lower() in ("y", "lat", "n", "northing"):
+                labels = labels[::-1]
             self.axes = (labels[0], labels[1])
         else:
             self.axes = AXIS_LABEL_PAIRS[0]
