@@ -1,0 +1,18 @@
+# Probes elevation services for new cities; output is committed to probes/out.txt.
+name: Probe city elevation sources
+on:
+  push:
+    branches: [claude/project-thread-whydd2]
+    paths: ["probes/**", ".github/workflows/probe-cities.yml"]
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash probes/elevation.sh > probes/out.txt 2>&1 || true
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add probes/out.txt && git commit -m "Probe results [skip ci]" && git pull --rebase origin ${GITHUB_REF_NAME} && git push origin HEAD:${GITHUB_REF_NAME}
