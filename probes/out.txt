@@ -1,0 +1,42 @@
+== ign wcs caps
+HTTP 404 application/json; charset=utf-8 52B
+{
+  "message":"no Route matched with those values"
+}
+== ign wcs describe highres
+HTTP 404 application/json; charset=utf-8 52B
+{
+  "message":"no Route matched with those values"
+}
+== ign wcs getcoverage geotiff
+HTTP 404 application/json; charset=utf-8 52B
+{
+  "message":"no Route matched with those values"
+}
+== ign wms-r bil
+HTTP 200 image/x-bil;bits=32 640000B
+µf/C`u/Cg/C+/C˜™/C<®/C1³/CFÆ/CÍÌ/CÌÌ/CÎÌ/CÎÌ/CÍÌ/CÑÌ/Chä/Cfæ/Cgæ/Cfæ/Cfæ/Cfæ/CUæ/C7æ/CBæ/Caæ/C5İ/C%Ö/CWÚ/CZå/Cfæ/Ceæ/Cgæ/Cfæ/Cgæ/Cgæ/Chæ/C0ç/Cø/Cæş/C0C0C‚0CD	0Cp0C]0CV0Cû/C-ÿ/C0C0Cè0C®0CÖ0C%0CN0C‘0C@0Cÿ/C1ì/CQê/CÏé/Cˆæ/Cæ/C÷/CÅû/Cş/CLş/Cäş/Cô0C20C¨0C0C0Crş/Cœş/C 0Cd0Cğ0C²ÿ/C¤0C*0C¿
+0C50C0Cã!0Cå30C[60CG0CåO0Cåe0Cšf0Cq~0C¾„0C8–0C™™0Cš0Cs­0Cÿ¯0C
+¤0Cš™0Cš™0C›™0Cš™0Cê0CTr0CÁf0CY0C¢Q0C<C0CL=0C90C|30C}+0Cü0CÎ0C[0C0C0C0C®0C§(0CåG0CÑ}0CÓ¥0C"¼0C¾ã0Cfæ0Ceæ0Ceæ0Cfæ0Cfæ0Cgæ0Cgæ0Cdæ0Cfæ0Cfæ0Cºå0Cáå0CŸÚ0CÑ0CÈã0C–å0Cgæ0Cfæ0Cgæ0Cfæ0Ceæ0Ceæ0C‹î0C1C1C
+== ign wms-r geotiff
+HTTP 200 image/geotiff 640514B
+II* Ä	SƒÎ‚„æ¯‡T°‡¾±‡î¤ù@@à9#A°ZA±‡
+ÿÿÿ)##ÿÿÿ)#°‡°‡°‡°‡°‡°‡€H@F@@@G@À\%AP-YAEPSG:2154| -99999µf/C`u/Cg/C+/C˜™/C<®/C1³/CFÆ/CÍÌ/CÌÌ/CÎÌ/CÎÌ/CÍÌ/CÑÌ/Chä/Cfæ/Cgæ/Cfæ/Cfæ/Cfæ/CUæ/C7æ
+== vlaanderen wcs caps
+HTTP 200 text/xml 13312B
+<?xml version="1.0" encoding="utf-8"?>
+<wcs:Capabilities xmlns:wcs="http://www.opengis.net/wcs/2.0" xmlns:ows="http://www.opengis.net/ows/2.0" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:gmlcov="http://www.opengis.net/gmlcov/1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.0.1" xmlns:wcscrs="http://www.opengis.net/wcs/service-extension/crs/1.0" xmlns:int="http://www.opengis.net/WCS_service-extension_interpolation/1.0" xmlns:inspire_common="http://inspire.ec.europa.eu/schemas/common/1.0" xmlns:inspire_dls="http://inspire.ec.e
+== hessen wcs
+HTTP 404 image/jpeg 19840B
+ÿØÿàJFIF``ÿá,ExifMM*1
+GreenshotÿÛC
+
+
+		
+%# , #&')*)-0-(0%()(ÿÛC
+
+
+
+(((((((((((((((((((((((((((((((((((((((((((((((((((ÿÀÌÍ"ÿÄÿÄR
+!R‘Ñ1TU“”Òã2AQbq’¡"aÓ#56BSt²³Á$3E%47Cr„±Ds‚ÂáÿÄÿÄ8Q!¡1ASa‘Ñq"Ááğ234±Bbc‚ñÿÚ?é@õHó¿÷¹ùOÕ#ë?÷¸¬pÊ>©ò€Ä‡”Ô\¦¥ıŠ¤æ~6}@Ts?>¡™øÙõP-Ìülú†gãgÔ@·3ñ³êŸŸPÜÏÆÏ¨f~6}@Ts?>¡™øÙõP-Ìülú†gãgÔ@·3ñ³êŸŸPÜÏÆÏ¨f~6}@T
+geofabrik ile-de-france 301
