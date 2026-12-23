@@ -76,17 +76,26 @@ def varint(v):
 
 def read_ways(files, region, weights, starts=None):
     """Walkable ways that touch the region: {id: (node ids, lat, lon, paved, surface class)}.
-    Free car parks and railway stations in it go into `starts` ({osm ref: start dict})."""
+    Free car parks and railway stations in it go into `starts` ({osm ref: start dict}); car
+    parks in a motorway rest area, or reached only from a motorway, are left out (caraccess)."""
     import osmium
+    from .caraccess import CarAccess
     from .pbf import _is_free_parking, _is_train_station, _start
     s, w, n, e = region
     out = {}
+    pad = 0.03   # about 3 km: the roads around a car park near the region's edge
+    car = CarAccess([(s - pad, w - pad, n + pad, e + pad)]) if starts is not None else None
     inside = lambda la, lo: s <= la <= n and w <= lo <= e
     for path in files:
         fp = (osmium.FileProcessor(str(path)).with_locations()
               .with_filter(osmium.filter.KeyFilter("highway", "amenity", "railway")))
         for o in fp:
             tags = dict(o.tags)
+            if car is not None and "highway" in tags:
+                if o.is_node():
+                    car.add_node(tags, o.location.lat, o.location.lon)
+                elif o.is_way():
+                    car.add_way(tags, [(nd.ref, nd.lat, nd.lon) for nd in o.nodes if nd.location.valid()])
             if starts is not None and (_is_train_station(tags) or _is_free_parking(tags)):
                 if o.is_node() and inside(o.location.lat, o.location.lon):
                     starts[f"node/{o.id}"] = _start(tags, o.location.lat, o.location.lon, f"node/{o.id}")
@@ -117,6 +126,12 @@ def read_ways(files, region, weights, starts=None):
             kd, src = surface.kind(tags, weights)
             sclass |= (STRIP[kd] | (4 if src == "guess" else 0) | 8) << 2
             out[o.id] = (a[:, 0].astype(np.int64), lat, lon, bool(paved), sclass)
+    if car is not None and starts:
+        kept, dropped = car.filter(list(starts.values()))
+        for d in dropped:
+            del starts[d["osm"]]
+        if dropped:
+            print(f"  {len(dropped)} car parks left out: motorway rest areas or reached only from a motorway")
     return out
 
 STRIP = {"earth": 0, "gravel": 1, "paved": 2}   # the strip class in bits 3-4
