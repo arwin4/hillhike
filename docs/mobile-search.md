@@ -186,5 +186,8 @@ Loops from 12 tries per length band (5-12, 12-20, 20-30 km): Siebengebirge 6/1/1
 are mostly tarmac under the 10% rule: Ruhr valley at Essen 0, Hohensyburg 2/1/0, Malverns 3/1/0
 (of 24), Clent 0.
 
+Paris (built with terrain tiles filling Mapterhorn gaps, as the IGN WMS failed): Fontainebleau
+10/11/12, Chevreuse 4/1/1, Montmorency 2/0/0, central Paris 0.
+
 Made loops that are look-alikes (40% rule) of a published loop near the place are dropped and
 don't count toward the set (`progress.published`), as the published one is on the map already.
