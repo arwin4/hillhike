@@ -91,8 +91,13 @@ export default function App() {
   // once located or searched, bring the nearest loops into view in the panel
   // (scrolls the panel only: scrollIntoView would also scroll the page under a half-open sheet)
   useEffect(() => {
-    const box = scroller.current, head = box?.querySelector<HTMLElement>('.listhead');
-    if (here && box && head) box.scrollTo({ top: box.scrollTop + head.getBoundingClientRect().top - box.getBoundingClientRect().top - 8, behavior: 'smooth' });
+    const box = scroller.current, head = box?.querySelector<HTMLElement>('.listhead'), first = box?.querySelector<HTMLElement>('.card');
+    if (!here || !box || !head) return;
+    // the heading at the top, unless that leaves the nearest loop cut off: then just enough to show it whole
+    const r = box.getBoundingClientRect(), shown = Math.min(r.bottom, innerHeight) - r.top;
+    let top = head.getBoundingClientRect().top - r.top - 8;
+    if (first) top = Math.max(top, first.getBoundingClientRect().bottom - r.top - shown + 12);
+    box.scrollTo({ top: box.scrollTop + top, behavior: 'smooth' });
   }, [here]);
   // the same for loops being made: their heading goes to the top of the panel
   const makingNow = !!making;

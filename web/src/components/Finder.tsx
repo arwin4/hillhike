@@ -3,9 +3,9 @@ import LoopCard from './LoopCard';
 import GenIcon from './GenIcon';
 import { Hint, Warning } from './Note';
 import { RequestArea } from './Feedback';
-import { fmtAtLeast } from '../units';
-import { FAR_KM, LEN, LENS, lenLabel, type Filters, type Here, type Locating } from '../model';
+import { FAR_KM, type Filters, type Here, type Locating } from '../model';
 import type { Index, Loop, LngLat } from '../data';
+import FilterMenu from './FilterMenu';
 import './Finder.css';
 
 export default function Finder({ data, list, mode, here, locating, filters, bias, hovered, onLocate, onPlace, onSearchFocus, onFilters, onClear, onPick, onHover,
@@ -26,34 +26,27 @@ export default function Finder({ data, list, mode, here, locating, filters, bias
       <h1>Let’s find a hilly hike near you</h1>
       {/* one control for where: type a place, or tap Near me */}
       {data && <PlaceSearch areas={data.areas} loops={data.loops} bias={bias} canMake={canMake} onPick={onPlace} onFocus={onSearchFocus}>
-        <button type="button" className="near" onClick={onLocate} disabled={locating === 'asking'}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
-          {locating === 'asking' ? 'Finding…' : 'Near me'}
+        <button type="button" className="near" onClick={onLocate} disabled={locating === 'asking'} aria-label={locating === 'asking' ? 'Finding you' : 'Near me'} title="Near me">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
         </button>
       </PlaceSearch>}
-      <div className="filters">
-        <label className="sr" htmlFor="f-len">Length</label>
-        <select id="f-len" value={filters.len} onChange={e => onFilters({ ...filters, len: e.target.value as Filters['len'] })}>
-          <option value="">Length</option>
-          {/* only the lengths some loop has, so no choice leads to an empty list */}
-          {LENS.filter(k => data?.loops.some(l => l.km >= LEN[k][0] && l.km < LEN[k][1])).map(k => <option key={k} value={k}>{lenLabel(k)}</option>)}
-        </select>
-        <label className="sr" htmlFor="f-climb">Climbing</label>
-        <select id="f-climb" value={filters.climb} onChange={e => onFilters({ ...filters, climb: e.target.value as Filters['climb'] })}>
-          <option value="">Climbing</option><option value="30">{fmtAtLeast(30)}</option><option value="40">{fmtAtLeast(40)}</option>
-        </select>
-      </div>
       {locating === 'denied' && <Warning>Location is blocked for this site. Search for a place instead, or allow location in your browser settings.</Warning>}
       {locating === 'failed' && <Warning>Your location could not be found. Search for a place instead.</Warning>}
       {shared === 'busy' && <Hint live>Rebuilding the shared loop…</Hint>}
       {shared === 'gone' && <Warning>This shared loop can’t be rebuilt any more: the map data has been updated since.</Warning>}
-      {/* making new loops is its own short flow; this opens it */}
-      <button type="button" className="btn wide make" onClick={onOpenMake}>
-        <GenIcon />Generate your own hikes</button>
-      <h2 className="listhead">{head}{here && <button type="button" className="clear" onClick={onClear}>Clear</button>}</h2>
+      {/* one line over the list: what it shows, then Clear and the filters (Arwin, 23 Dec: three blocks, not five) */}
+      <div className="listhead">
+        <h2>{head}</h2>
+        {here && <button type="button" className="clear" onClick={onClear}>Clear</button>}
+        <FilterMenu data={data} filters={filters} onFilters={onFilters} />
+      </div>
       {far && <RequestArea me={here?.mine ? here.at : null} far />}
       {list.length === 0 && <Hint live>No loops match these filters.</Hint>}
-      <ol className="loops">{list.map(({ l, d }) => card(l, d))}</ol>
+      <ol className="loops">
+        {/* generating is the first card, so it is always in view (Arwin missed a button above the list) */}
+        <li><button type="button" className="gencard" onClick={onOpenMake}><GenIcon /><span>Generate your own hikes</span><span className="go" aria-hidden="true">→</span></button></li>
+        {list.map(({ l, d }) => card(l, d))}
+      </ol>
       {!far && <RequestArea me={here?.mine ? here.at : null} far={false} />}
       <p className="fine">Elevation: Environment Agency LIDAR and OS Terrain 50 (© Crown copyright) for the search; Mapterhorn for the map. Paths © OpenStreetMap contributors. Place search: Photon, OpenStreetMap data.</p>
     </>

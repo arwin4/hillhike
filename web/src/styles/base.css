@@ -22,8 +22,6 @@ h1 { margin: 0; font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.5rem); line-height: 1
 .btn[aria-pressed=true] { background: var(--ink); color: var(--surface); }
 .btn:disabled { opacity: .6; cursor: progress; }
 .btn.wide { flex: 1 1 100%; }
-.btn.make { margin: var(--s-4) 0 0; border-style: dashed; background: transparent; }
-.btn.make:hover { background: var(--surface); }
 .btn.make:disabled { opacity: .55; cursor: not-allowed; }
 
 .note { margin: 8px 0 0; padding: 10px 12px; border-radius: var(--radius-s); background: var(--clay); font-size: var(--t-small); line-height: 1.4; }
@@ -49,3 +47,5 @@ h1 { margin: 0; font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.5rem); line-height: 1
   font: inherit; font-size: var(--t-small); font-weight: 650; letter-spacing: 0; text-transform: none; color: var(--ink); cursor: pointer; }
 .clear:hover { border-color: var(--ink); }
 .listhead { min-height: 32px; margin: 10px 0 8px; font-size: var(--t-label); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }
+.listhead h2 { flex: 1; min-width: 0; margin: 0; font: inherit; }
+.listhead .clear { margin-left: auto; }
