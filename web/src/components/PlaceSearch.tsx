@@ -100,9 +100,13 @@ export default function PlaceSearch({ areas, loops, bias, canMake, onPick, onFoc
     return all.map((o, i) => [o, i] as const).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([o]) => o).slice(0, 8);
   }, [q, ours, remote, loops, canMake]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const input = useRef<HTMLInputElement>(null), picked = useRef(0);
   const pick = (o: Option) => {
     setQ(o.label);
-    (document.activeElement as HTMLElement | null)?.blur?.(); // closes the list
+    // React Aria puts focus back in the field after a tap on an option; drop it once that has
+    // happened, so the list and the phone keyboard close and the sheet can come back down
+    picked.current = Date.now();
+    setTimeout(() => input.current?.blur(), 0);
     onPick({ at: o.at, label: o.label, area: o.area, make: offer(o).kind === 'make' });
   };
 
@@ -121,7 +125,7 @@ export default function PlaceSearch({ areas, loops, bias, canMake, onPick, onFoc
         <Label className="sr">Town or city</Label>
         <div className="find" ref={pill}>
           <svg className="glass" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
-          <Input type="search" placeholder="Town or city" onFocus={() => onFocus?.()}
+          <Input ref={input} type="search" placeholder="Town or city" onFocus={() => { if (Date.now() - picked.current > 500) onFocus?.(); }}
             // Enter with nothing highlighted takes the top suggestion, as a search box would
             onKeyDownCapture={e => { if (e.key === 'Enter' && !e.currentTarget.getAttribute('aria-activedescendant') && options[0]) { e.preventDefault(); e.stopPropagation(); pick(options[0]); } }}
             autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="search" />

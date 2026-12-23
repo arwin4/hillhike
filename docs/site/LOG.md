@@ -354,3 +354,13 @@ site_check 69/80, no faults; story_check 34 stories, 0 faults.
 3. Phones: the small map in an opened loop is flatter (3:1, no room kept for a tag), so Download GPX stays
    within one short scroll with the strip added (F5 had dropped to 4).
 4. Checks: site_check 69/80, 38 stories with 0 faults.
+
+## 23 Dec 2026, round 10d: search box on phones
+
+1. The place list showed nothing for about 0.7 s after tapping the search box: React Aria keeps an overlay
+   at opacity 0 until its trigger stops moving, and the sheet was still sliding up. The list is placed by CSS,
+   so that wait is overridden; it is visible from the first frame.
+2. After picking a place the sheet stayed full: React Aria returns focus to the field after a tap on an
+   option, which reopened the list and sent the sheet back up. The field now drops focus after a pick, so
+   the keyboard and list close and the sheet comes down to half.
+3. Checks: site_check 69/80, keyboard run clean.
