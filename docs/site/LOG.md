@@ -128,3 +128,19 @@ the GPX" after the count, and the explanation in "About this map" (the map legen
 fallback landing page lost its tagline and fact chips. Kept: headlines, labels, numbers, error
 messages and the required data credits. The copy rule is in `BRIEF.md`.
 Automated 70 of 80 unchanged; pytest 19 passed; offline page opens with `file://`, no errors.
+
+## 23 Dec 2026, round 4: search and filters for many places
+
+Arwin: with more places coming, a row of city buttons won't do. The city buttons are gone.
+
+1. **Place search** beside "Use my location": a city we have jumps straight to it (no lookup);
+   anything else (a town, a postcode) goes to Photon (OpenStreetMap data, no key, CORS) only
+   when the visitor presses search, and lists the loops nearest that place. Too far from any
+   loop, the "request an area" form opens.
+2. **The list follows the map:** with no place chosen, it shows the loops whose starts are on
+   the visible part of the map (not under the panel), steepest first, or the nearest to the
+   map's centre when none are in view.
+3. **Filters:** length (under 15, 15–25, over 25 km) and climbing (30+ or 40+ m per km).
+
+Scorecard F1 now includes a place search (the geocoder is answered locally in the check).
+Automated 70 of 80; no JS errors, no axe violations, no small targets.

@@ -17,13 +17,14 @@ after every round. Items that need Arwin are marked **ask** and are skipped unti
    credits clear of their button.
 5. Round 3b (23 Dec): the logo redrawn in Anybody (wide, then squashed); the whole sheet drags,
    not just the tab.
+6. Round 4 (23 Dec): place search (Photon) beside "Use my location" instead of a button per
+   city; the list follows the visible map; length and climbing filters.
 
 ## Next rounds
 
-1. Many cities (Arwin, 23 Dec: more flat cities are coming from another thread): the home page
-   must hold up with several cities and hundreds of loops. Cluster the starts at low zoom, a
-   compact city picker instead of one button per city, lazy previews in a long list, and a
-   split index if it grows past about 200 KB.
+1. Many cities, the rest: cluster the starts at low zoom, lazy card previews in a long list, a
+   split index past about 200 KB, and a "Find loops from here" action once the phone-search
+   module (web/src/search/, the "Generate loops anywhere on the phone" thread) is on main.
 2. Miles and feet for US loops, before New York goes live (Arwin, 23 Dec: beyond Europe; New
    York is planned after Paris). Per area in the data (`units`), with a switch for visitors.
 3. Where the climbs are (M4, M5, M6): colour the profile by gradient, mark the steep stretches

@@ -68,10 +68,26 @@ h1 { margin: 0; font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.5rem); line-height: 1
 .btn.primary { background: var(--sun); }
 .btn.primary:hover { background: var(--sun-deep); }
 .btn[aria-pressed=true] { background: var(--ink); color: var(--surface); }
-.btn[aria-pressed=true] .count { background: var(--sun); color: var(--ink); }
 .btn:disabled { opacity: .6; cursor: progress; }
 .btn.wide { flex: 1 1 100%; }
-.count { min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px; background: var(--subtle); font-size: 13px; line-height: 24px; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* place search: one pill with the search button inside, suggestions of places we have as chips */
+.find { position: relative; flex: 1 1 220px; display: flex; min-height: 48px; border: 1.5px solid var(--ink); border-radius: var(--pill); background: var(--surface); }
+.find:focus-within { box-shadow: 3px 3px 0 var(--ink); }
+.find input { flex: 1; min-width: 0; padding: 0 4px 0 18px; border: 0; background: none; font: inherit; font-size: 16px; color: var(--ink); outline: none; }
+.find input::placeholder { color: var(--mute); }
+.find input::-webkit-search-cancel-button { display: none; }
+.find .go { flex: none; width: 48px; min-height: 44px; border: 0; border-radius: var(--pill); background: none; cursor: pointer; display: grid; place-items: center; }
+.sugg { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+.chip, .clear { min-height: 44px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: var(--pill); background: var(--surface); font-weight: 650; cursor: pointer; }
+.chip:hover, .clear:hover { border-color: var(--ink); }
+.filters { display: flex; gap: 8px; margin: 12px 0 0; }
+.filters select { flex: 1; min-width: 0; min-height: 44px; padding: 0 34px 0 14px; border: 1.5px solid var(--line); border-radius: var(--pill);
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%231E2B22' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center;
+  font: inherit; font-size: 15px; font-weight: 600; color: var(--ink); appearance: none; cursor: pointer; }
+.filters select:hover { border-color: var(--ink); }
+.listhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.clear { min-height: 44px; margin: -10px 0; font-size: 13px; letter-spacing: 0; text-transform: none; color: var(--ink); }
 
 .note { margin: 8px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--clay); font-size: 14px; line-height: 1.4; }
 .listhead { margin: 22px 0 10px; font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }

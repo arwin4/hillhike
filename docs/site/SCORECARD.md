@@ -25,7 +25,7 @@ conveys the hike. Versions 1 and 2 are in the git history.
 
 | Id | What | Points | How |
 |---|---|---|---|
-| F1 | "Use my location" on screen; nearest loops listed (phone 4, desktop 1) | 5 | script |
+| F1 | "Use my location" on screen with nearest loops listed (phone 2, desktop 1); a place search lists the loops nearest that place (2) | 5 | script |
 | F2 | After locating, the first card is wholly on screen on a phone | 5 | script |
 | F3 | An opened loop is in the URL (2) and a reload opens the same loop (3) | 5 | script |
 | F4 | Old links land on the loop (`/london/#loop-3`, 3) and the area (`/london/`, 2) | 5 | script |
