@@ -389,3 +389,7 @@ Checks: site_check 69/80, 40 stories with 0 faults, generate run clean.
    put Arwin back in the search box; outside the covered areas the step now says so and offers the areas
    ("Around London", "Around Arnhem") and a place search, then carries on to length and steepness.
 4. Checks: site_check 69/80, 39 stories with 0 faults, keyboard run clean, pytest 29 passed.
+
+## 23 Dec 2026, round 10g: generate icon direction
+
+1. Arwin: the generating icon went "the wrong way round". It drew clockwise; it's now mirrored so the dotted half draws in anticlockwise, from the top down the left side to the start dot.
