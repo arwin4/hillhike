@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import PlaceSearch, { type Place } from './PlaceSearch';
 import LoopCard from './LoopCard';
 import GenIcon from './GenIcon';
@@ -9,13 +10,14 @@ import FilterMenu from './FilterMenu';
 import './Finder.css';
 
 export default function Finder({ data, list, mode, here, locating, filters, bias, hovered, onLocate, onPlace, onSearchFocus, onFilters, onClear, onPick, onHover,
-  onOpenMake, shared, canMake }: {
+  onOpenMake, gen, hasHikes, askWhere, onAskWhere, shared, canMake }: {
   data: Index | null; list: { l: Loop; d: number | null }[]; mode: 'near' | 'view' | 'centre' | 'all'; here: Here | null;
   locating: Locating; filters: Filters; bias: LngLat | null; hovered: string | null;
   onLocate: () => void; onPlace: (p: Place) => void; onSearchFocus: () => void; onFilters: (f: Filters) => void; onClear: () => void;
   onPick: (id: string) => void; onHover: (id: string | null) => void;
-  onOpenMake: () => void; shared: 'idle' | 'busy' | 'gone'; canMake?: (at: LngLat) => boolean;
+  onOpenMake: () => void; gen: string | null; hasHikes: boolean; askWhere: boolean; onAskWhere: () => void; shared: 'idle' | 'busy' | 'gone'; canMake?: (at: LngLat) => boolean;
 }) {
+  const genLine = <li><button type="button" className="genline" onClick={gen ? onOpenMake : onAskWhere}><GenIcon />Generate your own hikes{gen ? ` ${gen}` : ''}</button></li>;
   const card = (l: Loop, d: number | null) => <LoopCard key={l.id} l={l} d={d} relief={l.relief ? data?.reliefs[l.relief] : undefined} hot={hovered === l.id} onPick={onPick} onHover={onHover} />;
   // more than about an hour's drive to the nearest loop: offer to ask for the area up front
   const far = !!here && (list[0]?.d ?? Infinity) > FAR_KM;
@@ -34,6 +36,7 @@ export default function Finder({ data, list, mode, here, locating, filters, bias
       {locating === 'failed' && <Warning>Your location could not be found. Search for a place instead.</Warning>}
       {shared === 'busy' && <Hint live>Rebuilding the shared loop…</Hint>}
       {shared === 'gone' && <Warning>This shared loop can’t be rebuilt any more: the map data has been updated since.</Warning>}
+      {askWhere && <Hint live>Pick a place to generate hikes around it.</Hint>}
       {/* one line over the list: what it shows, then Clear and the filters (Arwin, 23 Dec: three blocks, not five) */}
       <div className="listhead">
         <h2>{head}</h2>
@@ -42,10 +45,15 @@ export default function Finder({ data, list, mode, here, locating, filters, bias
       </div>
       {far && <RequestArea me={here?.mine ? here.at : null} far />}
       {list.length === 0 && <Hint live>No loops match these filters.</Hint>}
+      {/* "Generate your own hikes" (Arwin, 23 Dec, on trial): where the visible area has hikes they come
+          first and generating is an extra option after the third; where it has none but generating works
+          there, it is the first card. Where generating doesn't work, the option asks for a place first. */}
       <ol className="loops">
-        {/* generating is the first card, so it is always in view (Arwin missed a button above the list) */}
-        <li><button type="button" className="gencard" onClick={onOpenMake}><GenIcon /><span>Generate your own hikes</span><span className="go" aria-hidden="true">→</span></button></li>
-        {list.map(({ l, d }) => card(l, d))}
+        {gen && !hasHikes && <li><button type="button" className="gencard" onClick={onOpenMake}><GenIcon /><span>Generate your own hikes {gen}</span><span className="go" aria-hidden="true">→</span></button></li>}
+        {list.map(({ l, d }, i) => <Fragment key={l.id}>{card(l, d)}
+          {(!gen || hasHikes) && i === Math.min(2, list.length - 1) && genLine}
+        </Fragment>)}
+        {(!gen || hasHikes) && list.length === 0 && genLine}
       </ol>
       {!far && <RequestArea me={here?.mine ? here.at : null} far={false} />}
       <p className="fine">Elevation: Environment Agency LIDAR and OS Terrain 50 (© Crown copyright) for the search; Mapterhorn for the map. Paths © OpenStreetMap contributors. Place search: Photon, OpenStreetMap data.</p>

@@ -14,3 +14,7 @@
 .gencard:active { translate: 0 0; box-shadow: none; }
 .gencard span:first-of-type { flex: 1; }
 .gencard .go { font-size: 1.2em; }
+/* zoomed out: generating as a quiet line in the list, not a card */
+.genline { display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--target); padding: 0 6px; border: 0; background: none;
+  font: inherit; font-size: var(--t-ui); font-weight: 700; color: var(--ink); text-align: left; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; cursor: pointer; }
+.genline:hover { text-decoration-color: var(--ink); }

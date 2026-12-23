@@ -242,12 +242,41 @@ export default function App() {
     }, e => setLocating(e.code === e.PERMISSION_DENIED ? 'denied' : 'failed'), { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
   };
 
+  const openMake = () => { setSpec(specFrom(filters)); setFlow('make'); scroller.current?.scrollTo({ top: 0 }); };
   const pickPlace = (p: Place) => {
     if (isSheet()) setSheet('half'); // show the map and the nearest loops together
-    if (p.area) { setHere(null); select(null); setFocus({ bounds: p.area.bounds, key: Date.now() }); return; }
+    // asked for a place to generate around: go straight to the step where it can be done there
+    const wanted = askWhere && coverReady && covers(p.at[1], p.at[0]);
+    setAskWhere(false);
+    if (p.area && !wanted) { setHere(null); select(null); setFocus({ bounds: p.area.bounds, key: Date.now() }); return; }
     goTo({ at: p.at, label: p.label, mine: false });
     // nothing near it yet, but loops can be made there: go straight to making them
-    if (p.make) { setSpec(specFrom(filters)); setFlow('make'); scroller.current?.scrollTo({ top: 0 }); }
+    if (p.make || wanted) openMake();
+  };
+
+  // "Generate your own hikes" placement (Arwin, 23 Dec, on trial: keep this block easy to revert).
+  // It names the place when the map is on an area where generating works (searched, located, or
+  // zoomed in by hand); see Finder for where it goes in the list.
+  const GEN_ZOOM = 10;
+  const [askWhere, setAskWhere] = useState(false);
+  const [centreName, setCentreName] = useState<string | null>(null);
+  const centre: LngLat | null = view ? [(view[0] + view[2]) / 2, (view[1] + view[3]) / 2] : null;
+  const genAt = here?.at ?? (zoom >= GEN_ZOOM ? centre : null);
+  const genOk = !!genAt && coverReady && covers(genAt[1], genAt[0]);
+  useEffect(() => {
+    setCentreName(null);
+    if (here || !genOk || !centre) return;
+    const ctl = new AbortController(), t = setTimeout(() => placeNear(centre, ctl.signal).then(setCentreName, () => {}), 700);
+    return () => { clearTimeout(t); ctl.abort(); };
+  }, [here, genOk, centre?.[0], centre?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
+  // does the visible area already have hikes? Then those come first (Arwin: they're vetted)
+  const hasHikes = mode === 'view' || mode === 'all' || (mode === 'near' && (list[0]?.d ?? Infinity) <= 30);
+  const gen = !genOk ? null : here ? (here.mine ? 'near you' : `around ${here.label}`) : centreName ? `around ${centreName}` : 'around here';
+  const askForPlace = () => {
+    setAskWhere(true);
+    if (isSheet()) setSheet('full');
+    scroller.current?.scrollTo({ top: 0 });
+    document.querySelector<HTMLInputElement>('.find input')?.focus();
   };
 
   if (error) return <main className="fatal"><h1>Too Flat</h1><p>The loops could not be loaded. Try again in a minute.</p></main>;
@@ -286,8 +315,8 @@ export default function App() {
                   setHere(null); if (isSheet()) setSheet('half'); setFocus({ bounds: box, key: Date.now() });
                 } : undefined} />
             : <Finder data={data} list={list} mode={mode} here={here} locating={locating} filters={filters} bias={view ? [(view[0] + view[2]) / 2, (view[1] + view[3]) / 2] : null}
-                hovered={hovered} onLocate={locate} onPlace={pickPlace} onSearchFocus={() => { if (isSheet()) setSheet('full'); }} onFilters={setFilters} onClear={() => { stopMaking(); setHere(null); }}
-                onOpenMake={() => { setSpec(specFrom(filters)); setFlow('make'); scroller.current?.scrollTo({ top: 0 }); }} shared={shared}
+                hovered={hovered} onLocate={locate} onPlace={pickPlace} onSearchFocus={() => { if (isSheet()) setSheet('full'); }} onFilters={setFilters} onClear={() => { stopMaking(); setHere(null); setAskWhere(false); }}
+                onOpenMake={openMake} gen={gen} hasHikes={hasHikes} askWhere={askWhere} onAskWhere={askForPlace} shared={shared}
                 canMake={coverReady ? at => covers(at[1], at[0]) : undefined}
                 onPick={select} onHover={setHovered} />}
         </div>

@@ -364,3 +364,15 @@ site_check 69/80, no faults; story_check 34 stories, 0 faults.
    option, which reopened the list and sent the sheet back up. The field now drops focus after a pick, so
    the keyboard and list close and the sheet comes down to half.
 3. Checks: site_check 69/80, keyboard run clean.
+
+## 23 Dec 2026, round 10e: where "Generate your own hikes" sits (on trial, revert this PR alone)
+
+Arwin: landing with a big generate button under the search box makes the first choice confusing, and
+where hikes already exist people should see those first (they are vetted). Now:
+1. Visible area has hikes (landing, a searched or located place with hikes within 30 km, hikes in view):
+   hikes first, then a quiet "Generate your own hikes" line after the third (after the last if fewer).
+2. No hikes in view but generating works there (searched, located, or zoomed in to 10+ by hand): it is the
+   first card and names the place ("around Westhumble", via a Photon reverse lookup; "near you").
+3. Generating doesn't work in the visible area: the line asks for a place first (focuses the search, with a
+   hint); picking a place where it works opens the generate step.
+Checks: site_check 69/80, 40 stories with 0 faults, generate run clean.

@@ -8,12 +8,14 @@ const meta = {
   title: 'Screens/Finder', component: Finder,
   args: { data, list: loops.map(l => ({ l, d: null })), mode: 'all', here: null, locating: 'idle', filters: { len: '', climb: '' }, bias: null,
     hovered: null, onLocate: noop, onPlace: noop, onSearchFocus: noop, onFilters: noop, onClear: noop, onPick: noop, onHover: noop,
-    onOpenMake: noop, shared: 'idle' },
+    onOpenMake: noop, gen: null, hasHikes: true, askWhere: false, onAskWhere: noop, shared: 'idle' },
 } satisfies Meta<typeof Finder>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Home: Story = {};
-export const NearAPlace: Story = { args: { mode: 'near', here: { at: [-0.333, 51.232], label: 'Dorking', mine: false }, list: loops.map((l, i) => ({ l, d: 3 + i * 4 })) } };
+export const NearAPlace: Story = { args: { mode: 'near', here: { at: [-0.333, 51.232], label: 'Dorking', mine: false }, gen: 'around Dorking', list: loops.map((l, i) => ({ l, d: 3 + i * 4 })) } };
 export const LocationBlocked: Story = { args: { locating: 'denied' } };
 export const NoMatches: Story = { args: { list: [] } };
+export const AskingWhere: Story = { args: { askWhere: true } };
+export const NoHikesHere: Story = { args: { mode: 'centre', hasHikes: false, gen: 'around Westhumble', here: null } };
