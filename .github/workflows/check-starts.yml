@@ -5,12 +5,15 @@ name: Check car park starts
 on:
   push:
     branches: ["claude/**"]
-    paths: [".github/workflows/check-starts.yml", "scripts/check_starts.py"]
+    paths: [".github/workflows/check-starts.yml"]
   workflow_dispatch:
     inputs:
       cities:
         description: 'JSON list of cities (profile names; arnhem = config.yaml)'
-        default: '["london","birmingham","randstad","cologne","ruhr","paris","newyork","washington","boston","philadelphia","brussels","montreal"]'
+        default: '["montreal","london","birmingham","randstad","cologne","ruhr","paris","newyork","washington","boston","philadelphia","brussels","montreal"]'
+
+permissions:
+  contents: write
 
 jobs:
   check:
@@ -38,6 +41,10 @@ jobs:
           restore-keys: |
             osm-${{ matrix.city }}-${{ hashFiles(steps.prof.outputs.file) }}-
       - name: Check
+        env:
+          HILLHIKE_OSM_MIRROR: ${{ github.repository }}   # this week's shared copy of the extracts
+          HILLHIKE_OSM_MIRROR_UPLOAD: "1"
+          GH_TOKEN: ${{ github.token }}
         run: |
           python -m pip install -q -r requirements.txt
           python -m hillhike fetch --config ${{ steps.prof.outputs.file }}

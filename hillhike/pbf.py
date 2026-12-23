@@ -5,6 +5,7 @@ shape as Overpass output so the rest of the pipeline does not care where the
 data came from.
 """
 import json
+import os
 from pathlib import Path
 
 import osmium
@@ -27,12 +28,63 @@ def _ipv4_only():
     uc.allowed_gai_family = lambda: socket.AF_INET
 
 
+def mirror_tag(day=None):
+    """This week's copy of the extracts: one GitHub release per ISO week."""
+    import datetime
+    y, w, _ = (day or datetime.date.today()).isocalendar()
+    return f"osm-{y}w{w:02d}"
+
+
+def _from_mirror(name, dest):
+    # Cloud builds share one copy of each extract per week (a release on HILLHIKE_OSM_MIRROR,
+    # "owner/repo"), so Geofabrik serves each file once, not once per job
+    repo = os.environ.get("HILLHIKE_OSM_MIRROR")
+    if not repo:
+        return False
+    url = f"https://github.com/{repo}/releases/download/{mirror_tag()}/{name}"
+    try:
+        with requests.get(url, stream=True, timeout=60) as r:
+            if r.status_code != 200:
+                return False
+            tmp = dest.with_suffix(".mirror")
+            with open(tmp, "wb") as f:
+                for chunk in r.iter_content(1 << 20):
+                    f.write(chunk)
+        tmp.rename(dest)
+        print(f"  {name} from this week's mirror")
+        return True
+    except requests.RequestException:
+        return False
+
+
+def _to_mirror(path, name):
+    repo = os.environ.get("HILLHIKE_OSM_MIRROR")
+    if not repo or not os.environ.get("HILLHIKE_OSM_MIRROR_UPLOAD"):
+        return
+    import shutil
+    import subprocess
+    tag = mirror_tag()
+    up = path.with_name(name)
+    if up != path:
+        shutil.copyfile(path, up)
+    subprocess.run(["gh", "release", "create", tag, "-R", repo, "--title", f"OSM extracts {tag}",
+                    "--notes", "Geofabrik extracts shared by the cloud builds this week.",
+                    "--prerelease"], capture_output=True)
+    r = subprocess.run(["gh", "release", "upload", tag, str(up), "-R", repo], capture_output=True)
+    print(f"  {name} {'added to' if r.returncode == 0 else 'not added to'} the mirror")
+    if up != path:
+        up.unlink()
+
+
 def download(region_path, cache_dir):
     """region_path like 'europe/netherlands/gelderland'. Returns local file path."""
-    dest = Path(cache_dir) / "pbf" / (region_path.replace("/", "_") + "-latest.osm.pbf")
+    name = region_path.replace("/", "_") + "-latest.osm.pbf"
+    dest = Path(cache_dir) / "pbf" / name
     if dest.exists():
         return dest
     dest.parent.mkdir(parents=True, exist_ok=True)
+    if _from_mirror(name, dest):
+        return dest
     _ipv4_only()
     url = f"{GEOFABRIK}{region_path}-latest.osm.pbf"
     tmp = dest.with_suffix(".part")
@@ -47,6 +99,7 @@ def download(region_path, cache_dir):
             for chunk in r.iter_content(1 << 20):
                 f.write(chunk)
     tmp.rename(dest)
+    _to_mirror(dest, name)
     return dest
 
 

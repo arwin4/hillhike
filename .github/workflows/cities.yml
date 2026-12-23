@@ -81,6 +81,10 @@ jobs:
             osm-${{ matrix.city }}-${{ hashFiles(steps.prof.outputs.file) }}-
 
       - name: Download OpenStreetMap extracts (once per city, so Geofabrik isn't hit by every job)
+        env:
+          HILLHIKE_OSM_MIRROR: ${{ github.repository }}   # this week's shared copy of the extracts
+          HILLHIKE_OSM_MIRROR_UPLOAD: "1"
+          GH_TOKEN: ${{ github.token }}
         run: |
           python -m pip install -q -r requirements.txt
           find data -name "*.osm.pbf" -mtime +6 -delete 2>/dev/null || true
