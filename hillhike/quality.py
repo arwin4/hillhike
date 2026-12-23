@@ -41,9 +41,10 @@ NATURE = {10: 1.0, 20: 1.0, 30: 0.6, 40: 0.3, 50: 0.0, 60: 0.8, 70: 0.8, 80: 1.0
 OPEN_NATURE = (20, 60, 90, 100)   # heath, sand, wetland, moss: what breaks up woods
 
 # Weights of the parts in a 0-100 score.
-# Views count only up to a tenth of the loop and weigh 15: they follow hills (rho 0.6-0.7 with
-# climbing per km at full weight), and an easy loop must be able to win (rho 0.2 like this).
-WEIGHTS = {"nature": 30, "views": 15, "quiet": 20, "surface": 10, "once": 10, "winding": 10,
+# Views follow hills (rho 0.6-0.7 with climbing per km when they weigh 25 and count up to 40%
+# of the loop). A moderate lean is wanted but an easy loop must be able to win: counted up to
+# 30% and weighing 20, rho is about 0.4 (Arnhem and London).
+WEIGHTS = {"nature": 30, "views": 20, "quiet": 15, "surface": 10, "once": 10, "winding": 10,
            "extras": 5}
 EXTRAS_CAP = 2
 # a kind counts once (ten unnamed viewpoints are still "a viewpoint"); minor finds a third each
@@ -245,8 +246,8 @@ def assess(route, wc, wc_geo, dsm, dsm_geo, extras_pts=None, metrics=None):
     parts = {
         "nature": 0.8 * nature + 0.2 * float(water.mean() > 0.05),
         # a loop with a long view on a third of its points is as good as it gets
-        # a tenth of the loop with the land falling away is full marks
-        "views": min(1.0, km_view / max(km, 0.1) / 0.10),
+        # 30% of the loop with the land falling away is full marks
+        "views": min(1.0, km_view / max(km, 0.1) / 0.30),
         "quiet": 1 - float(built.mean()),
         # 15% paved scores 0 (the list's cap is 10%)
         "surface": max(0.0, 1 - route["paved_frac"] / 0.15),
@@ -266,3 +267,22 @@ def assess(route, wc, wc_geo, dsm, dsm_geo, extras_pts=None, metrics=None):
         "doubled_km": doubled, "paved": route["paved_frac"], "extras": names,
     }
     return parts, facts
+
+
+def reasons(parts, facts, mean_parts, n=2):
+    """Up to n short labels (about 20 characters) for the parts where this loop beats the
+    area's average the most, weighted as in the score."""
+    km = max(facts["km"], 0.1)
+    label = {
+        "nature": f'{round(100 * (1 - facts["farmland"] - facts["built"]))}% woods & heath',
+        "views": f'Views on {round(100 * facts["km_with_view"] / km)}%',  # no units: miles in the US
+        "quiet": "Away from villages",
+        "surface": "No tarmac" if facts["paved"] < 0.005 else f'{round(100 * facts["paved"])}% tarmac',
+        "once": "No doubling back",
+        "winding": "No long straights" if facts["straight_share"] < 0.03 else "Few straights",
+        "extras": (facts["extras"][0].split(":")[0].capitalize() if facts["extras"] else ""),
+    }
+    gain = {k: WEIGHTS[k] * (parts[k] - mean_parts[k]) for k in WEIGHTS
+            if parts.get(k) is not None and mean_parts.get(k) is not None and label[k]}
+    best = sorted((k for k in gain if gain[k] > 0), key=lambda k: -gain[k])[:n]
+    return [label[k] for k in best]

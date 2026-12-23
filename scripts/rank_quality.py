@@ -1,6 +1,10 @@
 """Trial quality ranking for one site's loops (see hillhike/quality.py).
 
-  python scripts/rank_quality.py site/arnhem-src/routes.js extras.json out.json
+  python scripts/rank_quality.py site/arnhem-src/routes.js extras.json out.json [areas,without,extras]
+
+Also writes site/<area>-src/quality.json (score and two short reasons per loop), which
+scripts/export_web_data.py adds to the loops as "q" and "qwhy". Pass "-" for extras.json
+when no OpenStreetMap extract is at hand: the extras part is then left out.
 
 extras.json: OSM extras as {"lat": [...], "lon": [...], "kind": [...], "name": [...]}.
 """
@@ -47,6 +51,12 @@ def main(routes_js, extras_json, out_json, no_extras="", config="config.yaml"):
         print(f'{i+1:2d} {r["area"][:22]:22s} {r["km"]:5.1f} km  {quality.score(parts):5.1f}  '
               + " ".join(f"{k[:3]}={v if v is None else round(v, 2)}" for k, v in parts.items()), flush=True)
     Path(out_json).write_text(json.dumps(out, indent=1))
+    # compact copy next to routes.js for scripts/export_web_data.py
+    mean = {k: np.mean([o["parts"][k] for o in out if o["parts"][k] is not None] or [np.nan])
+            for k in quality.WEIGHTS}
+    compact = [{"n": o["i"], "q": round(o["score"], 1),
+                "why": quality.reasons(o["parts"], o["facts"], mean)} for o in out]
+    (Path(routes_js).parent / "quality.json").write_text(json.dumps(compact, indent=0))
 
 
 if __name__ == "__main__":
