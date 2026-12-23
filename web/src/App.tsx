@@ -7,7 +7,7 @@ import { fmtAway, fmtDist, fmtRate, fmtUp, roundDist, fmtAtLeast, setUnits, useU
 import PlaceSearch, { type Place } from './PlaceSearch';
 import StartIcon from './StartIcon';
 import { ReportLoop, RequestArea } from './Feedback';
-import { coverageReady, covers, findLoops, loopFromRecipe, recipeFromParam, recipeToParam, toGpx, type FoundLoop, type Progress } from './search';
+import { SETS, coverageReady, covers, findLoops, loopFromRecipe, recipeFromParam, recipeToParam, toGpx, type FoundLoop, type Progress } from './search';
 import { distanceKm, isSheet, loadIndex, loadLoop, type Index, type Loop, type LoopDetail, type LngLat } from './data';
 
 type Locating = 'idle' | 'asking' | 'denied' | 'failed';
@@ -59,6 +59,14 @@ export default function App() {
   const [coverReady, setCoverReady] = useState(false);
   const makeAbort = useRef<AbortController | null>(null);
   useEffect(() => { coverageReady.then(() => setCoverReady(true)); }, []);
+  // the outer box of the areas where new loops can be made, for "Show where"
+  const [coverBox, setCoverBox] = useState<[LngLat, LngLat] | null>(null);
+  useEffect(() => {
+    Promise.all(SETS.map(n => fetch(`/tiles/${n}/index.json`).then(r => (r.ok ? r.json() : null), () => null))).then(all => {
+      const rs = all.filter(Boolean).map(j => j.region as number[]); // [s, w, n, e]
+      if (rs.length) setCoverBox([[Math.min(...rs.map(r => r[1])), Math.min(...rs.map(r => r[0]))], [Math.max(...rs.map(r => r[3])), Math.max(...rs.map(r => r[2]))]]);
+    });
+  }, []);
   const panelRef = useRef<HTMLElement>(null);
   useSheetTouch(panelRef, sheet, setSheet);
   const scroller = useRef<HTMLDivElement>(null);
@@ -141,8 +149,12 @@ export default function App() {
     return { list: [...matching].sort((a, b) => b.gain_per_km - a.gain_per_km).map(l => ({ l, d: null })), mode: 'all' as const };
   }, [matching, here, view]);
 
+  // new loops start from the picked place or your location, else from the middle of the visible map
+  const origin: Here | null = here ?? (view ? { at: [(view[0] + view[2]) / 2, (view[1] + view[3]) / 2], label: 'the map’s centre', mine: false } : null);
+  const makeState = !coverReady || !origin ? 'wait' : covers(origin.at[1], origin.at[0]) ? 'ok' : 'outside';
   const make = () => {
-    if (!here) return;
+    if (!origin || makeState !== 'ok') return;
+    const here = origin; // fixed for this run, even if the map moves
     makeAbort.current?.abort();
     const ctl = new AbortController(), from = here.mine ? 'you' : here.label, [minKm, maxKm] = MAKE[filters.len];
     makeAbort.current = ctl;
@@ -151,7 +163,7 @@ export default function App() {
     let n = 0;
     findLoops({ lat: here.at[1], lon: here.at[0], minKm, maxKm }, l => {
       n++;
-      const name = here.mine ? `New loop ${n} near you` : `New loop ${n} near ${here.label}`;
+      const name = here.mine ? `New loop ${n} near you` : here.label.startsWith('the map') ? `New loop ${n}` : `New loop ${n} near ${here.label}`;
       setFound(f => [...f, { ...l, id: `r-${recipeToParam(l.recipe)}`, region: name, ...startOf(l) }]);
     }, ctl.signal, p => { if (!ctl.signal.aborted) setMaking({ ...p, from }); }).catch(() => { if (!ctl.signal.aborted) setMaking(m => m && { ...m, done: true }); });
   };
@@ -196,10 +208,10 @@ export default function App() {
         <Grip sheet={sheet} onChange={setSheet} />
         <div className="scroll" ref={scroller}>
           {selected
-            ? <Detail loop={selected} detail={detail} away={here ? distanceKm(here.at, selected.start) : null} onBack={() => select(null)} />
+            ? <Detail loop={selected} detail={detail} away={here ? distanceKm(here.at, selected.start) : null} reliefs={data?.reliefs} onBack={() => select(null)} />
             : <Finder data={data} list={list} mode={mode} here={here} locating={locating} filters={filters} bias={view ? [(view[0] + view[2]) / 2, (view[1] + view[3]) / 2] : null}
                 hovered={hovered} onLocate={locate} onPlace={pickPlace} onSearchFocus={() => { if (isSheet()) setSheet('full'); }} onFilters={setFilters} onClear={() => { stopMaking(); setHere(null); }}
-                canMake={coverReady && !!here && covers(here.at[1], here.at[0])} making={making} found={found} onMake={make} onStopMaking={stopMaking} shared={shared}
+                makeState={makeState} origin={origin} onShowWhere={coverBox ? () => { setHere(null); if (isSheet()) setSheet('half'); setFocus({ bounds: coverBox, key: Date.now() }); } : undefined} making={making} found={found} onMake={make} onStopMaking={stopMaking} shared={shared}
                 onPick={select} onHover={setHovered} />}
         </div>
       </section>
@@ -208,12 +220,12 @@ export default function App() {
 }
 
 function Finder({ data, list, mode, here, locating, filters, bias, hovered, onLocate, onPlace, onSearchFocus, onFilters, onClear, onPick, onHover,
-  canMake, making, found, onMake, onStopMaking, shared }: {
+  makeState, origin, onShowWhere, making, found, onMake, onStopMaking, shared }: {
   data: Index | null; list: { l: Loop; d: number | null }[]; mode: 'near' | 'view' | 'centre' | 'all'; here: Here | null;
   locating: Locating; filters: Filters; bias: LngLat | null; hovered: string | null;
   onLocate: () => void; onPlace: (p: Place) => void; onSearchFocus: () => void; onFilters: (f: Filters) => void; onClear: () => void;
   onPick: (id: string) => void; onHover: (id: string | null) => void;
-  canMake: boolean; making: (Progress & { from: string }) | null; found: FoundLoop[]; onMake: () => void; onStopMaking: () => void; shared: 'idle' | 'busy' | 'gone';
+  makeState: 'wait' | 'ok' | 'outside'; origin: Here | null; onShowWhere?: () => void; making: (Progress & { from: string }) | null; found: FoundLoop[]; onMake: () => void; onStopMaking: () => void; shared: 'idle' | 'busy' | 'gone';
 }) {
   const card = (l: Loop, d: number | null) => (
     <li key={l.id}>
@@ -262,14 +274,19 @@ function Finder({ data, list, mode, here, locating, filters, bias, hovered, onLo
       {locating === 'failed' && <p className="note" role="status">Your location could not be found. Search for a place instead.</p>}
       {shared === 'busy' && <p className="note" role="status">Rebuilding the shared loop…</p>}
       {shared === 'gone' && <p className="note" role="status">This shared loop can’t be rebuilt any more: the map data has been updated since.</p>}
-      {canMake && !making && <button type="button" className="btn wide make" onClick={onMake}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-        New loops from {here?.mine ? 'here' : here?.label}</button>}
+      {/* make new loops on this device: always shown, so it can be found; it works inside the shaded area on the map */}
+      {makeState !== 'wait' && !making && <>
+        <button type="button" className="btn wide make" onClick={onMake} disabled={makeState !== 'ok'} aria-describedby={makeState === 'outside' ? 'make-where' : undefined}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          New loops from {origin?.mine ? 'here' : origin?.label}</button>
+        {makeState === 'outside' && <p className="note small where" id="make-where">Not here yet: only inside the shaded area.
+          {onShowWhere && <button type="button" className="linkish" onClick={onShowWhere}>Show where</button>}</p>}
+      </>}
       {making && <>
         <h2 className="listhead making">{making.done ? `New from ${making.from === 'you' ? 'here' : making.from}` : `Making loops… ${making.found} so far`}
           <button type="button" className="clear" onClick={onStopMaking}>{making.done ? 'Clear' : 'Stop'}</button></h2>
         {making.done && !made?.length && <p className="note" role="status">{why}</p>}
-        {!!made?.length && <ol className="loops">{made.map(l => card(l, here ? distanceKm(here.at, l.start) : null))}</ol>}
+        {!!made?.length && <ol className="loops">{made.map(l => card(l, null))}</ol>}
       </>}
       <h2 className="listhead">{head}{here && <button type="button" className="clear" onClick={onClear}>Clear</button>}</h2>
       {far && <RequestArea me={here?.mine ? here.at : null} far />}
@@ -291,7 +308,7 @@ function UnitToggle() {
   );
 }
 
-function Detail({ loop, detail, away, onBack }: { loop: Loop; detail: LoopDetail | null; away: number | null; onBack: () => void }) {
+function Detail({ loop, detail, away, reliefs, onBack }: { loop: Loop; detail: LoopDetail | null; away: number | null; reliefs?: Index['reliefs']; onBack: () => void }) {
   const [copied, setCopied] = useState(false);
   // a loop made on this device has no file on the server: build it here
   const gpx = useMemo(() => 'ele' in loop ? URL.createObjectURL(new Blob([toGpx(loop as FoundLoop)], { type: 'application/gpx+xml' }))
@@ -322,6 +339,8 @@ function Detail({ loop, detail, away, onBack }: { loop: Loop; detail: LoopDetail
         <a className="btn" href={`https://www.google.com/maps/dir/?api=1&destination=${loop.start[1]},${loop.start[0]}`} target="_blank" rel="noopener">Directions to start</a>
         <button type="button" className="btn" onClick={share}>{copied ? 'Link copied' : 'Share'}</button>
       </div>
+      {/* the small map stays in the panel: it shows the whole loop at a glance beside the big map */}
+      <div className="pvbox detail-pv"><Preview loop={loop} relief={loop.relief ? reliefs?.[loop.relief] : undefined} wide={560} /></div>
       {detail ? <Profile ele={detail.ele} km={loop.km} /> : <div className="profile placeholder" aria-hidden="true" />}
       <ReportLoop key={loop.id} loopId={loop.id} />
     </article>
