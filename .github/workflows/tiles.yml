@@ -1,7 +1,8 @@
 # Builds the network tiles for the search on the phone (hillhike/tiles.py) and commits them
 # to site/tiles/<name>/ on the branch it ran on, where the site build serves them.
-# Runs only from the "Run workflow" button (Actions minutes are limited). About 30-60 minutes
-# for the London region (13 county extracts, terrain tiles for 16,000 km2).
+# Runs only from the "Run workflow" button. About 30-60 minutes for a city region (a few
+# Geofabrik extracts, Mapterhorn elevation for 10,000-20,000 km2). Profiles: london.yaml,
+# config.yaml (Arnhem, built in the sandbox from uploaded extracts) and tiles-*.yaml.
 name: Build network tiles
 
 on:
@@ -25,15 +26,19 @@ jobs:
         with:
           python-version: "3.12"
 
+      - run: python -m pip install -r requirements.txt
+
+      - name: Find the profile's cache folder
+        id: prof
+        run: echo "cache=$(python -c "import yaml,sys; print(yaml.safe_load(open(sys.argv[1]))['cache_dir'])" ${{ inputs.config || 'london.yaml' }})" >> "$GITHUB_OUTPUT"
+
       - name: Restore extracts and elevation
         uses: actions/cache@v4
         with:
-          path: cache_london
+          path: ${{ steps.prof.outputs.cache }}
           key: tiles-${{ inputs.config || 'london.yaml' }}-${{ hashFiles('hillhike/tiles.py', 'hillhike/dem.py') }}
           restore-keys: |
             tiles-${{ inputs.config || 'london.yaml' }}-
-
-      - run: python -m pip install -r requirements.txt
 
       - name: Build the tiles
         run: python -m hillhike tiles --config ${{ inputs.config || 'london.yaml' }}
@@ -45,5 +50,9 @@ jobs:
           git add site/tiles
           git diff --cached --quiet && exit 0
           git commit -m "Network tiles from ${{ inputs.config || 'london.yaml' }} (Build network tiles)"
-          git pull --rebase origin "${GITHUB_REF_NAME}"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+          # several regions may build at once on the same branch: retry on a push race
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            sleep $((i * 10))
+          done
+          exit 1

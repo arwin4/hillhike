@@ -1,0 +1,21 @@
+# Network tiles for the search on the phone around Birmingham (hillhike/tiles.py, core/).
+# Build: the "Build network tiles" workflow with config tiles-birmingham.yaml, or python -m hillhike tiles --config tiles-birmingham.yaml
+cache_dir: cache_tiles_birmingham
+dem_resolution_m: 5
+surface_weights:         # routing cost multipliers per metre, as in the city profiles
+  unpaved: 1.0
+  steps: 1.3
+  paved: 4.0
+  busy_road: 8.0
+tiles:
+  name: birmingham
+  region: [51.92, -2.85, 52.95, -1.30]   # south, west, north, east
+  dem: [mapterhorn:13, os50]              # EA 1 m via Mapterhorn, OS Terrain 50 fills gaps
+  extracts:                             # Geofabrik regions, downloaded into cache_dir/pbf
+    - europe/united-kingdom/england/west-midlands
+    - europe/united-kingdom/england/worcestershire
+    - europe/united-kingdom/england/shropshire
+    - europe/united-kingdom/england/herefordshire
+    - europe/united-kingdom/england/staffordshire
+    - europe/united-kingdom/england/warwickshire
+    - europe/united-kingdom/england/gloucestershire
