@@ -476,3 +476,12 @@ the sticky strip). No guide for a multi-select "Any" segment; checked `forms` an
 2. Steepness choice: the filter panel is 400 px wide, segments size to their word and every
    label stays on one line (fits 360 px phones in the generate step too); Any is a pill.
 3. site_check 70/80, 41 stories, 0 faults.
+
+## 23 Dec 2026, round 13c: Outfit + Switzer
+
+Arwin's pairing, live directly (no preview: Arwin, 23 Dec). Outfit Variable (OFL, fontsource) for
+h1, hike names and the figures; Switzer 300–700 from Fontshare's CDN for everything else, Light
+only for the lede. Bricolage removed. The Switzer licence page couldn't be read from the sandbox
+(Fontshare's site needs JavaScript, its PDF host is blocked), so the files are not committed and
+load from Fontshare as its embed code intends. The logo is unchanged. axe clean, site_check 70/80,
+41 stories, 0 faults.

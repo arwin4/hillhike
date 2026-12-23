@@ -11,7 +11,7 @@
     "build-storybook": "storybook build -o storybook-static"
   },
   "dependencies": {
-    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource-variable/outfit": "^5.3.1",
     "maplibre-gl": "^6.23.1",
     "react": "^19.3.1",
     "react-aria-components": "^1.23.0",

@@ -19,7 +19,7 @@
   background: var(--sun); font-weight: 750; font-size: var(--t-ui); font-variant-numeric: tabular-nums;
   clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 50%, 100% 100%, 0 100%); }
 .name .gen-icon { display: inline-block; vertical-align: -2px; margin-right: 6px; }
-.name { font-size: var(--t-title); line-height: 1.15; font-weight: 750; letter-spacing: -.015em; }
+.name { font-family: var(--font-head); font-size: var(--t-title); line-height: 1.15; font-weight: 600; letter-spacing: -.01em; }
 .meta, .lede.start { display: flex; align-items: center; gap: var(--s-2); }
 .meta { color: var(--ink2); font-size: var(--t-small); }
 .sicon { flex: none; display: block; }
