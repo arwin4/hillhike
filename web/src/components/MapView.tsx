@@ -3,9 +3,10 @@ import { Map as MlMap, Marker, NavigationControl, setWorkerUrl, type StyleSpecif
 // the map's worker is bundled as its own file; MapLibre would otherwise look for it beside the bundle
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import type { Sheet } from './App';
-import { SETS } from './search';
-import { isSheet, nearestArea, type Area, type Loop, type LoopDetail, type LngLat } from './data';
+import './MapView.css';
+import type { Sheet } from '../model';
+import { SETS } from '../search';
+import { isSheet, nearestArea, type Area, type Loop, type LoopDetail, type LngLat } from '../data';
 
 declare const __MAPBOX_TOKEN__: string;
 setWorkerUrl(workerUrl);

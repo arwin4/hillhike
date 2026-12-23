@@ -1,5 +1,6 @@
+import './Feedback.css';
 import { useId, useState } from 'react';
-import type { LngLat } from './data';
+import type { LngLat } from '../data';
 
 declare const __FEEDBACK_URL__: string;
 

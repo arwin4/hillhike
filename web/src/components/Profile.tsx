@@ -1,4 +1,5 @@
-import { fmtDist, fmtUp, unitUp, useUnits } from './units';
+import './Profile.css';
+import { fmtDist, fmtUp, unitUp, useUnits } from '../units';
 
 // Elevation profile: filled area under an ink line, with the distance and height range labelled.
 export default function Profile({ ele, km, height = 96 }: { ele: number[]; km: number; height?: number }) {
