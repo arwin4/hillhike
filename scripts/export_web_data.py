@@ -134,6 +134,8 @@ def main(out=ROOT / "web" / "public" / "data"):
             step = max(1, len(r["ele"]) // 400)
             (out / "loops" / f"{lid}.json").write_text(json.dumps({
                 "id": lid, "line": lonlat(r["path"]), "ele": [round(e) for e in r["ele"][::step]],
+                # [[from_m, "paved"|"gravel"|"earth", "tag"|"guess"], ...] (hillhike/surface.py)
+                **({"surface": r["surface"]} if r.get("surface") else {}),
             }, separators=(",", ":")))
     (out / "index.json").write_text(json.dumps(
         {"schema_version": SCHEMA_VERSION, "areas": areas, "reliefs": reliefs, "loops": loops}, separators=(",", ":")))

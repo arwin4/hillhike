@@ -2,8 +2,8 @@ import LoopCard from './LoopCard';
 import GenIcon from './GenIcon';
 import { Hint, Warning } from './Note';
 import Choice from './Choice';
-import { fmtAtLeast, roundDist, unitDist, unitUp, useUnits } from '../units';
-import { SPEC_KM, type Here, type Spec } from '../model';
+import { roundDist, unitDist, useUnits } from '../units';
+import { GRADES, SPEC_KM, gradeOf, type Here, type Spec } from '../model';
 import type { FoundLoop, Progress } from '../search';
 import type { Index } from '../data';
 import './MakeFlow.css';
@@ -24,7 +24,6 @@ export default function MakeFlow({ origin, makeState, spec, onSpec, making, foun
   );
   const km = (k: Spec['len']) => `${roundDist(SPEC_KM[k][0])}–${roundDist(SPEC_KM[k][1])}`;
   const startLabel = origin ? (origin.mine ? 'Near you' : origin.label.startsWith('the map') ? 'Map centre' : origin.label) : 'Map centre';
-  const rate = (m: number) => fmtAtLeast(m).split(' ')[0]; // "30+" or "160+": the unit is in the row's label
   const r = making?.rejected;
   const why = !r ? '' : r.paved > 0 && r.paved >= Math.max(r.length, r.reuse) ? 'No loop with under 10% tarmac from here. Try a spot nearer the hills.'
     : spec.climb && making && making.found > made.length ? 'Loops from here are flatter than that. Try less climbing or a spot nearer the hills.'
@@ -34,14 +33,14 @@ export default function MakeFlow({ origin, makeState, spec, onSpec, making, foun
       <button type="button" className="back" onClick={onBack}>← All loops</button>
       <h1>Generate your own hikes</h1>
       {/* while making and after, the choices fold into one line, so the map gets the room */}
-      {making && <p className="spec-line">{spec.exact ? 'Exact spot' : startLabel} · {km(spec.len)} {unitDist()} · {spec.climb ? `${rate(Number(spec.climb))} ${unitUp()} per ${unitDist()}` : 'any climbing'}</p>}
+      {making && <p className="spec-line">{spec.exact ? 'Exact spot' : startLabel} · {km(spec.len)} {unitDist()} · {spec.climb ? `${GRADES[gradeOf(Number(spec.climb))].name.toLowerCase()} or steeper` : 'any climbing'}</p>}
       {!making && <>
       {choice('exact', [[false, startLabel], [true, 'Exact spot']], 'Start')}
       {spec.exact && <Hint id="make-pin">{pinLabel ? <>Start near <b>{pinLabel}</b></> : 'Tap or drag the pin on the map.'}</Hint>}
       {makeState === 'outside' && <p className="note small where" id="make-where">Not here yet: only inside the shaded area.
         {onShowWhere && <button type="button" className="linkish" onClick={onShowWhere}>Show where</button>}</p>}
       {choice('len', [['short', km('short')], ['mid', km('mid')], ['long', km('long')]], `Length, ${unitDist()}`)}
-      {choice('climb', [['', 'Any'], ['30', rate(30)], ['40', rate(40)]], `Climbing, ${unitUp()} per ${unitDist()}`)}
+      {choice('climb', [['', 'Any'], ['25', 'Hilly+'], ['35', 'Steep+']], 'Climbing')}
       <button type="button" className="btn primary wide" onClick={onMake} disabled={makeState !== 'ok'} aria-describedby={makeState === 'outside' ? 'make-where' : undefined}>Generate hikes</button>
       </>}
       {making && !making.done && (

@@ -1,0 +1,8 @@
+.filter-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: var(--target); margin: -6px -10px -6px 0; padding: 0 12px;
+  border: 0; border-radius: var(--pill); background: none; font: inherit; font-size: var(--t-small); font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ink); cursor: pointer; }
+.filter-btn[data-hovered] { background: var(--subtle); }
+.filter-btn[data-focus-visible] { outline: 3px solid var(--sun); outline-offset: 0; }
+.filter-btn .count { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: var(--pill); background: var(--sun); font-size: var(--t-fine); }
+.filter-pop { width: min(340px, calc(100vw - 24px)); padding: 14px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--lift), 0 0 0 1px var(--line); font-family: var(--font); color: var(--ink); }
+.filter-dlg { display: grid; gap: var(--s-3); outline: none; }
+.filter-dlg .clear { justify-self: start; margin: 0; }

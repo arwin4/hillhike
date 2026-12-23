@@ -1,0 +1,4 @@
+.grade { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; white-space: nowrap; }
+.grade .bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
+.grade .bars i { width: 3.5px; height: 100%; border-radius: 1px; background: currentColor; opacity: .22; }
+.grade .bars i.on { opacity: 1; }
