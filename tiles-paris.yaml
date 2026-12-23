@@ -10,7 +10,7 @@ surface_weights:         # routing cost multipliers per metre, as in the city pr
 tiles:
   name: paris
   region: [48.25, 1.50, 49.40, 3.20]   # south, west, north, east
-  dem: [mapterhorn:13, ign]               # IGN RGE ALTI via Mapterhorn, the IGN WMS fills gaps
+  dem: [mapterhorn:13, terrarium:13]      # IGN RGE ALTI via Mapterhorn; terrain tiles fill its few gaps (the IGN WMS answered 502 for 40 min, 23 Dec)
   extracts:                             # Geofabrik regions, downloaded into cache_dir/pbf
     - europe/france/ile-de-france
     - europe/france/picardie
