@@ -493,3 +493,11 @@ perspective (lines stay lines; the curves are cut into eight steps each), viewer
 heights back from the feet, depth foreshortened to 0.72. Tried five tilt settings by eye at large
 and header size; this one reads best at 20 px. Same paths in Logo.tsx and hillhike/output.py.
 The favicon (an F mark) is unchanged.
+
+## 23 Dec 2026, round 13e: 404 page
+
+1. `build_site.py` writes `site/404.html`. Render serves it with a 404 status for any path without a file; the service has no catch-all rewrite, so keep it that way. Old `/<area>/` redirects are untouched.
+2. Design (Arwin: loop motif; then "the 0 an unclosed loop, the 4s normal"): "404" drawn in the map's route style over faint contours; the 0 starts at the orange dot and stops short of it. Draws once; still for reduced motion. One button back to the map.
+3. `?loop=<id>` for a published hike that no longer exists: the list shows "That hike is no longer listed. These are the hikes nearby." and the map moves to its area (`?area=`).
+4. modern-web-guidance: searched for error pages and SVG line drawing; no guide covers them. Motion follows the existing reduced-motion rule.
+5. site_check 70/80, no faults; pytest 31 passed.

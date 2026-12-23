@@ -15,7 +15,7 @@ export default function Finder({ data, list, mode, here, locating, filters, bias
   locating: Locating; filters: Filters; bias: LngLat | null; hovered: string | null;
   onLocate: () => void; onPlace: (p: Place) => void; onSearchFocus: () => void; onFilters: (f: Filters) => void; onClear: () => void;
   onPick: (id: string) => void; onHover: (id: string | null) => void;
-  onOpenMake: () => void; gen: string | null; hasHikes: boolean; shared: 'idle' | 'busy' | 'gone'; canMake?: (at: LngLat) => boolean; pick?: string | null; counted?: Loop[]; mine?: { label: string; at: LngLat; n: number }[];
+  onOpenMake: () => void; gen: string | null; hasHikes: boolean; shared: 'idle' | 'busy' | 'gone' | 'removed'; canMake?: (at: LngLat) => boolean; pick?: string | null; counted?: Loop[]; mine?: { label: string; at: LngLat; n: number }[];
 }) {
   const genLine = <li><button type="button" className="genline" onClick={onOpenMake}><GenIcon />Generate your own hikes{gen ? ` ${gen}` : ''}</button></li>;
   const card = (l: Loop, d: number | null) => <LoopCard key={l.id} l={l} d={d} relief={l.relief ? data?.reliefs[l.relief] : undefined} hot={hovered === l.id} top={pick === l.id} onPick={onPick} onHover={onHover} />;
@@ -35,6 +35,7 @@ export default function Finder({ data, list, mode, here, locating, filters, bias
       {locating === 'denied' && <Warning>Location is blocked for this site. Search for a place instead, or allow location in your browser settings.</Warning>}
       {locating === 'failed' && <Warning>Your location could not be found. Search for a place instead.</Warning>}
       {shared === 'busy' && <Hint live>Rebuilding the shared loop…</Hint>}
+      {shared === 'removed' && <Warning>That hike is no longer listed. These are the hikes nearby.</Warning>}
       {shared === 'gone' && <Warning>This shared loop can’t be rebuilt any more: the map data has been updated since.</Warning>}
       {/* one line over the list: what it shows, then Clear and the filters (Arwin, 23 Dec: three blocks, not five) */}
       <div className="listhead">

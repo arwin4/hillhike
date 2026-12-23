@@ -188,3 +188,70 @@ def build_app(site):
 
 if "--no-app" not in sys.argv:
     build_app(ROOT / "site")
+
+
+def write_404(site):
+    """Render serves /404.html, with a 404 status, for any path that has no file (and there is
+    no catch-all rewrite, which would turn every miss into a 200). Plain HTML, the site's look,
+    one way back. The logo comes from the app's own component, so it never goes stale."""
+    import re
+    m = re.search(r"const D = '([^']+)'", (ROOT / "web" / "src" / "components" / "Logo.tsx").read_text())
+    logo = (f'<svg viewBox="0.8 -20.2 155.8 20.4" height="24" aria-hidden="true">'
+            f'<path fill="#1E2B22" d="{m.group(1)}"/></svg>') if m else "Too Flat"
+    # "404" drawn as a hike on the map (Arwin, 23 Dec: something with the loop motif): the 0 is a
+    # loop that never closes, from the orange start round to a clear gap; the 4s are plain
+    # numerals. Lines in the map's style (dark with a light halo) over faint contour lines; they
+    # draw themselves once.
+    four = "M66 124C67 104 63 84 67 62C70 44 65 32 68 18C53 38 36 60 20 86C42 90 68 84 96 88"
+    zero = "M150 124C124 124 113 100 115 72C117 44 128 18 151 18C175 18 188 44 186 72C185 92 181 106 172 116"
+    art = f"""<svg class="art" viewBox="0 0 300 140" role="img" aria-label="404">
+  <g fill="none" stroke="#C9DBB6" stroke-width="1.4" opacity=".9">
+    <path d="M150 6C206 6 232 40 230 74C228 112 198 136 150 136C98 136 68 110 70 72C72 34 100 6 150 6Z"/>
+    <path d="M150 30C184 30 200 50 199 74C198 100 182 118 150 118C116 118 100 100 101 73C102 48 118 30 150 30Z"/>
+    <path d="M151 52C166 52 174 62 173 74C172 88 164 96 150 96C136 96 128 87 129 73C130 61 138 52 151 52Z"/>
+  </g>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#FFFDF7" stroke-width="10"><path class="draw" pathLength="1" d="{four}"/><path class="draw" pathLength="1" d="{zero}"/><path class="draw" pathLength="1" transform="translate(196 0)" d="{four}"/></g>
+    <g stroke="#1E2B22" stroke-width="5"><path class="draw" pathLength="1" d="{four}"/><path class="draw" pathLength="1" d="{zero}"/><path class="draw" pathLength="1" transform="translate(196 0)" d="{four}"/></g>
+  </g>
+  <circle class="start" cx="150" cy="124" r="7" fill="#E9A23B" stroke="#1E2B22" stroke-width="3"/>
+</svg>"""
+    (site / "404.html").write_text(f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Not found · Too Flat</title><meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=switzer@400,600&amp;display=swap">
+<style>
+body {{ margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #F4F1E9; color: #1E2B22;
+  font: 16px/1.45 "Switzer", ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }}
+main {{ width: min(34rem, 100%); box-sizing: border-box; padding: 28px 24px 40px; text-align: center; }}
+.home {{ display: inline-block; }}
+.art {{ display: block; width: 100%; height: auto; margin: 28px 0 8px; }}
+h1 {{ margin: 0 0 6px; font-size: clamp(1.7rem, 1.3rem + 1.6vw, 2.2rem); line-height: 1.05; font-weight: 600; letter-spacing: -.02em; }}
+p {{ margin: 0 0 24px; color: #46524A; }}
+a.btn {{ display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 22px; border: 2px solid #1E2B22;
+  border-radius: 999px; background: #E9A23B; color: #1E2B22; font-weight: 600; text-decoration: none;
+  transition: box-shadow 150ms ease-out, translate 150ms ease-out; }}
+@media (hover: hover) and (pointer: fine) {{ a.btn:hover {{ box-shadow: 3px 3px 0 #1E2B22; translate: -2px -2px; }} }}
+a.btn:active {{ translate: 0 0; box-shadow: none; }}
+a:focus-visible {{ outline: 3px solid #1E2B22; outline-offset: 3px; border-radius: 999px; }}
+/* the route draws itself once; the start dot follows */
+@media (prefers-reduced-motion: no-preference) {{
+  .draw {{ stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.6s cubic-bezier(.4, 0, .2, 1) .2s forwards; }}
+  .start {{ opacity: 0; animation: show .3s ease-out 1.6s forwards; }}
+  @keyframes draw {{ to {{ stroke-dashoffset: 0; }} }}
+  @keyframes show {{ to {{ opacity: 1; }} }}
+}}
+</style></head>
+<body><main>
+<a class="home" href="/" aria-label="Too Flat, the map">{logo}</a>
+{art}
+<h1>This path leads nowhere</h1>
+<p>Nothing lives at this address.</p>
+<a class="btn" href="/">Back to the map</a>
+</main></body></html>
+""")
+
+
+write_404(ROOT / "site")
