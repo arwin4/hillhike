@@ -4,6 +4,7 @@ import Profile from './Profile';
 import Preview from './Preview';
 import Logo from './Logo';
 import StartIcon from './StartIcon';
+import { ReportLoop, RequestArea } from './Feedback';
 import { distanceKm, isSheet, fmtAway, fmtKm, loadIndex, loadLoop, type Index, type Loop, type LoopDetail, type LngLat } from './data';
 
 type Locating = 'idle' | 'asking' | 'denied' | 'failed';
@@ -15,6 +16,7 @@ const loopFromUrl = () => new URLSearchParams(location.search).get('loop');
 const areaFromUrl = () => new URLSearchParams(location.search).get('area');
 // the byline names the hill area; the start's own name (often a car park) says little
 const title = (l: Loop) => l.region;
+const FAR_KM = 80;
 
 export default function App() {
   const [data, setData] = useState<Index | null>(null);
@@ -128,6 +130,8 @@ function Finder({ data, list, me, locating, areaId, hovered, onLocate, onArea, o
   hovered: string | null; onLocate: () => void; onArea: (id: string) => void; onAll: () => void;
   onPick: (id: string) => void; onHover: (id: string | null) => void;
 }) {
+  // more than about an hour's drive to the nearest loop: offer to ask for the area up front
+  const far = !!me && (list[0]?.d ?? Infinity) > FAR_KM;
   return (
     <>
       <p className="eyebrow">Hilly loops · GPX · free</p>
@@ -147,6 +151,7 @@ function Finder({ data, list, me, locating, areaId, hovered, onLocate, onArea, o
       {locating === 'denied' && <p className="note" role="status">Location is blocked for this site. Pick an area instead, or allow location in your browser settings.</p>}
       {locating === 'failed' && <p className="note" role="status">Your location could not be found. Pick an area instead.</p>}
       <h2 className="listhead">{me ? 'Nearest to you' : areaId ? `Steepest near ${data?.areas.find(a => a.id === areaId)?.title}` : 'Steepest loops'}</h2>
+      {far && <RequestArea me={me} far />}
       <ol className="loops">
         {list.map(({ l, d }) => (
           <li key={l.id}>
@@ -162,6 +167,7 @@ function Finder({ data, list, me, locating, areaId, hovered, onLocate, onArea, o
           </li>
         ))}
       </ol>
+      {!far && <RequestArea me={me} far={false} />}
       <p className="fine">Elevation: Environment Agency LIDAR and OS Terrain 50 (© Crown copyright) for the search; Mapzen terrain tiles for the map. Paths © OpenStreetMap contributors.</p>
     </>
   );
@@ -195,6 +201,7 @@ function Detail({ loop, detail, away, onBack }: { loop: Loop; detail: LoopDetail
         <button type="button" className="btn" onClick={share}>{copied ? 'Link copied' : 'Share'}</button>
       </div>
       {detail ? <Profile ele={detail.ele} km={loop.km} /> : <div className="profile placeholder" aria-hidden="true" />}
+      <ReportLoop key={loop.id} loopId={loop.id} />
       <p className="fine">A loop over paths with almost no tarmac, never out and back.</p>
     </article>
   );
