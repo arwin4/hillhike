@@ -18,12 +18,21 @@ PLACES = {"town", "village", "hamlet", "suburb", "neighbourhood", "locality", "i
 PARKING_SKIP = {"underground", "multi-storey", "rooftop"}
 
 
+def _ipv4_only():
+    # GitHub's runners sometimes resolve Geofabrik to IPv6 and fail with "Network is
+    # unreachable" (errno 101) on every retry; IPv4 works
+    import socket
+    import urllib3.util.connection as uc
+    uc.allowed_gai_family = lambda: socket.AF_INET
+
+
 def download(region_path, cache_dir):
     """region_path like 'europe/netherlands/gelderland'. Returns local file path."""
     dest = Path(cache_dir) / "pbf" / (region_path.replace("/", "_") + "-latest.osm.pbf")
     if dest.exists():
         return dest
     dest.parent.mkdir(parents=True, exist_ok=True)
+    _ipv4_only()
     url = f"{GEOFABRIK}{region_path}-latest.osm.pbf"
     tmp = dest.with_suffix(".part")
     have = tmp.stat().st_size if tmp.exists() else 0

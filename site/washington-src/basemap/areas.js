@@ -1,0 +1,1 @@
+window.HH_AREAS={"hills-near-frederick-4": [[39.447, -77.5245], [39.5825, -77.4444]], "hills-near-frederick-3": [[39.4945, -77.536], [39.6466, -77.4301]], "great-falls-billy-goat-trail": [[38.9882, -77.2757], [39.0401, -77.2284]]};
