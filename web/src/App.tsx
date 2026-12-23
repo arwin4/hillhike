@@ -9,11 +9,11 @@ import MakeFlow from './components/MakeFlow';
 import Detail from './components/Detail';
 import UnitToggle from './components/UnitToggle';
 import { Grip, useSheetTouch } from './components/Sheet';
-import { placeNear, type Place } from './components/PlaceSearch';
+import PlaceSearch, { placeNear, type Place } from './components/PlaceSearch';
 import { fmtDist, useUnits } from './units';
 import { SETS, coverageReady, covers, findLoops, loopFromShareId, shareId, type FoundLoop, type Progress } from './search';
-import { distanceKm, isSheet, loadIndex, loadLoop, type Index, type Loop, type LoopDetail, type LngLat } from './data';
-import { LEN, SPEC_KM, areaFromUrl, boxAround, loopFromUrl, specFrom, startOf, title, type Filters, type Here, type Locating, type Sheet, type Spec } from './model';
+import { areaCentre, distanceKm, isSheet, loadIndex, loadLoop, type Index, type Loop, type LoopDetail, type LngLat } from './data';
+import { LEN, SPEC_KM, inGrades, areaFromUrl, boxAround, loopFromUrl, specFrom, startOf, title, type Filters, type Here, type Locating, type Sheet, type Spec } from './model';
 
 export default function App() {
   useUnits(); // a unit switch redraws every number
@@ -24,7 +24,7 @@ export default function App() {
   const [hovered, setHovered] = useState<string | null>(null);
   const [here, setHere] = useState<Here | null>(null);
   const [locating, setLocating] = useState<Locating>('idle');
-  const [filters, setFilters] = useState<Filters>({ len: '', climb: '' });
+  const [filters, setFilters] = useState<Filters>({ len: '', climb: [] });
   const [view, setView] = useState<[number, number, number, number] | null>(null);
   const [focus, setFocus] = useState<{ bounds: [LngLat, LngLat]; key: number } | null>(null);
   const [sheet, setSheet] = useState<Sheet>('half');
@@ -68,7 +68,7 @@ export default function App() {
     setDrafts([]);
   }, [making?.done, drafts]);
   const [flow, setFlow] = useState<'find' | 'make'>('find');
-  const [spec, setSpec] = useState<Spec>({ len: 'mid', climb: '', exact: false });
+  const [spec, setSpec] = useState<Spec>({ len: 'mid', climb: [], exact: false });
   const [shared, setShared] = useState<'idle' | 'busy' | 'gone'>('idle');
   const [coverReady, setCoverReady] = useState(false);
   const makeAbort = useRef<AbortController | null>(null);
@@ -157,7 +157,7 @@ export default function App() {
   // steepest first, or the nearest to the map's centre when none are in view.
   const matching = useMemo(() => (data?.loops ?? []).filter(l => {
     const [lo, hi] = LEN[filters.len];
-    return l.km >= lo && l.km < hi && l.gain_per_km >= Number(filters.climb || 0);
+    return l.km >= lo && l.km < hi && inGrades(l.gain_per_km, filters.climb);
   }), [data, filters]);
   const { list, mode } = useMemo(() => {
     const near = (p: LngLat) => matching.map(l => ({ l, d: distanceKm(p, l.start) })).sort((a, b) => a.d - b.d);
@@ -194,9 +194,9 @@ export default function App() {
     if (!start || makeState !== 'ok') return;
     const here = start, exact = exactOn; // fixed for this run, even if the map moves
     makeAbort.current?.abort();
-    const ctl = new AbortController(), from = here.mine ? 'you' : here.label, [minKm, maxKm] = SPEC_KM[spec.len], climb = Number(spec.climb || 0);
+    const ctl = new AbortController(), from = here.mine ? 'you' : here.label, [minKm, maxKm] = SPEC_KM[spec.len], picked = spec.climb, picky = picked.length > 0 && picked.length < 4;
     makeAbort.current = ctl;
-    const max = climb ? 80 : 40;
+    const max = picky ? 80 : 40;
     if (isSheet() && sheet === 'full') setSheet('half'); // the map shows the search at work
     setFound([]); setDrafts([]);
     setMaking({ tried: 0, found: 0, rejected: { paved: 0, length: 0, reuse: 0, 'no route': 0 }, done: false, from, kept: 0, max, at: here.at });
@@ -204,8 +204,8 @@ export default function App() {
     // keeps going until five pass or it runs out of tries or time
     let kept = 0;
     const listed = new Set<string>();
-    findLoops({ lat: here.at[1], lon: here.at[0], minKm, maxKm, exact, want: climb ? 40 : 5, maxTries: max }, (l, replaces) => {
-      if (l.gain_per_km < climb) return;
+    findLoops({ lat: here.at[1], lon: here.at[0], minKm, maxKm, exact, want: picky ? 40 : 5, maxTries: max }, (l, replaces) => {
+      if (!inGrades(l.gain_per_km, picked)) return;
       // a better look-alike of an earlier loop takes its place, under the same name
       const old = replaces && shareId(replaces);
       if (old && listed.has(old)) {
@@ -245,20 +245,16 @@ export default function App() {
   const openMake = () => { setSpec(specFrom(filters)); setFlow('make'); scroller.current?.scrollTo({ top: 0 }); };
   const pickPlace = (p: Place) => {
     if (isSheet()) setSheet('half'); // show the map and the nearest loops together
-    // asked for a place to generate around: go straight to the step where it can be done there
-    const wanted = askWhere && coverReady && covers(p.at[1], p.at[0]);
-    setAskWhere(false);
-    if (p.area && !wanted) { setHere(null); select(null); setFocus({ bounds: p.area.bounds, key: Date.now() }); return; }
+    if (p.area) { setHere(null); select(null); setFocus({ bounds: p.area.bounds, key: Date.now() }); return; }
     goTo({ at: p.at, label: p.label, mine: false });
     // nothing near it yet, but loops can be made there: go straight to making them
-    if (p.make || wanted) openMake();
+    if (p.make) openMake();
   };
 
   // "Generate your own hikes" placement (Arwin, 23 Dec, on trial: keep this block easy to revert).
   // It names the place when the map is on an area where generating works (searched, located, or
   // zoomed in by hand); see Finder for where it goes in the list.
   const GEN_ZOOM = 10;
-  const [askWhere, setAskWhere] = useState(false);
   const [centreName, setCentreName] = useState<string | null>(null);
   const centre: LngLat | null = view ? [(view[0] + view[2]) / 2, (view[1] + view[3]) / 2] : null;
   const genAt = here?.at ?? (zoom >= GEN_ZOOM ? centre : null);
@@ -272,12 +268,14 @@ export default function App() {
   // does the visible area already have hikes? Then those come first (Arwin: they're vetted)
   const hasHikes = mode === 'view' || mode === 'all' || (mode === 'near' && (list[0]?.d ?? Infinity) <= 30);
   const gen = !genOk ? null : here ? (here.mine ? 'near you' : `around ${here.label}`) : centreName ? `around ${centreName}` : 'around here';
-  const askForPlace = () => {
-    setAskWhere(true);
-    if (isSheet()) setSheet('full');
-    scroller.current?.scrollTo({ top: 0 });
-    document.querySelector<HTMLInputElement>('.find input')?.focus();
-  };
+  // where generating works, as places to tap in the generate step when the map is elsewhere
+  // (Arwin, 23 Dec: from Cologne the old "pick a place first" just sent them back to the search)
+  const mid = (b: [LngLat, LngLat]): LngLat => [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2];
+  const regions = coverBoxes.map(box => {
+    const at = mid(box), a = data && [...data.areas].sort((x, y) => distanceKm(at, areaCentre(x)) - distanceKm(at, areaCentre(y)))[0];
+    const label = a ? `Around ${a.title}` : 'Here';
+    return { label, go: () => { goTo({ at, label: label.replace(/^Around /, ''), mine: false }); if (isSheet()) setSheet('half'); } };
+  });
 
   if (error) return <main className="fatal"><h1>Too Flat</h1><p>The loops could not be loaded. Try again in a minute.</p></main>;
 
@@ -308,15 +306,12 @@ export default function App() {
             ? <MakeFlow pinLabel={pinLabel} origin={origin} makeState={makeState} spec={spec} onSpec={s => { if (s.exact && !spec.exact && isSheet()) setSheet('half'); setSpec(s); }} making={making} found={found} reliefs={data?.reliefs}
                 hovered={hovered} onPick={select} onHover={setHovered} onMake={make} onStop={() => { makeAbort.current?.abort(); makeAbort.current = null; setMaking(m => m && { ...m, done: true }); }}
                 onAgain={() => { stopMaking(); }} onBack={() => { stopMaking(); setFlow('find'); }}
-                onShowWhere={coverBoxes.length ? () => {
-                  const at = origin?.at ?? [0, 0];
-                  const mid = (b: [LngLat, LngLat]): LngLat => [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2];
-                  const box = [...coverBoxes].sort((a, b) => distanceKm(at, mid(a)) - distanceKm(at, mid(b)))[0];
-                  setHere(null); if (isSheet()) setSheet('half'); setFocus({ bounds: box, key: Date.now() });
-                } : undefined} />
+                regions={regions}
+                search={data && <PlaceSearch areas={data.areas} loops={data.loops} bias={centre} canMake={coverReady ? at => covers(at[1], at[0]) : undefined}
+                  onFocus={() => { if (isSheet()) setSheet('full'); }} onPick={p => { goTo({ at: p.at, label: p.label, mine: false }); if (isSheet()) setSheet('half'); }} />} />
             : <Finder data={data} list={list} mode={mode} here={here} locating={locating} filters={filters} bias={view ? [(view[0] + view[2]) / 2, (view[1] + view[3]) / 2] : null}
-                hovered={hovered} onLocate={locate} onPlace={pickPlace} onSearchFocus={() => { if (isSheet()) setSheet('full'); }} onFilters={setFilters} onClear={() => { stopMaking(); setHere(null); setAskWhere(false); }}
-                onOpenMake={openMake} gen={gen} hasHikes={hasHikes} askWhere={askWhere} onAskWhere={askForPlace} shared={shared}
+                hovered={hovered} onLocate={locate} onPlace={pickPlace} onSearchFocus={() => { if (isSheet()) setSheet('full'); }} onFilters={setFilters} onClear={() => { stopMaking(); setHere(null); }}
+                onOpenMake={openMake} gen={gen} hasHikes={hasHikes} shared={shared}
                 canMake={coverReady ? at => covers(at[1], at[0]) : undefined}
                 onPick={select} onHover={setHovered} />}
         </div>

@@ -7,13 +7,18 @@ import { ReportLoop } from './Feedback';
 import { fmtAway, fmtDist, fmtRate, fmtUp } from '../units';
 import { title } from '../model';
 import { toGpx, type FoundLoop } from '../search';
+import copy from '../copy.json';
+
+// the GPX made on the device carries the same line as the page, as the published files do
+const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const withDisclaimer = (g: string) => g.replace(/(<gpx[^>]*>)/, `$1\n<metadata><desc>${esc(copy.disclaimer)}</desc></metadata>`);
 import { isSheet, type Index, type Loop, type LoopDetail } from '../data';
 import './Detail.css';
 
 export default function Detail({ loop, detail, away, reliefs, onBack, onShowStart }: { loop: Loop; detail: LoopDetail | null; away: number | null; reliefs?: Index['reliefs']; onBack: () => void; onShowStart?: () => void }) {
   const [copied, setCopied] = useState(false);
   // a loop made on this device has no file on the server: build it here
-  const gpx = useMemo(() => 'ele' in loop ? URL.createObjectURL(new Blob([toGpx(loop as FoundLoop)], { type: 'application/gpx+xml' }))
+  const gpx = useMemo(() => 'ele' in loop ? URL.createObjectURL(new Blob([withDisclaimer(toGpx(loop as FoundLoop))], { type: 'application/gpx+xml' }))
     : loop.gpx ? `/${loop.gpx}` : null, [loop]);
   useEffect(() => () => { if (gpx?.startsWith('blob:')) URL.revokeObjectURL(gpx); }, [gpx]);
   const share = async () => {
@@ -48,6 +53,7 @@ export default function Detail({ loop, detail, away, reliefs, onBack, onShowStar
         <a className="btn" href={`https://www.google.com/maps/dir/?api=1&destination=${loop.start[1]},${loop.start[0]}`} target="_blank" rel="noopener">Directions to start</a>
         <button type="button" className="btn" onClick={share}>{copied ? 'Link copied' : 'Share'}</button>
       </div>
+      <p className="disclaimer">{copy.disclaimer}</p>
       <ReportLoop key={loop.id} loopId={loop.id} />
     </article>
   );

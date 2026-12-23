@@ -6,7 +6,7 @@ import type { Loop, LngLat } from './data';
 export type Locating = 'idle' | 'asking' | 'denied' | 'failed';
 // where the list measures from: the visitor's own position, or a place they searched for
 export type Here = { at: LngLat; label: string; mine: boolean };
-export type Filters = { len: '' | 'u10' | '10-15' | '15-25' | 'o25'; climb: '' | '25' | '35' };
+export type Filters = { len: '' | 'u10' | '10-15' | '15-25' | 'o25'; climb: number[] /* steepness grades (GRADES), none = any */ };
 
 // Steepness grades, one language for cards, filters and generating (Arwin, 23 Dec: four levels,
 // shown as four bars). Metres of climbing per km; the cut-offs split the live loops 32/44/55/17.
@@ -33,6 +33,10 @@ export const startOf = (l: FoundLoop) => ({
   name: l.startName || (l.startKind === 'parking' ? 'Car park' : l.startKind === 'station' ? 'Station' : l.startKind === 'point' ? 'Your start point' : 'Path junction'),
 });
 export type Spec = { len: 'short' | 'mid' | 'long'; climb: Filters['climb']; exact: boolean };
+/** does a loop's climbing fall in the picked grades (none picked: any)? */
+export const inGrades = (mPerKm: number, picked: number[]) => !picked.length || picked.includes(gradeOf(mPerKm));
+/** "rolling or hilly", for one-line summaries */
+export const gradesText = (picked: number[]) => picked.length && picked.length < GRADES.length ? picked.map(i => GRADES[i].name.toLowerCase()).join(' or ') : 'any steepness';
 export const SPEC_KM: Record<Spec['len'], [number, number]> = { short: [5, 10], mid: [10, 20], long: [20, 30] };
 // the generate step starts from the list's filters, but changing it never changes them
 export const specFrom = (f: Filters): Spec => ({ len: f.len === 'u10' ? 'short' : f.len === 'o25' ? 'long' : 'mid', climb: f.climb, exact: false });
