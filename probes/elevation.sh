@@ -10,7 +10,7 @@ for f in Elevation Topography; do curl -s -m 60 "$B/$f?f=json" | python -c "impo
 for svc in DEM_LiDAR_5m_2025/ImageServer DEM_LiDAR_5m_2025/MapServer DEM_SRTM_1Second_Hydro_Enforced_2024/ImageServer DEM_SRTM_1Second_2024/ImageServer DEM_SRTM_1Second_Hydro_Enforced/MapServer Elevation/DEM_LiDAR_5m/ImageServer; do
   for pt in "145.3549,-37.8326" "144.4200,-37.9500" "144.5850,-37.3830"; do
     echo "== $svc identify $pt"
-    curl -s -m 60 "$B/$svc/identify?geometry=$pt&geometryType=esriGeometryPoint&sr=4326&returnGeometry=false&returnCatalogItems=false&f=json&tolerance=1&mapExtent=144,-38,146,-37&imageDisplay=400,400,96&layers=all" | head -c 400; echo
+    curl -s -m 20 "$B/$svc/identify?geometry=$pt&geometryType=esriGeometryPoint&sr=4326&returnGeometry=false&returnCatalogItems=false&f=json&tolerance=1&mapExtent=144,-38,146,-37&imageDisplay=400,400,96&layers=all" | head -c 400; echo
   done
 done
 python probes/sample.py
