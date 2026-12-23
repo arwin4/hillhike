@@ -9,6 +9,10 @@
 //   findLoops({lat, lon, minKm, maxKm}, onLoop, signal, onProgress)
 //   loopFromRecipe(recipe)                           -> the same loop again, or null
 //   recipeToParam(r) / recipeFromParam(s)            -> for ?r=... links
+//   shareId(loop) / loopFromShareId(id)              -> ?loop= links that survive updates:
+//     the recipe plus a compact copy of the route, which is used (checked, and marked
+//     fromLink) when the recipe no longer rebuilds the loop
+import { decodeTrack, encodeTrack, measure } from './share';
 import wasmUrl from './hillhike_core.wasm?url';
 import { loadIndex, type LngLat, type Loop, type Relief } from '../data';
 
@@ -16,7 +20,7 @@ import { loadIndex, type LngLat, type Loop, type Relief } from '../data';
 /** tile sets on the server; the map app also shades their tiles to show where loops can be made */
 export const SETS = ['london'];
 /** Search settings on top of the Rust defaults; bump SETTINGS when they change. */
-const SETTINGS = 's3';
+const SETTINGS = 's4';
 const PARAMS = 'paved_penalty=8000,repair_iters=40,iters=80,max_stick_m=600,reuse_free_m=40';
 
 export interface Recipe {
@@ -41,6 +45,9 @@ export interface FoundLoop extends Loop {
   startName: string;
   /** straight-line km from the place that was searched to the start */
   startKm: number;
+  /** the route came from a share link's copy, not from our search: show it as shared,
+   *  never publish it as one of ours */
+  fromLink?: boolean;
 }
 
 export interface Progress {
@@ -261,6 +268,37 @@ export function recipeFromParam(p: string): Recipe | null {
   const [lat, lon, minKm, maxKm, seed] = f.slice(0, 5).map(Number);
   if ([lat, lon, minKm, maxKm, seed].some(x => !Number.isFinite(x))) return null;
   return { lat, lon, minKm, maxKm, seed, v: f[5], s: f[6] };
+}
+
+/** The ?loop= value for a found loop: r-<recipe>~<route copy>. */
+export function shareId(l: FoundLoop): string {
+  return `r-${recipeToParam(l.recipe)}~${encodeTrack({ line: l.line, ele: l.ele })}`;
+}
+
+/** A loop from a ?loop=r-... value: rebuilt from its recipe while the search and data are
+ *  unchanged, else drawn from the route copy in the link (checked), else null. */
+export async function loopFromShareId(id: string, signal?: AbortSignal): Promise<FoundLoop | null> {
+  if (!id.startsWith('r-')) return null;
+  const [rp, tp] = id.slice(2).split('~');
+  const recipe = recipeFromParam(rp);
+  if (!recipe) return null;
+  const rebuilt = await loopFromRecipe(recipe, signal).catch(() => null);
+  if (rebuilt || !tp) return rebuilt;
+  const t = decodeTrack(tp);
+  if (!t) return null;
+  const { km, gain } = measure(t);
+  const xs = t.line.map(p => p[0]), ys = t.line.map(p => p[1]);
+  const bbox: [number, number, number, number] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  const rs = await loadReliefs();
+  const dlat = (t.line[0][1] - recipe.lat) * 110.54, dlon = (t.line[0][0] - recipe.lon) * 111.32 * Math.cos(recipe.lat * Math.PI / 180);
+  return {
+    id, area: recipe.v.split('@')[0], n: recipe.seed, name: 'Shared loop', kind: '', region: 'Shared loop',
+    km: Math.round(km * 10) / 10, gain: Math.round(gain), gain_per_km: Math.round(gain / km),
+    paved: 0, drive_min: null, start: t.line[0], bbox, line: t.line, gpx: null,
+    relief: reliefFor(bbox, rs), ele: t.ele, recipe, score: 0,
+    startKind: 'path', startName: '', startKm: Math.round(Math.hypot(dlat, dlon) * 10) / 10,
+    fromLink: true,
+  };
 }
 
 /** A GPX file for a found loop (the precomputed loops have theirs on the server). */
