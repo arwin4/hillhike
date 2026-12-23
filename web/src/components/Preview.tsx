@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Loop, Relief } from './data';
+import type { Loop, Relief } from '../data';
 
 // A small map of one loop: the Mapbox outdoors tiles the big map uses when there is a token,
 // otherwise the hill area's relief image. Plain SVG in Web Mercator, so it lines up with the big

@@ -1,0 +1,20 @@
+/* Too Flat, "Ink and sun" (docs/site/BRIEF.md), rebuilt the way the reference sites build theirs:
+   a warm paper ground, one near-black ink, one loud accent (sun) for the single main action and
+   the climbing tags, and pale landscape tints (moss, sky, heather, clay) for surfaces and relief.
+   Every component reads these; a new value belongs here first. */
+:root {
+  /* colour */
+  --paper: #F4F1E9; --surface: #FFFFFF; --subtle: #EDE9DF; --line: #E2DCCF; --edge: #CBC3B3;
+  --ink: #1E2B22; --ink2: #46463F; --mute: #5F5D55;
+  --sun: #E9A23B; --sun-deep: #DD9530; --sunink: #93520F; --suntint: #FCEFD9;
+  --moss: #D6E6C5; --sky: #CFE2EA; --heather: #E7D7EA; --clay: #F2D8C2;
+  /* space: one scale for gaps, padding and margins */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 18px; --s-6: 24px;
+  /* type: sizes by role */
+  --t-micro: 11px; --t-fine: 12px; --t-label: 13px; --t-small: 14px; --t-ui: 15px; --t-body: 16px; --t-title: 19px; --t-stat: 22px;
+  --font: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* shape and depth */
+  --radius: 14px; --radius-s: 10px; --pill: 999px; --target: 44px; --border: 1.5px;
+  --shadow: 0 1px 2px rgb(30 43 34 / .08); --lift: 0 10px 30px rgb(30 43 34 / .16);
+  color-scheme: light;
+}

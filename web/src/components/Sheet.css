@@ -1,0 +1,8 @@
+/* the pull tab: only on the phone sheet */
+.grip { display: none; }
+@media (max-width: 759px), (pointer: coarse) and (orientation: portrait) {
+  /* touch-action: none, or the browser takes the drag for scrolling and the tab never moves */
+  .grip { display: grid; place-items: center; flex: none; width: 100%; height: 44px; margin: 0; border: 0; background: none;
+    cursor: grab; touch-action: none; user-select: none; }
+  .grip span[aria-hidden] { width: 44px; height: 5px; border-radius: 3px; background: var(--edge); }
+}

@@ -1,6 +1,7 @@
+import './PlaceSearch.css';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { fmtAway, useUnits } from './units';
-import { distanceKm, type Area, type Loop, type LngLat } from './data';
+import { fmtAway, useUnits } from '../units';
+import { distanceKm, type Area, type Loop, type LngLat } from '../data';
 
 // A place search with a dropdown: it opens on tap with the places that have loops, and suggests
 // any town or city as you type, each with how many loops are near it (or how far the nearest is).
