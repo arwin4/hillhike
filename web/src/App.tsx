@@ -293,6 +293,21 @@ export default function App() {
     return { label, go: () => { goTo({ at, label: label.replace(/^Around /, ''), mine: false }); if (isSheet()) setSheet('half'); } };
   });
 
+  // nothing made from a covered place (mostly tarmac, as in the Ruhr valley): the nearest hill areas
+  // that have published hikes, to try instead
+  const hillier = useMemo(() => {
+    if (!making?.done || found.length || !data) return [];
+    const out: { label: string; go: () => void }[] = [], seen = new Set<string>();
+    for (const l of [...data.loops].sort((a, b) => distanceKm(making.at, a.start) - distanceKm(making.at, b.start))) {
+      if (distanceKm(making.at, l.start) > 40 || out.length === 2) break;
+      const place = title(l);
+      if (seen.has(place)) continue;
+      seen.add(place);
+      out.push({ label: `Try ${place}`, go: () => { stopMaking(); goTo({ at: l.start, label: place, mine: false }); } });
+    }
+    return out;
+  }, [making?.done, found.length, data]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (error) return <main className="fatal"><h1>Too Flat</h1><p>The loops could not be loaded. Try again in a minute.</p></main>;
 
   return (
@@ -323,7 +338,7 @@ export default function App() {
             ? <MakeFlow pinLabel={pinLabel} origin={origin} makeState={makeState} spec={spec} onSpec={s => { if (s.exact && !spec.exact && isSheet()) setSheet('half'); setSpec(s); }} making={making} found={found} reliefs={data?.reliefs}
                 hovered={hovered} onPick={select} onHover={setHovered} onMake={make} onStop={() => { makeAbort.current?.abort(); makeAbort.current = null; setMaking(m => m && { ...m, done: true }); }}
                 onAgain={() => { stopMaking(); }} onBack={() => { stopMaking(); setFlow('find'); }}
-                regions={regions}
+                regions={regions} hillier={hillier}
                 search={data && <PlaceSearch areas={data.areas} loops={data.loops} bias={centre} canMake={coverReady ? at => covers(at[1], at[0]) : undefined}
                   onFocus={() => { if (isSheet()) setSheet('full'); }} onPick={p => { goTo({ at: p.at, label: p.label, mine: false }); if (isSheet()) setSheet('half'); }} />} />
             : <Finder data={data} list={list} mode={mode} here={here} locating={locating} filters={filters} bias={view ? [(view[0] + view[2]) / 2, (view[1] + view[3]) / 2] : null}

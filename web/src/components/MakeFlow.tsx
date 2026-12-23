@@ -11,12 +11,12 @@ import './MakeFlow.css';
 
 // Making new loops on this device: its own short flow. Where from, how long, how hilly, then the
 // loops as they come. The choices start from the list's filters but never change them.
-export default function MakeFlow({ origin, makeState, spec, onSpec, making, found, reliefs, hovered, onPick, onHover, onMake, onStop, onAgain, onBack, regions, search, pinLabel }: {
+export default function MakeFlow({ origin, makeState, spec, onSpec, making, found, reliefs, hovered, onPick, onHover, onMake, onStop, onAgain, onBack, regions, hillier = [], search, pinLabel }: {
   pinLabel?: string | null;
   origin: Here | null; makeState: 'wait' | 'ok' | 'outside'; spec: Spec; onSpec: (s: Spec) => void;
   making: (Progress & { from: string; kept: number; max: number }) | null; found: FoundLoop[]; reliefs?: Index['reliefs'];
   hovered: string | null; onPick: (id: string) => void; onHover: (id: string | null) => void;
-  onMake: () => void; onStop: () => void; onAgain: () => void; onBack: () => void; regions?: { label: string; go: () => void }[]; search?: React.ReactNode;
+  onMake: () => void; onStop: () => void; onAgain: () => void; onBack: () => void; regions?: { label: string; go: () => void }[]; hillier?: { label: string; go: () => void }[]; search?: React.ReactNode;
 }) {
   useUnits();
   const made = found.filter(l => l.region !== 'Shared loop');
@@ -67,6 +67,7 @@ export default function MakeFlow({ origin, makeState, spec, onSpec, making, foun
           <button type="button" className="clear" onClick={onAgain}>Change</button></h2>
         {making.fellBack && !!made.length && <Hint>Nothing from that exact spot. These start nearby.</Hint>}
         {!made.length && <Warning>{why}</Warning>}
+        {!made.length && !!hillier.length && <div className="regions">{hillier.map(h => <button key={h.label} type="button" className="btn" onClick={h.go}>{h.label}</button>)}</div>}
         {!!made.length && <ol className="loops arrive">{made.map((l, i) => <LoopCard key={l.id} l={l} d={null} relief={l.relief ? reliefs?.[l.relief] : undefined} hot={hovered === l.id} onPick={onPick} onHover={onHover} style={{ '--i': i } as React.CSSProperties} />)}</ol>}
       </>}
     </article>

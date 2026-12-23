@@ -28,4 +28,4 @@ export const OutsideCoverage: Story = { args: {} as never, render: () => <Flow m
 export const Making: Story = { args: {} as never, render: () => <Flow making={progress({})} found={[made]} /> };
 export const Done: Story = { args: {} as never, render: () => <Flow making={progress({ done: true })} found={[made]} /> };
 export const FellBack: Story = { args: {} as never, render: () => <Flow start={{ len: 'mid', climb: [], exact: true }} making={progress({ done: true, fellBack: true })} found={[made]} /> };
-export const NothingFound: Story = { args: {} as never, render: () => <Flow making={progress({ done: true, found: 0, kept: 0, rejected: { ...rejected, paved: 9 } })} /> };
+export const NothingFound: Story = { args: {} as never, render: () => <Flow making={progress({ done: true, found: 0, kept: 0, rejected: { ...rejected, paved: 9 } })} hillier={[{ label: 'Try Siebengebirge', go: noop }, { label: 'Try Bergisches Land', go: noop }]} /> };
