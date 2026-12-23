@@ -413,3 +413,8 @@ Checks: site_check 69/80, 40 stories with 0 faults, generate run clean.
 3. Solid without backdrop-filter support or with prefers-reduced-transparency.
 4. Fewer controls: with glass on, the + and − buttons go on wide screens (scroll, double-click and pinch zoom); the layer button moves up under the compass. Phones already had no zoom buttons.
 5. Flags share `flag()` in model.ts. Satellite and Mapbox can't be reached from the sandbox, so contrast was checked over a dark striped stand-in.
+
+## 23 Dec 2026, round 11d: when a covered place gives nothing
+
+1. Generating now covers Rhine-Ruhr, Birmingham and New York too (PR 72, the phone search thread); the outside-coverage regions list picks them up from the tile indexes on its own.
+2. Where a covered place gives no hikes (mostly tarmac, as in the Ruhr valley), the warning now has up to two buttons for the nearest hill areas with published hikes within 40 km ("Try Siebengebirge"); a tap moves there and goes back to the choices. Story MakeFlow/NothingFound; 41 stories, 0 faults; site check 69. Witten gave 1 hike in a live test.
