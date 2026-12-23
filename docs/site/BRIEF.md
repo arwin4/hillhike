@@ -54,8 +54,10 @@ several cities and many more loops (the map, the list and the area buttons). Bey
    one primary action per screen and the climbing tags, sun ink #93520F for small text accents.
    Landscape tints for surfaces and relief: moss #D6E6C5, sky #CFE2EA, heather #E7D7EA,
    clay #F2D8C2. Pill buttons with an ink outline and a hard offset shadow on hover; cards 14 px.
-   Type: Bricolage Grotesque (SIL Open Font License, so commercial use is fine), tight and heavy
-   for headlines, uppercase tracked labels for small headings.
+   Type (Arwin's pairing, 23 Dec): Outfit Semi Bold for headings, hike names and figures (OFL,
+   bundled); Switzer for text (Fontshare's ITF Free Font License, loaded from Fontshare's CDN, not
+   committed), Light only for running text at body size, heavier for labels and buttons.
+   Uppercase tracked labels for small headings.
 6. **Works anywhere.** Each area still gets one self-contained page that works offline and in
    sandboxed viewers (CLAUDE.md), at `/<area>/offline.html`; `/<area>/` redirects to the app. The map app may use online tiles, but never depends on a
    paid service: without the Mapbox token it draws its own relief from open terrain tiles.

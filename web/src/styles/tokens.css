@@ -12,7 +12,9 @@
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 18px; --s-6: 24px;
   /* type: sizes by role */
   --t-micro: 11px; --t-fine: 12px; --t-label: 13px; --t-small: 14px; --t-ui: 15px; --t-body: 16px; --t-title: 19px; --t-stat: 22px;
-  --font: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Outfit Semi Bold for headings, Switzer for text (Arwin's pairing, 23 Dec) */
+  --font: "Switzer", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-head: "Outfit Variable", "Switzer", ui-sans-serif, system-ui, sans-serif;
   /* shape and depth */
   --radius: 14px; --radius-s: 10px; --pill: 999px; --target: 44px; --border: 1.5px;
   --shadow: 0 1px 2px rgb(30 43 34 / .08); --lift: 0 10px 30px rgb(30 43 34 / .16);

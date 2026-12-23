@@ -1,5 +1,5 @@
 import type { Preview } from '@storybook/react-vite';
-import '@fontsource-variable/bricolage-grotesque';
+import '@fontsource-variable/outfit';
 import '../src/styles/tokens.css';
 import '../src/styles/base.css';
 import '../src/styles/glass.css';
