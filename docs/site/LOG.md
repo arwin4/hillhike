@@ -248,3 +248,11 @@ at the pin snapped to the nearest path; if 12 tries give nothing it goes on from
 and the list says "Nothing from that exact spot. These start nearby." Checked: a pin near Box Hill
 gave 5 loops from the pin in about 5 s; a pin in the flat Thames valley at Henley fell back to 4
 loops from car parks 2.6–3 mi away. site_check 70/80, nothing clipped, no axe issues.
+
+## 23 Dec 2026, round 7c: quieter map credits
+
+Arwin: "smaller disclaimer and align it properly". The credits were a 44 px white pill with the info
+button off-centre. Now a 24 px, translucent pill with 10 px text on one line and the icon centred
+on its right end (the button keeps a 44 px target). On phones the credits ride just above the sheet
+(closed or half), so they're never hidden under it. Mapbox and OpenStreetMap credits unchanged.
+site_check 70/80, nothing clipped.
