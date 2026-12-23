@@ -33,3 +33,6 @@
 /* the place list hangs from the search pill as one shape: shared outline and shadow, a soft divider */
 .find-wrap.open .find { border-radius: 27px 27px 0 0; border-bottom-color: transparent; box-shadow: 0 6px 18px rgb(30 43 34 / .12); position: relative; }
 .find-wrap.open .find::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: -1px; height: 1px; background: var(--line); }
+/* React Aria keeps an overlay invisible until it has measured a still trigger; this list is placed by
+   CSS and the sheet is still sliding up when it opens, so that wait showed nothing for most of a second */
+.drop { opacity: 1 !important; clip: auto !important; clip-path: none !important; mask-image: none !important; }
