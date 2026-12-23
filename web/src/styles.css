@@ -25,9 +25,7 @@ a { color: inherit; }
 .bar { position: absolute; z-index: 3; top: 12px; left: 12px; display: flex; gap: 8px; pointer-events: none; }
 .brand { pointer-events: auto; display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px;
   border-radius: var(--pill); background: var(--surface); box-shadow: var(--shadow), 0 0 0 1px var(--line); text-decoration: none; }
-/* the wordmark: "Flat" squashed flat; the margin makes room, since a transform takes none */
-.logo { font-size: 20px; line-height: 1; font-weight: 800; letter-spacing: -.03em; white-space: nowrap; }
-.logo .flat { display: inline-block; margin: 0 .95em 0 .2em; letter-spacing: -.01em; transform: scale(1.38, .6); transform-origin: 0 78%; }
+.logo { display: block; height: 20px; width: auto; color: var(--ink); }
 
 /* the panel: a floating card on wide screens, a bottom sheet on phones */
 /* on wide screens the card is as tall as its content, up to the window */
@@ -45,6 +43,8 @@ a { color: inherit; }
     .panel { transition: translate 360ms linear(0, .5 18%, 1.03 40%, .99 60%, 1); }
   }
   .panel.half { translate: 0 max(0px, calc(100% - 52dvh)); }
+  /* below full height the whole sheet drags (App.tsx useSheetTouch), so the browser mustn't scroll it */
+  .panel.half .scroll, .panel.closed .scroll { touch-action: none; }
   /* half open, the lower part of the sheet is off screen: let the list scroll clear of it */
   .panel.half .scroll { padding-bottom: calc(48dvh - 64px - env(safe-area-inset-top) + 20px); }
   .panel.closed { translate: 0 calc(100% - 52px - env(safe-area-inset-bottom)); }

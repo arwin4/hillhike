@@ -103,3 +103,18 @@ look 8, total 83.
 4. **Map credits** open clear of their 44 px button (the rules now beat MapLibre's own CSS).
 5. **Brief:** new cities are no longer off limits; the home page has to hold many of them
    (now first in the backlog).
+
+## 23 Dec 2026, round 3b: a font that flattens well, drag the whole sheet
+
+1. **Logo:** Arwin asked for a font that looks good flattened. Squashing Bricolage thinned its
+   horizontals while the verticals stayed heavy. Compared at 20 and 40 px: Anybody at 150%
+   width, Dela Gothic One, Unbounded, Krona One, all squashed. Picked Anybody Black: "Too" at 85%
+   width, "Flat" at 150% width and 66% height, so it reads deliberately flat, not distorted. It
+   ships as SVG outlines (no extra font download); the favicon is the flat F on sun.
+2. **Sheet:** any part of the sheet drags it on a touch screen, not just the tab. When the sheet
+   is full the list scrolls, and pulling down from the top of the list brings the sheet down.
+   Taps on buttons and cards still work. Checked with real touch events (CDP): drag the heading
+   up to full, scroll the list, pull down at the top to close, tap a card.
+
+Automated 70 of 80 (F6 now drags the sheet's heading, not the tab). No JS errors, no axe
+violations, no small targets.

@@ -4,7 +4,7 @@ import Profile from './Profile';
 import Preview from './Preview';
 import Logo from './Logo';
 import StartIcon from './StartIcon';
-import { distanceKm, fmtAway, fmtKm, loadIndex, loadLoop, type Index, type Loop, type LoopDetail, type LngLat } from './data';
+import { distanceKm, isSheet, fmtAway, fmtKm, loadIndex, loadLoop, type Index, type Loop, type LoopDetail, type LngLat } from './data';
 
 type Locating = 'idle' | 'asking' | 'denied' | 'failed';
 
@@ -27,6 +27,8 @@ export default function App() {
   const [areaId, setAreaId] = useState<string | null>(areaFromUrl);
   const [focus, setFocus] = useState<{ bounds: [LngLat, LngLat]; key: number } | null>(null);
   const [sheet, setSheet] = useState<Sheet>('half');
+  const panelRef = useRef<HTMLElement>(null);
+  useSheetTouch(panelRef, sheet, setSheet);
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => { scroller.current?.scrollTo({ top: 0 }); }, [selectedId]);
   // once located, bring the nearest loops into view in the panel
@@ -108,7 +110,7 @@ export default function App() {
       </header>
       {data && <MapView areas={data.areas} loops={data.loops} selected={selected} detail={detail} hovered={hovered}
         me={me} focus={focus} sheet={sheet} onSelect={select} onHover={setHovered} />}
-      <section className={`panel ${sheet}`} aria-label={selected ? title(selected) : 'Find a loop'}>
+      <section ref={panelRef} className={`panel ${sheet}`} aria-label={selected ? title(selected) : 'Find a loop'}>
         <Grip sheet={sheet} onChange={setSheet} />
         <div className="scroll" ref={scroller}>
           {selected
@@ -198,45 +200,97 @@ function Detail({ loop, detail, away, onBack }: { loop: Loop; detail: LoopDetail
   );
 }
 
-// The sheet's pull tab on phones: drag it up to a full-height list, down to half or to just the
-// tab, or tap it. The sheet follows the finger and settles on the nearest stop, or the next stop
-// in the direction it was flicked.
+// Dragging the phone sheet. The stops match the CSS: full at 0, half leaves 52dvh showing,
+// closed leaves just the tab. The sheet follows the finger and settles on the nearest stop, or
+// carries on to the next one when flicked.
+type Drag = { y: number; t: number; base: number; stops: Record<Sheet, number>; panel: HTMLElement };
+const ORDER: Sheet[] = ['full', 'half', 'closed'];
+
+function startDrag(panel: HTMLElement, sheet: Sheet, y: number, t: number): Drag {
+  const h = panel.offsetHeight, tab = panel.querySelector<HTMLElement>('.grip')?.offsetHeight ?? 44;
+  const stops = { full: 0, half: Math.max(0, h - innerHeight * 0.52), closed: h - tab - 8 };
+  return { y, t, base: stops[sheet], stops, panel };
+}
+function moveDrag(d: Drag, y: number) {
+  d.panel.style.transition = 'none';
+  d.panel.style.translate = `0 ${Math.min(d.stops.closed, Math.max(0, d.base + y - d.y))}px`;
+}
+function endDrag(d: Drag, y: number, t: number): Sheet {
+  const dy = y - d.y, v = dy / Math.max(1, t - d.t), pos = d.base + dy;
+  d.panel.style.transition = '';
+  d.panel.style.translate = '';
+  const nearest = (c: Sheet[]) => c.reduce((a, b) => (Math.abs(d.stops[b] - pos) < Math.abs(d.stops[a] - pos) ? b : a));
+  const ahead = ORDER.filter(k => (v < 0 ? d.stops[k] < pos : d.stops[k] > pos));
+  return Math.abs(v) > 0.5 && ahead.length ? nearest(ahead) : nearest(ORDER);
+}
+
+// Touch anywhere on the sheet drags it (Arwin, 23 Dec), except where the list should scroll:
+// when the sheet is full, a drag scrolls the list, and only pulls the sheet down from the top.
+// Touch events, because only a non-passive touchmove can stop the browser's own scrolling.
+function useSheetTouch(panel: React.RefObject<HTMLElement | null>, sheet: Sheet, onChange: (s: Sheet) => void) {
+  const live = useRef({ sheet, onChange });
+  live.current = { sheet, onChange };
+  useEffect(() => {
+    const el = panel.current;
+    if (!el) return;
+    let start: { y: number; t: number; scroll: HTMLElement | null } | null = null;
+    let drag: Drag | null = null;
+    const onStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1 || !isSheet()) { start = null; return; }
+      start = { y: e.touches[0].clientY, t: e.timeStamp, scroll: el.querySelector('.scroll') };
+      drag = null;
+    };
+    const onMove = (e: TouchEvent) => {
+      if (!start) return;
+      const y = e.touches[0].clientY, dy = y - start.y;
+      if (!drag) {
+        if (Math.abs(dy) < 8) return;
+        const atTop = (start.scroll?.scrollTop ?? 0) <= 0;
+        if (live.current.sheet === 'full' && !(atTop && dy > 0)) { start = null; return; } // let the list scroll
+        drag = startDrag(el, live.current.sheet, start.y, start.t);
+      }
+      e.preventDefault();
+      moveDrag(drag, y);
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (drag) live.current.onChange(endDrag(drag, e.changedTouches[0].clientY, e.timeStamp));
+      start = null; drag = null;
+    };
+    el.addEventListener('touchstart', onStart, { passive: true });
+    el.addEventListener('touchmove', onMove, { passive: false });
+    el.addEventListener('touchend', onEnd);
+    el.addEventListener('touchcancel', onEnd);
+    return () => {
+      el.removeEventListener('touchstart', onStart);
+      el.removeEventListener('touchmove', onMove);
+      el.removeEventListener('touchend', onEnd);
+      el.removeEventListener('touchcancel', onEnd);
+    };
+  }, [panel]);
+}
+
+// The pull tab: a tap toggles the sheet; with a mouse it can be dragged too (touch is handled
+// for the whole sheet above).
 function Grip({ sheet, onChange }: { sheet: Sheet; onChange: (s: Sheet) => void }) {
-  const drag = useRef<{ y: number; t: number; base: number; stops: Record<Sheet, number>; moved: boolean; panel: HTMLElement } | null>(null);
+  const drag = useRef<Drag | null>(null);
   const dragged = useRef(false);
   const down = (e: React.PointerEvent<HTMLButtonElement>) => {
     const panel = e.currentTarget.closest<HTMLElement>('.panel');
-    if (!panel || e.button > 0) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
     dragged.current = false; // a drag swallows only its own click, never the next tap
-    const h = panel.offsetHeight;
-    // the same stops as the CSS: full at 0, half leaves 52dvh showing, closed leaves the tab
-    const stops = { full: 0, half: Math.max(0, h - innerHeight * 0.52), closed: h - e.currentTarget.offsetHeight - 8 };
-    drag.current = { y: e.clientY, t: e.timeStamp, base: stops[sheet], stops, moved: false, panel };
+    if (!panel || e.pointerType !== 'mouse' || e.button > 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = startDrag(panel, sheet, e.clientY, e.timeStamp);
   };
   const move = (e: React.PointerEvent) => {
     const d = drag.current;
-    if (!d) return;
-    const dy = e.clientY - d.y;
-    if (!d.moved && Math.abs(dy) < 6) return;
-    d.moved = true;
-    d.panel.style.transition = 'none';
-    d.panel.style.translate = `0 ${Math.min(d.stops.closed, Math.max(0, d.base + dy))}px`;
+    if (!d || (!dragged.current && Math.abs(e.clientY - d.y) < 6)) return;
+    dragged.current = true;
+    moveDrag(d, e.clientY);
   };
   const up = (e: React.PointerEvent) => {
     const d = drag.current;
     drag.current = null;
-    if (!d?.moved) return;
-    dragged.current = true;
-    const dy = e.clientY - d.y, v = dy / Math.max(1, e.timeStamp - d.t), pos = d.base + dy;
-    const order: Sheet[] = ['full', 'half', 'closed'];
-    const nearest = (cands: Sheet[]) => cands.reduce((a, b) => (Math.abs(d.stops[b] - pos) < Math.abs(d.stops[a] - pos) ? b : a));
-    // a flick carries on to the next stop past where the finger let go; a slow drag settles nearest
-    const ahead = order.filter(k => (v < 0 ? d.stops[k] < pos : d.stops[k] > pos));
-    const next = Math.abs(v) > 0.5 && ahead.length ? nearest(ahead) : nearest(order);
-    d.panel.style.transition = '';
-    d.panel.style.translate = '';
-    onChange(next);
+    if (d && dragged.current) onChange(endDrag(d, e.clientY, e.timeStamp));
   };
   const label = sheet === 'closed' ? 'Show the list' : sheet === 'half' ? 'Hide the list' : 'Show more map';
   return (

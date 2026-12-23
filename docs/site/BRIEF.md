@@ -27,12 +27,15 @@ Arwin, 23 Dec 2026: no separate page per loop or area; a picked loop opens on th
 the URL says which (`/?loop=london-3`; old `/london/#loop-3` links redirect there). Cards look
 like the old loop pages' cards (relief preview, sun climbing tag) and lead with the hill area,
 not the start's name. The paved share is not shown on cards: it is always low, so it doesn't
-tell loops apart. The logo is type only, nothing outdoorsy: "Too" with "Flat" squashed flat.
+tell loops apart. The logo is type only, nothing outdoorsy: "Too" with "Flat" squashed flat,
+in Anybody Black (SIL OFL) drawn at 150% width before squashing, so the horizontals stay heavy
+(Arwin asked for a font that looks good flattened). It ships as outlines, not as a web font.
 Starts show as signs, not words: P for a car park, a train for a station.
 
 Arwin, 23 Dec 2026: more cities are welcome again, bigger cities in fairly flat country, since
 that is where the audience lives. Another thread generates them; the site has to hold up with
-several cities and many more loops (the map, the list and the area buttons).
+several cities and many more loops (the map, the list and the area buttons). Beyond Europe too
+(New York is planned after Paris), so US loops need miles and feet.
 
 ## Principles
 

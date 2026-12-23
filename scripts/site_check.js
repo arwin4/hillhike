@@ -144,19 +144,19 @@ function score(R) {
     r.reload_same_loop = (await page.locator('h1').innerText()) === h1;
 
     if (name === 'phone') {
-      // the pull tab, with touch: drag down to close, up from there to full height, tap to half
-      const grip = async () => { const g = await page.locator('.grip').boundingBox(); return [g.x + g.width / 2, g.y + g.height / 2]; };
-      let [gx, gy] = await grip();
-      await touchDrag(page, gx, gy, gy + 300);
+      // the sheet, with touch: drag the tab down to close, tap it to open, then drag the sheet's
+      // own text (not the tab) up to full height
+      const g = await page.locator('.grip').boundingBox();
+      await touchDrag(page, g.x + g.width / 2, g.y + g.height / 2, g.y + 300);
       r.drag_closes = await page.locator('.panel.closed').count() === 1;
       await page.screenshot({ path: path.join(out, `${name}-closed.png`) });
-      [gx, gy] = await grip();
-      await touchDrag(page, gx, gy, 90);
-      r.drag_up_full = await page.locator('.panel.full').count() === 1;
-      await page.screenshot({ path: path.join(out, `${name}-full.png`) });
       await page.locator('.grip').tap();
       await page.waitForTimeout(600);
       r.tap_opens = await page.locator('.panel.half').count() === 1;
+      const h = await page.locator('.panel h1').boundingBox();
+      await touchDrag(page, h.x + 40, h.y + h.height / 2, 80);
+      r.drag_up_full = await page.locator('.panel.full').count() === 1;
+      await page.screenshot({ path: path.join(out, `${name}-full.png`) });
       // links shared before the area pages were retired
       await page.goto(base + 'london/#loop-3', { waitUntil: 'load' });
       await page.waitForTimeout(2000);
