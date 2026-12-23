@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { fmtAway, useUnits } from './units';
 import { distanceKm, type Area, type Loop, type LngLat } from './data';
 
 // A place search with a dropdown: it opens on tap with the places that have loops, and suggests
@@ -28,9 +29,10 @@ async function suggest(q: string, bias: LngLat | null, signal: AbortSignal): Pro
   });
 }
 
-export default function PlaceSearch({ areas, loops, bias, onPick, onFocus }: {
-  areas: Area[]; loops: Loop[]; bias: LngLat | null; onPick: (p: Place) => void; onFocus?: () => void;
+export default function PlaceSearch({ areas, loops, bias, onPick, onFocus, children }: {
+  areas: Area[]; loops: Loop[]; bias: LngLat | null; onPick: (p: Place) => void; onFocus?: () => void; children?: React.ReactNode;
 }) {
+  useUnits();
   const id = useId();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
@@ -67,7 +69,7 @@ export default function PlaceSearch({ areas, loops, bias, onPick, onFocus }: {
     if (o.area) return `${o.area.loops} loops`;
     let n = 0, best = Infinity;
     for (const l of loops) { const d = distanceKm(o.at, l.start); if (d <= NEAR_KM) n++; best = Math.min(best, d); }
-    return n ? `${n} loop${n > 1 ? 's' : ''}` : best < Infinity ? `nearest ${Math.round(best)} km` : 'none yet';
+    return n ? `${n} loop${n > 1 ? 's' : ''}` : best < Infinity ? `nearest ${fmtAway(best).replace(' away', '')}` : 'none yet';
   };
 
   const pick = (o: Option) => {
@@ -85,13 +87,14 @@ export default function PlaceSearch({ areas, loops, bias, onPick, onFocus }: {
     <search className="find-wrap" ref={box}
       onBlur={e => { if (!box.current?.contains(e.relatedTarget as Node)) setOpen(false); }}>
       <div className="find">
+        <svg className="glass" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
         <label className="sr" htmlFor={`${id}-q`}>Town or city</label>
-        <input id={`${id}-q`} type="search" placeholder="Or a town or city" value={q} role="combobox"
+        <input id={`${id}-q`} type="search" placeholder="Town or city" value={q} role="combobox"
           aria-expanded={open && options.length > 0} aria-controls={`${id}-list`} aria-autocomplete="list"
           aria-activedescendant={open && options[active] ? `${id}-${options[active].id}` : undefined}
           onChange={e => { setQ(e.target.value); setOpen(true); }} onFocus={() => { setOpen(true); onFocus?.(); }} onClick={() => setOpen(true)} onKeyDown={key}
           autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="search" />
-        <svg className="glass" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+        {children}
       </div>
       {open && (options.length > 0 || state !== 'idle' || fold(q).length >= 2) && (
         <ul className="drop" id={`${id}-list`} role="listbox" aria-label="Places">
