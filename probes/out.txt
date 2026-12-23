@@ -2,13 +2,13 @@ Traceback (most recent call last):
   File "/home/runner/work/hillhike/hillhike/probes/sample.py", line 23, in <module>
     v = r.sample(lat, lon)
         ^^^^^^^^^^^^^^^^^^
-  File "/home/runner/work/hillhike/hillhike/hillhike/dem.py", line 294, in sample
+  File "/home/runner/work/hillhike/hillhike/hillhike/dem.py", line 302, in sample
     a = self._tile(i, j)
         ^^^^^^^^^^^^^^^^
-  File "/home/runner/work/hillhike/hillhike/hillhike/dem.py", line 263, in _tile
+  File "/home/runner/work/hillhike/hillhike/hillhike/dem.py", line 271, in _tile
     a = self._fetch_tile(i, j)
         ^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/runner/work/hillhike/hillhike/hillhike/dem.py", line 196, in _fetch_tile
+  File "/home/runner/work/hillhike/hillhike/hillhike/dem.py", line 204, in _fetch_tile
     self._discover()
 RuntimeError: hrdem: no coverages in capabilities
 /home/runner/work/hillhike/hillhike/probes/sample.py:27: RuntimeWarning: All-NaN slice encountered
@@ -16,48 +16,17 @@ RuntimeError: hrdem: no coverages in capabilities
 ign: [83.0, 114.6, 106.6, 157.0, 170.9, 78.3]
    terrarium [90.1, 125.6, 107.1, 154.5, 171.6, 79.7]
    tile shape (400, 400) min 98.2 max 177.6 nan 0.00
-  [usgs18] HTTP 504, waiting before retry
-  [usgs18] HTTP 504, waiting before retry
-  [usgs18] HTTP 504, waiting before retry
 usgs18: [52.1, 25.7, 114.8, 226.2, 259.1, 98.5]
    terrarium [52.7, 8.2, 114.0, 224.1, 266.2, 111.4]
    tile shape (400, 400) min 89.5 max 396.3 nan 0.00
 hrdem: FAILED
-  [ga5m] coverage Coverage1, axes ('y', 'x')
+  [ga5m] coverage Coverage1, axes ('x', 'y')
 ga5m: [nan, nan, nan, nan, nan, nan]
    terrarium [419.0, 484.0, 484.0, 195.0, 349.0, 576.0]
    tile shape (400, 400) min nan max nan nan 1.00
-https://datacube.services.geo.ca/ows/elevation?service=WCS&request=GetCapabilities&version=2.0.1 200 https://datacube.services.geo.ca/wrapper/ogc/elevation-hrdem-mosaic?service=WCS&request=GetCapabilities&version=2.0.1
-  ids: []
-https://datacube.services.geo.ca/ows/elevation/?service=WCS&request=GetCapabilities&version=2.0.1 200 https://datacube.services.geo.ca/wrapper/ogc/elevation-hrdem-mosaic?service=WCS&request=GetCapabilities&version=2.0.1
-  ids: []
-ga describe: <?xml version="1.0" encoding="UTF-8"?>
-<wcs:CoverageDescriptions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
- xmlns="http://www.opengis.net/gml/3.2"
- xmlns:wcs="http://www.opengis.net/wcs/2.0"
- xmlns:ows="http://www.opengis.net/ows/2.0"
- xmlns:gml="http://www.opengis.net/gml/3.2"
- xmlns:gmlcov="http://www.opengis.net/gmlcov/1.0"
- xmlns:swe="http://www.opengis.net/swe/2.0"
- xmlns:crs="http://www.opengis.net/wcs/service-extension/crs/1.0"
- xmlns:xlink="http://www.w3.org/1999/xlink"
- xsi:schemaLocation="http://www.opengis.net/wcs/2.0 http://schemas.opengis.net/wcs/2.0/wcsDescribeCoverage.xsd http://www.opengis.net/swe/2.0 http://schemas.opengis.net/sweCommon/2.0/swe.xsd">
-  <wcs:CoverageDescription>     <gml:boundedBy>
-      <gml:Envelope srsName="http://www.opengis.net/def/crs/EPSG/0/4283" axisLabels="y x" uomLabels="Degree Degree" srsDimension="2">
-        <gml:lowerCorner>-43.4627694419141051 114.09855219640832</gml:lowerCorner>
-        <gml:upperCorner>-9.86608416402494015 153.677464491257865</gml:upperCorner>
-      </gml:Envelope>
-   </gml:boundedBy>
-    <wcs:CoverageId>Coverage1</wcs:CoverageId>
-    <gml:domainSet>
-      <gml:RectifiedGrid gml:id="grid_Coverage1" dimension="2">
-        <gml:limits>
-          <gml:GridEnvelope>
-            <gml:low>0 0</gml:low>
-            <gml:high>651082 718786</gml:high>
-          </gml:GridEnvelope>
-        </gml:limits>
-        <gml:axisLabels>y x</gml:axisLabels>
-        <gml:origin>
-          <gml:Point gml:id="grid_origin
+hrdem caps: 200 application/xml <Capabilities xmlns="http://www.opengis.net/wcs/1.1.1" xmlns:ows="http://www.opengis.net/ows/1.1" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1.1">
+    <ows:ServiceIdentification>
+        <ows:Title>WCS</ows:Title>
+        <ows:Abstract>Natural Resources Canada OGC Web Coverage Service (WC
+  ids: ['dsm', '\n        ', 'dtm', '\n        ']
 geofabrik ile-de-france 301
