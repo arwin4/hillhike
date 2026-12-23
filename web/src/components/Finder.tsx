@@ -10,14 +10,14 @@ import FilterMenu from './FilterMenu';
 import './Finder.css';
 
 export default function Finder({ data, list, mode, here, locating, filters, bias, hovered, onLocate, onPlace, onSearchFocus, onFilters, onClear, onPick, onHover,
-  onOpenMake, gen, hasHikes, askWhere, onAskWhere, shared, canMake }: {
+  onOpenMake, gen, hasHikes, shared, canMake }: {
   data: Index | null; list: { l: Loop; d: number | null }[]; mode: 'near' | 'view' | 'centre' | 'all'; here: Here | null;
   locating: Locating; filters: Filters; bias: LngLat | null; hovered: string | null;
   onLocate: () => void; onPlace: (p: Place) => void; onSearchFocus: () => void; onFilters: (f: Filters) => void; onClear: () => void;
   onPick: (id: string) => void; onHover: (id: string | null) => void;
-  onOpenMake: () => void; gen: string | null; hasHikes: boolean; askWhere: boolean; onAskWhere: () => void; shared: 'idle' | 'busy' | 'gone'; canMake?: (at: LngLat) => boolean;
+  onOpenMake: () => void; gen: string | null; hasHikes: boolean; shared: 'idle' | 'busy' | 'gone'; canMake?: (at: LngLat) => boolean;
 }) {
-  const genLine = <li><button type="button" className="genline" onClick={gen ? onOpenMake : onAskWhere}><GenIcon />Generate your own hikes{gen ? ` ${gen}` : ''}</button></li>;
+  const genLine = <li><button type="button" className="genline" onClick={onOpenMake}><GenIcon />Generate your own hikes{gen ? ` ${gen}` : ''}</button></li>;
   const card = (l: Loop, d: number | null) => <LoopCard key={l.id} l={l} d={d} relief={l.relief ? data?.reliefs[l.relief] : undefined} hot={hovered === l.id} onPick={onPick} onHover={onHover} />;
   // more than about an hour's drive to the nearest loop: offer to ask for the area up front
   const far = !!here && (list[0]?.d ?? Infinity) > FAR_KM;
@@ -36,7 +36,6 @@ export default function Finder({ data, list, mode, here, locating, filters, bias
       {locating === 'failed' && <Warning>Your location could not be found. Search for a place instead.</Warning>}
       {shared === 'busy' && <Hint live>Rebuilding the shared loop…</Hint>}
       {shared === 'gone' && <Warning>This shared loop can’t be rebuilt any more: the map data has been updated since.</Warning>}
-      {askWhere && <Hint live>Pick a place to generate hikes around it.</Hint>}
       {/* one line over the list: what it shows, then Clear and the filters (Arwin, 23 Dec: three blocks, not five) */}
       <div className="listhead">
         <h2>{head}</h2>

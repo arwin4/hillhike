@@ -12,3 +12,10 @@
 .chips .react-aria-Radio[data-focus-visible] { outline: 3px solid var(--sun); outline-offset: 1px; }
 .chips[data-disabled] .chips-row { opacity: .6; }
 .chips .react-aria-Radio[data-disabled] { cursor: default; }
+/* the four steepness grades: a row of toggles, any mix; shorter text so "Very steep" fits */
+.grades .react-aria-Radio { padding: 0 6px; font-size: var(--t-small); }
+.grades .react-aria-Radio { border: 0; background: none; font-family: inherit; color: inherit; padding: 0 4px; }
+.grades .react-aria-Radio[data-selected] { background: var(--ink); color: var(--surface); }
+.grades .react-aria-Radio[data-hovered]:not([data-selected]) { background: var(--subtle); }
+/* on a narrow phone "Very steep" may take two short lines rather than be cut */
+.grades .react-aria-Radio { padding: 0 2px; white-space: normal; text-align: center; line-height: 1.05; overflow: visible; }

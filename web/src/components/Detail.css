@@ -15,3 +15,5 @@
 @media (max-width: 759px), (pointer: coarse) and (orientation: portrait) {
   .detail-pv.pvbox { aspect-ratio: 3; }
 }
+/* one quiet line by the download (Arwin, 23 Dec: own responsibility) */
+.disclaimer { margin: var(--s-2) 0 0; font-size: var(--t-fine); color: var(--mute); }

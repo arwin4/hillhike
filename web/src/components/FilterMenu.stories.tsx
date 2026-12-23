@@ -12,5 +12,5 @@ function Live({ start }: { start: Filters }) {
 const meta: Meta = { title: 'FilterMenu', parameters: { layout: 'padded' } };
 export default meta;
 type Story = StoryObj;
-export const Empty: Story = { render: () => <Live start={{ len: '', climb: '' }} /> };
-export const OneSet: Story = { render: () => <Live start={{ len: '', climb: '35' }} /> };
+export const Empty: Story = { render: () => <Live start={{ len: '', climb: [] }} /> };
+export const OneSet: Story = { render: () => <Live start={{ len: '', climb: [0, 1] }} /> };

@@ -1,0 +1,4 @@
+{
+  "_why": "Wording Arwin may change, kept in one place: the web app imports it, scripts/export_web_data.py puts the disclaimer in the published GPX files.",
+  "disclaimer": "Based on map data. Check the route yourself and hike at your own risk."
+}
