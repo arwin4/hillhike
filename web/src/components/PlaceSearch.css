@@ -36,3 +36,4 @@
 /* React Aria keeps an overlay invisible until it has measured a still trigger; this list is placed by
    CSS and the sheet is still sliding up when it opens, so that wait showed nothing for most of a second */
 .drop { opacity: 1 !important; clip: auto !important; clip-path: none !important; mask-image: none !important; }
+.drop .st.mine { background: var(--ink); color: var(--surface); }

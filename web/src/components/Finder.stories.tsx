@@ -19,3 +19,4 @@ export const LocationBlocked: Story = { args: { locating: 'denied' } };
 export const NoMatches: Story = { args: { list: [] } };
 export const NoHikesHere: Story = { args: { mode: 'centre', hasHikes: false, gen: 'around Westhumble', here: null } };
 export const TopPick: Story = { args: { pick: loops[0].id, list: loops.map((l, i) => ({ l: i === 0 ? { ...l, qwhy: ['No long straights', '2% tarmac'] } : l, d: null })) } };
+export const WithYourHikes: Story = { args: { mine: [{ label: 'Dorking', at: [-0.333, 51.232], n: 5 }] } };

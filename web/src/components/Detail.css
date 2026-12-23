@@ -17,3 +17,4 @@
 }
 /* one quiet line by the download (Arwin, 23 Dec: own responsibility) */
 .disclaimer { margin: var(--s-2) 0 0; font-size: var(--t-fine); color: var(--mute); }
+.forget { justify-self: start; min-height: var(--target); color: var(--ink2); font-size: var(--t-small); font-weight: 600; }

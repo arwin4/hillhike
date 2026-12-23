@@ -15,7 +15,7 @@ const withDisclaimer = (g: string) => g.replace(/(<gpx[^>]*>)/, `$1\n<metadata><
 import { isSheet, type Index, type Loop, type LoopDetail } from '../data';
 import './Detail.css';
 
-export default function Detail({ loop, detail, away, reliefs, onBack, onShowStart }: { loop: Loop; detail: LoopDetail | null; away: number | null; reliefs?: Index['reliefs']; onBack: () => void; onShowStart?: () => void }) {
+export default function Detail({ loop, detail, away, reliefs, onBack, onShowStart, onForget }: { loop: Loop; detail: LoopDetail | null; away: number | null; reliefs?: Index['reliefs']; onBack: () => void; onShowStart?: () => void; onForget?: () => void }) {
   const [copied, setCopied] = useState(false);
   // a loop made on this device has no file on the server: build it here
   const gpx = useMemo(() => 'ele' in loop ? URL.createObjectURL(new Blob([withDisclaimer(toGpx(loop as FoundLoop))], { type: 'application/gpx+xml' }))
@@ -54,6 +54,7 @@ export default function Detail({ loop, detail, away, reliefs, onBack, onShowStar
         <button type="button" className="btn" onClick={share}>{copied ? 'Link copied' : 'Share'}</button>
       </div>
       <p className="disclaimer">{copy.disclaimer}</p>
+      {onForget && <button type="button" className="linkish forget" onClick={onForget}>Remove from your hikes</button>}
       <ReportLoop key={loop.id} loopId={loop.id} />
     </article>
   );
