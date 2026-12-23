@@ -18,6 +18,8 @@ import argparse
 import io
 import json
 import math
+import multiprocessing as mp
+import os
 import time
 from pathlib import Path
 
@@ -66,7 +68,8 @@ def encode(h, fmt="png"):
     if fmt == "webp":
         Image.fromarray(rgb).save(buf, "WEBP", lossless=True, quality=100, method=4)
     else:
-        Image.fromarray(rgb).save(buf, "PNG", compress_level=9)
+        # level 6: ten times faster than 9 for about 10% larger tiles
+        Image.fromarray(rgb).save(buf, "PNG", compress_level=6)
     return buf.getvalue()
 
 
@@ -107,7 +110,12 @@ def build(name, out_path=None, cache_dir="cache_elev", fmt="png", regions=None):
     for r, bb in srcs:
         print(f"[{r.name}] fetching {bb}")
         try:
-            r.ensure_bbox(tuple(bb))
+            from .dem import Terrain50Raster, WCSRaster
+            if isinstance(r, WCSRaster) and not isinstance(r, Terrain50Raster):
+                # web services: several requests at once
+                r.ensure_bbox(tuple(bb), workers=int(region.get("workers", 4)))
+            else:
+                r.ensure_bbox(tuple(bb))
         except RuntimeError as e:
             # a rate-limited service must not sink the region: the next source fills in,
             # and the shares printed at the end show how much it had to
@@ -119,28 +127,27 @@ def build(name, out_path=None, cache_dir="cache_elev", fmt="png", regions=None):
     used = {r.name: 0 for r, _ in srcs}
     written = nbytes = 0
     t1 = time.time()
+    # Encoding is CPU-bound: worker processes forked after the fetch share the sources'
+    # arrays copy-on-write. Chunks come back in order, so the archive stays clustered.
+    global _BUILD
+    _BUILD = (srcs, fmt)
+    chunks = [tiles[i:i + 200] for i in range(0, len(tiles), 200)]
+    nproc = int(region.get("processes", os.cpu_count() or 1))
     with open(out_path, "wb") as f:
         w = Writer(f)
-        for k, (tx, ty) in enumerate(tiles):
-            gx, gy = np.meshgrid(tx * PX + np.arange(PX) + 0.5, ty * PX + np.arange(PX) + 0.5)
-            lon, lat = px_to_lonlat(gx.ravel(), gy.ravel())
-            h = np.full(lon.shape, np.nan)
-            for r, bb in srcs:
-                s, wst, n, e = bb
-                need = np.isnan(h) & (lat >= s) & (lat <= n) & (lon >= wst) & (lon <= e)
-                if not need.any():
-                    continue
-                v = r.sample(lat[need], lon[need])
-                h[need] = v
-                used[r.name] += int(np.isfinite(v).sum())
-            if np.isnan(h).all():
-                continue                                    # sea or outside every source
-            data = encode(h.reshape(PX, PX), fmt)
-            w.write_tile(zxy_to_tileid(ZOOM, tx, ty), data)
-            written += 1
-            nbytes += len(data)
-            if k % 500 == 0:
-                print(f"  tile {k + 1}/{len(tiles)}", flush=True)
+        pool = mp.get_context("fork").Pool(nproc) if nproc > 1 else None
+        results = pool.imap(_encode_chunk, chunks) if pool else map(_encode_chunk, chunks)
+        for k, (done, counts) in enumerate(results):
+            for tid, data in done:
+                w.write_tile(tid, data)
+                written += 1
+                nbytes += len(data)
+            for name_, c in counts.items():
+                used[name_] += c
+            if k % 10 == 0:
+                print(f"  tiles {(k + 1) * 200}/{len(tiles)}", flush=True)
+        if pool:
+            pool.close()
         s, wst, n, e = region["bbox"]
         meta = {"name": f"elevation-{name}", "encoding": "mapbox", "format": fmt,
                 "sources": [r.name for r, _ in srcs],
@@ -163,6 +170,32 @@ def build(name, out_path=None, cache_dir="cache_elev", fmt="png", regions=None):
     stats["kb_per_km2"] = round(stats["mb"] * 1024 / max(stats["km2"], 1), 1)
     print(json.dumps(stats))
     return stats
+
+
+_BUILD = None
+
+
+def _encode_chunk(chunk):
+    """Heights for a run of tiles from the build's sources, encoded; empty tiles skipped."""
+    from pmtiles.tile import zxy_to_tileid
+    srcs, fmt = _BUILD
+    out, used = [], {}
+    for tx, ty in chunk:
+        gx, gy = np.meshgrid(tx * PX + np.arange(PX) + 0.5, ty * PX + np.arange(PX) + 0.5)
+        lon, lat = px_to_lonlat(gx.ravel(), gy.ravel())
+        h = np.full(lon.shape, np.nan)
+        for r, bb in srcs:
+            s, w, n, e = bb
+            need = np.isnan(h) & (lat >= s) & (lat <= n) & (lon >= w) & (lon <= e)
+            if not need.any():
+                continue
+            v = r.sample(lat[need], lon[need])
+            h[need] = v
+            used[r.name] = used.get(r.name, 0) + int(np.isfinite(v).sum())
+        if np.isnan(h).all():
+            continue                                    # sea or outside every source
+        out.append((zxy_to_tileid(ZOOM, tx, ty), encode(h.reshape(PX, PX), fmt)))
+    return out, used
 
 
 def _bbox_km2(bbox):

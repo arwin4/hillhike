@@ -59,6 +59,7 @@ CREDITS = {
     "terrarium": "Mapzen Terrain Tiles (AWS)", "terrarium:13": "Mapzen Terrain Tiles (AWS)",
     "gedtm30": "GEDTM30 (OpenGeoHub, CC BY 4.0)",
     "glo30": "Copernicus DEM GLO-30 © DLR/Airbus",
+    "ea10": "Environment Agency LIDAR (OGL)",
 }
 
 # Worldwide 30 m models, read as Cloud-Optimized GeoTIFFs (windows only, by range requests).
@@ -67,6 +68,9 @@ CREDITS = {
 COGS = {
     "gedtm30": ["https://s3.opengeohub.org/global/dtm/v1.2/"
                 "gedtm_rf_m_30m_s_20060101_20151231_go_epsg.4326.3855_v1.2.tif"],
+    # England: the Environment Agency's national 10 m LIDAR composite, one 5.3 GB download
+    # (scripts/fetch_ea10.sh). Read locally, so a region fill makes no requests at all.
+    "ea10": ["{cache}/ea10/LIDAR_Composite_10m_DTM_2022.tif"],
     "glo30": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_{ns}{lat:02d}_00_"
              "{ew}{lon:03d}_00_DEM/Copernicus_DSM_COG_10_{ns}{lat:02d}_00_{ew}{lon:03d}_00_DEM.tif",
 }
@@ -247,14 +251,24 @@ class WCSRaster:
             self.tiles[key] = a
         return self.tiles[key]
 
-    def ensure_bbox(self, bbox, budget=None):
-        """Download all tiles covering bbox (south, west, north, east)."""
+    def ensure_bbox(self, bbox, budget=None, workers=1):
+        """Download all tiles covering bbox (south, west, north, east). workers > 1 asks the
+        service for several tiles at once (the elevation store's bulk fills); city builds
+        keep one at a time."""
         s, w, n, e = bbox
         xs, ys = self.to_crs.transform([w, e, w, e], [s, s, n, n])
         i0, i1 = int(math.floor(min(xs) / self.tile_m)), int(math.floor(max(xs) / self.tile_m))
         j0, j1 = int(math.floor(min(ys) / self.tile_m)), int(math.floor(max(ys) / self.tile_m))
         todo = [(i, j) for i in range(i0, i1 + 1) for j in range(j0, j1 + 1)
                 if not self._tile_path(i, j).exists()]
+        if workers > 1 and todo:
+            from concurrent.futures import ThreadPoolExecutor
+            self._tile(*todo[0])        # alone first: service discovery is not thread-safe
+            with ThreadPoolExecutor(workers) as ex:
+                for k, _ in enumerate(ex.map(lambda t: self._tile(*t), todo[1:])):
+                    if k % 100 == 0:
+                        print(f"  [{self.name}] tile {k + 1}/{len(todo)}", flush=True)
+            return
         for k, (i, j) in enumerate(todo):
             if budget:
                 budget.need(15)
@@ -361,8 +375,9 @@ class Terrain50Raster(WCSRaster):
 
 
 class COGRaster:
-    """A window of a worldwide 30 m model per requested bbox, read with rasterio (GDAL's
-    range requests), cached as .npy with its geotransform. Degrees, EPSG:4326."""
+    """A window of a GeoTIFF per requested bbox, read with rasterio (range requests for
+    remote COGs, /vsizip/ for national files downloaded once), cached as .npz with its
+    geotransform and CRS. Used for the worldwide 30 m models and England's 10 m composite."""
 
     failed = False
 
@@ -370,13 +385,15 @@ class COGRaster:
         self.name = name
         self.dir = Path(cache_dir) / f"dem_{name}_v2"
         self.dir.mkdir(parents=True, exist_ok=True)
-        self.patches = []           # (array, west, north, dlon, dlat)
+        self.cache_dir = Path(cache_dir).resolve()
+        self.patches = []           # (array, west, north, dx, dy, epsg)
+        self.to_crs = {}
 
     def _urls(self, bbox):
         s, w, n, e = bbox
         src = COGS[self.name]
         if isinstance(src, list):
-            return src
+            return [u.format(cache=self.cache_dir) for u in src]
         out = []
         for la in range(math.floor(s), math.floor(n) + 1):
             for lo in range(math.floor(w), math.floor(e) + 1):
@@ -393,8 +410,12 @@ class COGRaster:
                 import rasterio
                 from rasterio.windows import from_bounds
                 with rasterio.open(url) as ds:
+                    epsg = ds.crs.to_epsg()
+                    xs, ys = Transformer.from_crs(4326, epsg, always_xy=True).transform(
+                        [w, e, w, e], [s, s, n, n])
                     l, b, r, t = ds.bounds
-                    win = from_bounds(max(w, l), max(s, b), min(e, r), min(n, t), ds.transform)
+                    win = from_bounds(max(min(xs), l), max(min(ys), b), min(max(xs), r),
+                                      min(max(ys), t), ds.transform)
                     win = win.round_offsets().round_lengths()
                     a = ds.read(1, window=win, masked=True).astype(np.float32)
                     # GEDTM30 tags its float metres with scale 0.1, which would make them
@@ -406,15 +427,21 @@ class COGRaster:
                     tr = ds.window_transform(win)
                     print(f"  [{self.name}] window {a.shape}, scale {scale}, "
                           f"dtype {ds.dtypes[0]}, median {np.nanmedian(a):.1f}")
-                np.savez(path, a=a, geo=np.array([tr.c, tr.f, tr.a, -tr.e]))
+                np.savez(path, a=a, geo=np.array([tr.c, tr.f, tr.a, -tr.e, epsg]))
             z = np.load(path)
-            self.patches.append((z["a"], *z["geo"]))
+            g = z["geo"]
+            self.patches.append((z["a"], *g[:4], int(g[4]) if len(g) > 4 else 4326))
 
     def sample(self, lat, lon):
         lat, lon = np.atleast_1d(lat).astype(float), np.atleast_1d(lon).astype(float)
         out = np.full(lat.shape, np.nan)
-        for a, w0, n0, dx, dy in self.patches:
-            fx, fy = (lon - w0) / dx - 0.5, (n0 - lat) / dy - 0.5
+        for a, w0, n0, dx, dy, epsg in self.patches:
+            x, y = lon, lat
+            if epsg != 4326:
+                if epsg not in self.to_crs:
+                    self.to_crs[epsg] = Transformer.from_crs(4326, epsg, always_xy=True)
+                x, y = self.to_crs[epsg].transform(lon, lat)
+            fx, fy = (x - w0) / dx - 0.5, (n0 - y) / dy - 0.5
             m = (fx >= 0) & (fy >= 0) & (fx < a.shape[1] - 1) & (fy < a.shape[0] - 1) & np.isnan(out)
             if not m.any():
                 continue
