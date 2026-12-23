@@ -2,13 +2,12 @@ import { useEffect, useRef } from 'react';
 import { Map as MlMap, Marker, NavigationControl, setWorkerUrl, type ExpressionSpecification, type StyleSpecification, type GeoJSONSource, type Point } from 'maplibre-gl';
 // the map's worker is bundled as its own file; MapLibre would otherwise look for it beside the bundle
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import { glassOn } from '../model';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './MapView.css';
 import type { Sheet } from '../model';
 import { addSlopeProtocol } from './slope';
 import { SETS } from '../search';
-import { isSheet, nearestArea, pavedStretches, type Area, type Loop, type LoopDetail, type LngLat } from '../data';
+import { isSheet, nearestArea, type Area, type Loop, type LoopDetail, type LngLat } from '../data';
 
 declare const __MAPBOX_TOKEN__: string;
 setWorkerUrl(workerUrl);
@@ -92,7 +91,7 @@ function chevron(): ImageData {
 // tilt into the terrain so the climbs read as hills; leave room for the panel
 function fitLoop(m: MlMap, loop: Loop) {
   const [w, s, e, n] = loop.bbox;
-  m.fitBounds([[w, s], [e, n]], { pitch: 52, bearing: -12, maxZoom: 14.5,
+  m.fitBounds([[w, s], [e, n]], { pitch: 52, bearing: -12, maxZoom: 14,
     padding: padding(), duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1200 });
 }
 
@@ -138,8 +137,8 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
     });
     mapRef.current = map;
     (window as unknown as { __tfMap?: MlMap }).__tfMap = map; // read by scripts/site_check.js
-    // with the glass trial, only the compass: scroll, double-click and pinch already zoom
-    map.addControl(new NavigationControl({ visualizePitch: true, showZoom: !glassOn }), 'top-right');
+    // only the compass: scroll, double-click and pinch already zoom
+    map.addControl(new NavigationControl({ visualizePitch: true, showZoom: false }), 'top-right');
     map.on('load', () => {
       map.addSource('loops', { type: 'geojson', data: empty, promoteId: 'id' });
       map.addSource('starts', { type: 'geojson', data: empty, promoteId: 'id' });
@@ -165,10 +164,6 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
         paint: { 'line-color': '#FFFFFF', 'line-width': 9 } });
       map.addLayer({ id: 'picked', type: 'line', source: 'picked', layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: { 'line-color': '#E9A23B', 'line-width': 5 } });
-      // tarmac stretches of the opened loop: dark dashes over the route, so the few paved bits stand out
-      map.addSource('paved', { type: 'geojson', data: empty });
-      map.addLayer({ id: 'paved', type: 'line', source: 'paved', layout: { 'line-join': 'round', 'line-cap': 'butt' },
-        paint: { 'line-color': '#1E2B22', 'line-width': 5, 'line-dasharray': [1.4, 1] } });
       map.addImage('chevron', chevron(), { pixelRatio: 2 });
       map.addLayer({ id: 'picked-dir', type: 'symbol', source: 'picked', layout: {
         'symbol-placement': 'line', 'symbol-spacing': 110, 'icon-image': 'chevron', 'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.9, 14, 1.25],
@@ -223,6 +218,21 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
         Math.max(...pts.map(q => q.lng)), Math.max(...pts.map(q => q.lat))], map.getZoom());
     };
     map.on('moveend', report);
+    // The Mapbox background is raster tiles with their labels baked in. Between whole zoom levels
+    // they are stretched (up to 1.4x), which made place names and road shields look oversized and
+    // soft (Arwin, 23 Dec). So the map settles on a whole zoom level after each move, as Leaflet
+    // does; the hike lines are vector and don't care.
+    // A move the site makes (fitting an area or a hike) settles one level out, so nothing it
+    // fitted gets cut off; a visitor's own zoom settles on the nearest level.
+    const settle = (byHand: boolean) => {
+      const z = map.getZoom(), r = byHand ? Math.round(z) : Math.floor(z + 0.01);
+      if (Math.abs(z - r) > 0.01 && r <= map.getMaxZoom() && r >= map.getMinZoom())
+        map.easeTo({ zoom: r, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180 });
+    };
+    if (__MAPBOX_TOKEN__) {
+      map.on('moveend', e => settle(!!(e as { originalEvent?: unknown }).originalEvent));
+      map.once('load', () => settle(false));
+    }
     map.once('load', report);
     map.on('click', e => {
       // while an exact start is being set, a tap moves the pin instead of opening a loop
@@ -252,8 +262,6 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
     const line = detail?.line ?? selected?.line;
     (m.getSource('picked') as GeoJSONSource).setData(line && selected
       ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } } : empty);
-    const paved = selected && detail?.id === selected.id ? pavedStretches(detail.line, detail.surface) : [];
-    (m.getSource('paved') as GeoJSONSource).setData({ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: paved } });
     (m.getSource('picked-start') as GeoJSONSource).setData(selected
       ? { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: selected.start } } : empty);
     // 3D terrain only for an opened loop: draped over terrain, the map's tiles render softer, so
@@ -290,7 +298,7 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
   // wait for the sheet to settle first: the padding is measured from it, and a full sheet leaves no room
   useEffect(() => {
     if (!focus) return;
-    const t = setTimeout(() => whenReady(m => m.fitBounds(focus.bounds, { pitch: 0, bearing: 0, maxZoom: 11.5, padding: padding(),
+    const t = setTimeout(() => whenReady(m => m.fitBounds(focus.bounds, { pitch: 0, bearing: 0, maxZoom: 11, padding: padding(),
       duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1200 })), isSheet() ? 380 : 0);
     return () => clearTimeout(t);
   }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps

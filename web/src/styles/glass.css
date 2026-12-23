@@ -1,4 +1,4 @@
-/* Trial (?glass=1, Arwin 23 Dec): a light glass look on what floats over the map, so it competes
+/* Arwin's pick (23 Dec, after a trial): a light glass look on what floats over the map, so it competes
    less with it. Plain CSS: a half-clear fill, a blur of the map behind and a thin light edge. Only
    the small floating things; the panel and sheet stay solid (lots of text, and a big blur over a
    moving map makes older phones stutter). Solid where the browser can't blur or the visitor asks
@@ -11,32 +11,27 @@
 /* no media query around this: browsers that don't know prefers-reduced-transparency (most of
    them) treat "no-preference" as false, which hid the whole trial; the opt-out is below instead */
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-    .glass .brand, .glass .units, .glass .side-toggle, .glass .layers-btn, .glass .maplibregl-ctrl-group,
-    .glass .app .maplibregl-ctrl-attrib.maplibregl-compact, .glass .pvbox .facts {
+    .brand, .units, .side-toggle, .layers-btn, .maplibregl-ctrl-group,
+    .app .maplibregl-ctrl-attrib.maplibregl-compact, .pvbox .facts {
       background: var(--glass-fill) !important; -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
       box-shadow: var(--glass-edge) !important;
     }
-    .glass .maplibregl-ctrl-group button { background-color: transparent !important; }
+    .maplibregl-ctrl-group button { background-color: transparent !important; }
     /* the credits are text over the map: a little more solid so they stay readable on satellite */
-    .glass .app .maplibregl-ctrl-attrib.maplibregl-compact { background: rgb(255 255 255 / .7) !important; box-shadow: none !important; }
+    .app .maplibregl-ctrl-attrib.maplibregl-compact { background: rgb(255 255 255 / .7) !important; box-shadow: none !important; }
     /* menus that open from those controls: the same glass, but fuller, because they hold several
        lines of text that must stay readable over satellite (Arwin, 23 Dec: the layer menu looked
        out of place solid). Both render outside the glass controls (portal / top layer), so no blur sits inside another blur. */
-    .glass .layers-menu, .glass .filter-pop {
+    .layers-menu, .filter-pop {
       background: rgb(255 255 255 / .84); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
       box-shadow: var(--lift), var(--glass-edge);
     }
-    .glass .units button { color: var(--ink2); } /* --mute is too faint on glass */
-    .glass .units button[aria-pressed=true] { background: var(--ink); color: var(--surface); }
-}
-/* the compass alone in the corner: the layer switch moves up under it */
-.glass .layers { top: 64px; }
-@media (max-width: 759px), (pointer: coarse) and (orientation: portrait) {
-  .glass .layers { top: max(10px, env(safe-area-inset-top)); }
+    .units button { color: var(--ink2); } /* --mute is too faint on glass */
+    .units button[aria-pressed=true] { background: var(--ink); color: var(--surface); }
 }
 @media (prefers-reduced-transparency: reduce) {
-  html.glass .brand, html.glass .units, html.glass .side-toggle, html.glass .layers-btn, html.glass .maplibregl-ctrl-group, html.glass .pvbox .facts,
-  html.glass .layers-menu, html.glass .filter-pop {
+  .brand, .units, .side-toggle, .layers-btn, .maplibregl-ctrl-group, .pvbox .facts,
+  .layers-menu, .filter-pop {
     background: var(--surface) !important; backdrop-filter: none; -webkit-backdrop-filter: none;
   }
 }

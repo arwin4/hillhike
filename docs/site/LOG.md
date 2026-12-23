@@ -447,3 +447,23 @@ Checks: site_check 69/80, 40 stories with 0 faults, generate run clean.
 Modern web guidance used: `viewport-aware-dropdowns` and `animate-to-from-top-layer` (filter
 panel), `natural-interactions` (hover only for fine pointers, pressed state on touch). No guide
 covers glass or backdrop-filter; checked with a search and the full list.
+
+## 23 Dec 2026, round 13: sharp map labels, glass for all, opened hike tidy-up
+
+1. Map labels: the Mapbox background is raster tiles with labels baked in, stretched up to 1.4x
+   between whole zoom levels, which made names and road shields look big and soft on desktop.
+   The map now settles on a whole zoom level after each move (the nearest level for a visitor's
+   own zoom, one level out for a fit the site makes so nothing gets cut off).
+2. Glass is on for everyone (Arwin's pick); the `?glass` switch is gone. glass.css loads after the
+   components' CSS so it wins without extra specificity; Storybook loads it too.
+3. Opened hike: "All loops" sits on its own sticky strip; the climbing tag is gone (the figures
+   below already say it). Steepness shows the four bars and the word instead of m per km.
+4. Steepness choice (filter and generate step): "Any" first and on when no level is picked, bars
+   above the words so five segments fit at 360 px. The filter panel no longer inherits the list
+   heading's small capitals ("ANY" in the length row).
+5. Folding the desktop panel away leaves the map where it is.
+6. No tarmac dashes on the map route (Arwin: the surface strip under the graph is enough).
+7. site_check 70/80, 41 stories, 0 faults.
+
+Modern web guidance: `state-aware-sticky-headers` (scroll-padding-top so focus never hides under
+the sticky strip). No guide for a multi-select "Any" segment; checked `forms` and `menu`.

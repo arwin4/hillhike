@@ -19,3 +19,8 @@
 .grades .react-aria-Radio[data-hovered]:not([data-selected]) { background: var(--subtle); }
 /* on a narrow phone "Very steep" may take two short lines rather than be cut */
 .grades .react-aria-Radio { padding: 0 2px; white-space: normal; text-align: center; line-height: 1.05; overflow: visible; }
+
+/* steepness: five segments, so the bars sit above the word to fit a phone's width */
+.grades .react-aria-Radio { align-items: flex-start; padding: 8px 4px 6px; line-height: 1.15; text-align: center; }
+.grades .react-aria-Radio:first-child { align-items: center; } /* Any: no bars, centred */
+.grades .react-aria-Radio .grade { flex-direction: column; gap: 4px; white-space: normal; }

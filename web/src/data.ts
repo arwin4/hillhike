@@ -54,20 +54,6 @@ export interface LoopDetail {
 }
 export type SurfaceRun = [number, 'paved' | 'gravel' | 'earth', 'tag' | 'guess'];
 
-/** The paved runs of a loop cut out of its line, for marking tarmac on the map. */
-export function pavedStretches(line: LngLat[], surface: SurfaceRun[] | undefined): LngLat[][] {
-  if (!surface?.length || line.length < 2) return [];
-  const at = [0];
-  for (let i = 1; i < line.length; i++) at.push(at[i - 1] + distanceKm(line[i - 1], line[i]) * 1000);
-  const total = at[at.length - 1], out: LngLat[][] = [];
-  surface.forEach(([from, kind], k) => {
-    if (kind !== 'paved') return;
-    const to = k + 1 < surface.length ? surface[k + 1][0] : total;
-    const part = line.filter((_, i) => at[i] >= from && at[i] <= to);
-    if (part.length >= 2) out.push(part);
-  });
-  return out;
-}
 
 export async function loadIndex(): Promise<Index> {
   const res = await fetch('/data/index.json');
