@@ -173,3 +173,14 @@ field were two rows, the filters two bordered pills, the units would have been a
 and the unit switch lives on the map since it applies to every screen. The whole-screen look is a
 rule in BRIEF and a clutter line in the scorecard's Look. Automated 70/80, no JS errors, no axe
 violations, no small targets. Look 8 → 9: one control for where, two quiet ones for what.
+
+## 23 Dec 2026, round 5: new loops made on the phone
+
+The phone search module (web/src/search/, PR 23) is on main. Where a chosen place or the visitor's
+location has map data (south-east England for now), a dashed "New loops from Dorking" button sits
+above the list: one action, no new filters (the length filter maps to the search's lengths, 10–20 km
+with none). Loops stream in under "Making loops… n so far" with Stop; when none pass, one line says
+why (tarmac, length, or try nearer the hills). A made loop opens like any other, with a GPX built in
+the browser and a ?loop=r-… link that rebuilds the identical loop elsewhere. Dorking test: 5 loops
+in about 12 s in headless Chromium, download and shared link OK. Automated 70/80, no errors, no axe
+violations. Whole screen: one added control, shown only where it works.
