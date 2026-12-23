@@ -24,4 +24,4 @@ def test_runs_follow_ways_and_drop_junction_noise():
             (np.array([lat0 + 150 * d] * 2), np.array([lon0 - 0.0001, lon0 + 0.0001]), "gravel", "tag")]
     runs = runs_for(path, ways, lat0)
     assert [r[1:] for r in runs] == [["earth", "guess"], ["paved", "tag"]]
-    assert abs(runs[1][0] - 300) <= 10
+    assert abs(runs[1][0] - 300) <= 20   # one path point either side of the junction

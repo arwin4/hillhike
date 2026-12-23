@@ -19,10 +19,9 @@ from .pbf import WALK
 
 GRAVEL = {"gravel", "fine_gravel", "compacted", "pebblestone", "shells"}
 TRACK = {"grade1": "paved", "grade2": "gravel", "grade3": "earth", "grade4": "earth", "grade5": "earth"}
-STEP_M = 10.0       # loop sampled every 10 m
-WAY_STEP_M = 5.0    # ways sampled every 5 m for the nearest-way match
-MAX_OFF_M = 25.0    # a loop point farther than this from any way keeps the previous class
-TIE_M = 6.0         # ways this much farther than the nearest count as just as near
+WAY_STEP_M = 10.0   # way segments split into pieces of at most 10 m for the lookup
+MAX_OFF_M = 8.0     # a loop point farther than this from any way keeps the previous class
+TIE_M = 1.5         # ways this much farther than the nearest count as just as near (rounding of the path)
 MAX_MISS = 0.03     # more loop than this without a way nearby: leave the loop without surface
 MIN_RUN_M = 40.0    # shorter runs (junction noise) join their neighbour
 R = 6371000.0
@@ -84,31 +83,62 @@ def _read_ways(files, boxes, weights):
     return out
 
 
+def _pieces(xy, step):
+    """A polyline's segments, split into pieces of at most `step` metres: (a, b) arrays."""
+    a, b = [], []
+    for p, q in zip(xy[:-1], xy[1:]):
+        k = max(1, int(np.ceil(np.hypot(*(q - p)) / step)))
+        t = np.linspace(0, 1, k + 1)[:, None]
+        pts = p + (q - p) * t
+        a.append(pts[:-1])
+        b.append(pts[1:])
+    return np.vstack(a), np.vstack(b)
+
+
+def _seg_dist(p, a, b):
+    ab = b - a
+    t = np.clip(((p - a) * ab).sum(1) / np.maximum((ab * ab).sum(1), 1e-9), 0, 1)
+    return np.hypot(*(a + ab * t[:, None] - p).T)
+
+
 def runs_for(path, ways, lat0):
-    """Surface runs for one loop path [[lat, lon], ...] against ways near it."""
-    pxy, dist = _densify(_xy(np.array([p[0] for p in path]), np.array([p[1] for p in path]), lat0), STEP_M)
-    pts, lab = [], []
+    """Surface runs for one loop path [[lat, lon], ...] against ways near it.
+
+    The path's points lie on the edges the search walked (every fourth 5 m sample), so each
+    point is matched on its own, by exact distance to the way segments: interpolating between
+    points would cut corners and pick up a road beside a field path."""
+    pxy = _xy(np.array([p[0] for p in path]), np.array([p[1] for p in path]), lat0)
+    dist = np.r_[0, np.cumsum(np.hypot(*np.diff(pxy, axis=0).T))]
+    A, B, lab = [], [], []
     for i, (la, lo, _, _) in enumerate(ways):
-        q, _ = _densify(_xy(la, lo, lat0), WAY_STEP_M)
-        pts.append(q)
-        lab.append(np.full(len(q), i))
-    if not pts:
+        a, b = _pieces(_xy(la, lo, lat0), WAY_STEP_M)
+        A.append(a)
+        B.append(b)
+        lab.append(np.full(len(a), i))
+    if not A:
         return []
-    tree = cKDTree(np.vstack(pts))
-    lab = np.concatenate(lab)
-    off, idx = tree.query(pxy, k=12)
-    cls, prev = [], None
-    for o, i in zip(off, idx):
-        if o[0] > MAX_OFF_M:
+    A, B, lab = np.vstack(A), np.vstack(B), np.concatenate(lab)
+    tree = cKDTree((A + B) / 2)
+    cls, prev, miss = [], None, 0
+    for p in pxy:
+        idx = tree.query_ball_point(p, MAX_OFF_M + WAY_STEP_M / 2)
+        if not idx:
+            miss += 1
             cls.append(cls[-1] if cls else None)
             continue
-        # a path beside a road is often within a few metres of both: stay on the way the
-        # loop was already following while it is about as close as the nearest one
-        near = lab[i[o <= o[0] + TIE_M]]
-        way = prev if prev in near else lab[i[0]]
+        idx = np.array(idx)
+        d = _seg_dist(p, A[idx], B[idx])
+        best = d.min()
+        if best > MAX_OFF_M:
+            miss += 1
+            cls.append(cls[-1] if cls else None)
+            continue
+        # at a junction, or where two ways share a line, stay on the way already followed
+        near = set(lab[idx[d <= best + TIE_M]])
+        way = prev if prev in near else lab[idx[d.argmin()]]
         prev = way
         cls.append((ways[way][2], ways[way][3]))
-    if np.mean(off[:, 0] > MAX_OFF_M) > MAX_MISS:
+    if miss / len(pxy) > MAX_MISS:
         return []   # the loop leaves the extracts read (or the map changed): no surface rather than a wrong one
     first = next((c for c in cls if c), ("earth", "guess"))
     cls = [c or first for c in cls]
