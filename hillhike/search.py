@@ -196,7 +196,7 @@ class Searcher:
                 wps.append(self.high_node(cx + r * math.cos(ang), cy + r * math.sin(ang),
                                           self.s["waypoint_radius_m"]))
             wps.append(start)
-            route = self.chain(wps, (sx, sy))
+            route = self.chain(wps, (sx, sy), grasp=self.s.get("grasp_construct", False))
             if route is None:
                 return None
             length = sum(net.elen[e] for e in self.edges_of(route))
@@ -205,11 +205,22 @@ class Searcher:
             f *= target_m / max(length, 1.0)
         return route
 
-    def chain(self, wps, start_xy):
+    def chain(self, wps, start_xy, grasp=False):
         route = [wps[0]]
         used = []
         for a, b in zip(wps[:-1], wps[1:]):
-            seg = self.path(a, b, set(used), self.corridor_of(used, start_xy))
+            seg = None
+            if grasp:
+                # GRASP legs: a random one of the good candidate routes between the two
+                # waypoints, instead of the single shortest one. The bound is loose on
+                # purpose; the caller rescales the whole loop to the target length.
+                crow = float(np.hypot(self.net.nx[a] - self.net.nx[b], self.net.ny[a] - self.net.ny[b]))
+                cands = self.grasp_segment(a, b, set(used), self.corridor_of(used, start_xy),
+                                           max_len=2.5 * crow + 1500.0)
+                if cands:
+                    seg = cands[int(self.rng.integers(len(cands)))]
+            if seg is None:
+                seg = self.path(a, b, set(used), self.corridor_of(used, start_xy))
             if seg is None:
                 return None
             used += self.edges_of(seg)

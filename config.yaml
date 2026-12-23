@@ -94,6 +94,7 @@ search:
   workers: 0             # parallel processes; 0 = all CPU cores
   grasp_prob: 0.5        # share of improvement moves using the GRASP detour (see docs/design.md)
   scenery_discount: 0.25 # routing cost cut by this share for a metre inside woods, heath or water
+  grasp_construct: false # build the first loop with GRASP legs too (see docs/design.md; off until benchmarked)
 
 selection:
   count: 50              # at most this many loops in the list

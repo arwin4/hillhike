@@ -121,4 +121,28 @@ C++) would help further, but is only worth it for on-demand search.
    missed (2 km relief 78 m, below the 90 m threshold) and its Buckinghamshire extract is not
    in the project files, so its stations are unseen. Terrain 50 is used for detection because it
    needs no rate-limited service; the search itself still uses the EA 2 m data.
-4. **Reusing the full GRASP construction** for the first loop, not just for rebuilds.
+4. ~~**Reusing the full GRASP construction** for the first loop, not just for rebuilds~~ (tried,
+   see "GRASP for the first loop" below; kept off).
+
+## GRASP for the first loop (tried, kept off)
+
+`search.grasp_construct` builds each loop's legs with the GRASP detour instead of the single
+shortest path (`chain`, `grasp=True`). It is off by default, and left out of the cache fingerprint
+while off. The benchmark is `scripts/bench_grasp.py`: the same London reference areas, start
+points and seeds for both settings, with OS Terrain 50 for elevation (Box Hill, Leith Hill and
+Westerham; 10 starts each, 2 seeds, 10 loops per start).
+
+| area | setting | best | mean of starts' best | feasible loops | search time |
+|---|---|---|---|---|---|
+| Box Hill | off | 722 | 429 | 11 | 554 s |
+| Box Hill | on | 334 | 246 | 4 | 621 s |
+| Leith Hill | off | 434 | 333 | 3 | 420 s |
+| Leith Hill | on | 376 | 356 | 6 | 463 s |
+| Westerham | off | none | none | 0 | 419 s |
+| Westerham | on | 111 | 111 | 1 | 499 s |
+
+Feasible loops are rare (about one in twenty loops built), so each cell rests on a handful of
+loops. The GRASP setting found fewer feasible loops overall (11 against 14), its best loop was
+lower in two of three areas, and it took about 14% longer. The one mean that rose (Leith Hill) is
+six loops against three. There was no clear gain, so it stays off. Revisit it with more starts,
+or when the scores are checked on the EA 2 m elevation rather than OS Terrain 50.
