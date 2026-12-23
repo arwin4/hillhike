@@ -57,7 +57,7 @@ const rendered = (page, layer) => page.evaluate(l => window.__tfMap?.getLayer(l)
 function score(R) {
   const p = R.phone, d = R.desktop, s = {};
   // tasks (35)
-  s.F1_locate = (p.locate_on_screen && p.nearest_listed ? 4 : 0) + (d.nearest_listed ? 1 : 0);
+  s.F1_find = (p.locate_on_screen && p.nearest_listed ? 2 : 0) + (d.nearest_listed ? 1 : 0) + (p.place_search ? 2 : 0);
   s.F2_first_card_whole = p.first_card_whole ? 5 : 0;
   s.F3_loop_url = (p.url_has_loop ? 2 : 0) + (p.reload_same_loop ? 3 : 0);
   s.F4_old_links = (p.old_loop_link ? 3 : 0) + (p.old_area_link ? 2 : 0);
@@ -86,6 +86,9 @@ function score(R) {
   for (const [name, opts] of [['phone', { ...devices['iPhone 13'] }], ['desktop', { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }]]) {
     const ctx = await browser.newContext({ ...opts, geolocation: LONDON, permissions: ['geolocation'] });
     const page = await ctx.newPage();
+    // the place search's geocoder, answered locally so the check needs no network
+    await page.route('https://photon.komoot.io/**', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({
+      features: [{ geometry: { type: 'Point', coordinates: [-0.3330, 51.2320] }, properties: { name: 'Dorking' } }] }) }));
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
@@ -100,6 +103,16 @@ function score(R) {
     r.horizontal_overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
     r.cards = await page.locator('.card').count();
     r.cards_with_preview = await page.locator('.card svg.pv:has(image):has(polyline)').count();
+
+    // a place search lists the loops nearest to that place
+    await page.getByRole('searchbox').fill('Dorking');
+    await page.getByRole('searchbox').press('Enter');
+    await page.waitForTimeout(2500);
+    const firstAway = await page.locator('.card .meta').first().innerText().catch(() => '');
+    r.place_search = await page.getByText('Nearest to Dorking').isVisible() && parseFloat(firstAway) < 15;
+    await page.screenshot({ path: path.join(out, `${name}-place.png`) });
+    await page.getByRole('button', { name: 'Clear' }).click();
+    await page.waitForTimeout(800);
 
     const cta = page.getByRole('button', { name: /use my location/i });
     const cb = await cta.boundingBox();

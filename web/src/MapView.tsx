@@ -80,15 +80,16 @@ interface Props {
   sheet: Sheet;
   onSelect: (id: string) => void;
   onHover: (id: string | null) => void;
+  onView: (b: [number, number, number, number]) => void;
 }
 
-export default function MapView({ areas, loops, selected, detail, hovered, me, focus, sheet, onSelect, onHover }: Props) {
+export default function MapView({ areas, loops, selected, detail, hovered, me, focus, sheet, onSelect, onHover, onView }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
   const ready = useRef(false);
   const queue = useRef<((m: MlMap) => void)[]>([]);
-  const handlers = useRef({ onSelect, onHover });
-  handlers.current = { onSelect, onHover };
+  const handlers = useRef({ onSelect, onHover, onView });
+  handlers.current = { onSelect, onHover, onView };
 
   useEffect(() => {
     const map = new MlMap({
@@ -146,6 +147,19 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
     };
     map.on('mousemove', e => { if (ready.current) setHover(hit(e.point)); });
     map.on('mouseout', () => setHover(null));
+    // the list follows the visible map: report its bounds once it settles
+    // (only the part not covered by the panel, which is what the visitor can see)
+    const report = () => {
+      const c = map.getContainer(), p = document.querySelector('.panel')?.getBoundingClientRect();
+      let [x0, y0, x1, y1] = [0, 0, c.clientWidth, c.clientHeight];
+      if (p && isSheet()) y1 = Math.max(80, Math.min(y1, p.top));
+      else if (p) x0 = Math.min(x1 - 80, p.right);
+      const pts = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => map.unproject([x, y]));
+      handlers.current.onView([Math.min(...pts.map(q => q.lng)), Math.min(...pts.map(q => q.lat)),
+        Math.max(...pts.map(q => q.lng)), Math.max(...pts.map(q => q.lat))]);
+    };
+    map.on('moveend', report);
+    map.once('load', report);
     map.on('click', e => { const id = ready.current && hit(e.point); if (id) handlers.current.onSelect(id); });
     return () => { map.remove(); mapRef.current = null; ready.current = false; };
   }, []);

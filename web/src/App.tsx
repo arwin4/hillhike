@@ -8,6 +8,10 @@ import { ReportLoop, RequestArea } from './Feedback';
 import { distanceKm, isSheet, fmtAway, fmtKm, loadIndex, loadLoop, type Index, type Loop, type LoopDetail, type LngLat } from './data';
 
 type Locating = 'idle' | 'asking' | 'denied' | 'failed';
+type Searching = 'idle' | 'busy' | 'none' | 'failed';
+// where the list measures from: the visitor's own position, or a place they searched for
+type Here = { at: LngLat; label: string; mine: boolean };
+type Filters = { len: '' | 'short' | 'mid' | 'long'; climb: '' | '30' | '40' };
 
 // the selected loop lives in the URL (?loop=london-3), so it can be shared and Back works
 export type Sheet = 'full' | 'half' | 'closed';
@@ -17,6 +21,23 @@ const areaFromUrl = () => new URLSearchParams(location.search).get('area');
 // the byline names the hill area; the start's own name (often a car park) says little
 const title = (l: Loop) => l.region;
 const FAR_KM = 80;
+const LEN: Record<Filters['len'], [number, number]> = { '': [0, 1e9], short: [0, 15], mid: [15, 25], long: [25, 1e9] };
+const fold = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+// Any town, city or postcode, through Photon (OpenStreetMap data, no key). Only what the visitor
+// typed is sent, and only when they press search.
+async function geocode(q: string): Promise<{ at: LngLat; label: string } | null> {
+  const r = await fetch(`https://photon.komoot.io/api/?limit=1&lang=en&q=${encodeURIComponent(q)}`);
+  if (!r.ok) throw new Error(String(r.status));
+  const f = (await r.json()).features?.[0];
+  if (!f) return null;
+  const p = f.properties ?? {};
+  return { at: f.geometry.coordinates as LngLat, label: p.name || p.city || q };
+}
+
+const boxAround = (pts: LngLat[]): [LngLat, LngLat] => [
+  [Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1]))],
+  [Math.max(...pts.map(p => p[0])), Math.max(...pts.map(p => p[1]))]];
 
 export default function App() {
   const [data, setData] = useState<Index | null>(null);
@@ -24,26 +45,28 @@ export default function App() {
   const [selectedId, setSelectedId] = useState<string | null>(loopFromUrl);
   const [detail, setDetail] = useState<LoopDetail | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
-  const [me, setMe] = useState<LngLat | null>(null);
+  const [here, setHere] = useState<Here | null>(null);
   const [locating, setLocating] = useState<Locating>('idle');
-  const [areaId, setAreaId] = useState<string | null>(areaFromUrl);
+  const [searching, setSearching] = useState<Searching>('idle');
+  const [filters, setFilters] = useState<Filters>({ len: '', climb: '' });
+  const [view, setView] = useState<[number, number, number, number] | null>(null);
   const [focus, setFocus] = useState<{ bounds: [LngLat, LngLat]; key: number } | null>(null);
   const [sheet, setSheet] = useState<Sheet>('half');
   const panelRef = useRef<HTMLElement>(null);
   useSheetTouch(panelRef, sheet, setSheet);
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => { scroller.current?.scrollTo({ top: 0 }); }, [selectedId]);
-  // once located, bring the nearest loops into view in the panel
+  // once located or searched, bring the nearest loops into view in the panel
   // (scrolls the panel only: scrollIntoView would also scroll the page under a half-open sheet)
   useEffect(() => {
     const box = scroller.current, head = box?.querySelector<HTMLElement>('.listhead');
-    if (me && box && head) box.scrollTo({ top: box.scrollTop + head.getBoundingClientRect().top - box.getBoundingClientRect().top - 8, behavior: 'smooth' });
-  }, [me]);
+    if (here && box && head) box.scrollTo({ top: box.scrollTop + head.getBoundingClientRect().top - box.getBoundingClientRect().top - 8, behavior: 'smooth' });
+  }, [here]);
 
   useEffect(() => { loadIndex().then(setData, e => setError(String(e))); }, []);
   // a shared area link (?area=london, where the old area pages now redirect) opens on that area
   useEffect(() => {
-    const a = data?.areas.find(x => x.id === areaId);
+    const a = data?.areas.find(x => x.id === areaFromUrl());
     if (a && !selectedId) setFocus({ bounds: a.bounds, key: Date.now() });
   }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -74,31 +97,53 @@ export default function App() {
     history.pushState(null, '', url);
   }, []);
 
-  const list = useMemo(() => {
-    const loops = (data?.loops ?? []).filter(l => !areaId || l.area === areaId);
-    const withDist = loops.map(l => ({ l, d: me ? distanceKm(me, l.start) : null }));
-    return withDist.sort((a, b) => (me ? a.d! - b.d! : b.l.gain_per_km - a.l.gain_per_km));
-  }, [data, me, areaId]);
+  // The list: nearest to a located or searched place; otherwise the loops on the visible map,
+  // steepest first, or the nearest to the map's centre when none are in view.
+  const matching = useMemo(() => (data?.loops ?? []).filter(l => {
+    const [lo, hi] = LEN[filters.len];
+    return l.km >= lo && l.km < hi && l.gain_per_km >= Number(filters.climb || 0);
+  }), [data, filters]);
+  const { list, mode } = useMemo(() => {
+    const near = (p: LngLat) => matching.map(l => ({ l, d: distanceKm(p, l.start) })).sort((a, b) => a.d - b.d);
+    if (here) return { list: near(here.at), mode: 'near' as const };
+    if (view) {
+      const [w, s, e, n] = view;
+      const inView = matching.filter(l => l.start[0] >= w && l.start[0] <= e && l.start[1] >= s && l.start[1] <= n);
+      if (inView.length) return { list: inView.sort((a, b) => b.gain_per_km - a.gain_per_km).map(l => ({ l, d: null })), mode: 'view' as const };
+      return { list: near([(w + e) / 2, (s + n) / 2]).map(x => ({ l: x.l, d: null })), mode: 'centre' as const };
+    }
+    return { list: [...matching].sort((a, b) => b.gain_per_km - a.gain_per_km).map(l => ({ l, d: null })), mode: 'all' as const };
+  }, [matching, here, view]);
+
+  const goTo = (h: Here) => {
+    setHere(h); select(null);
+    const near = [...(data?.loops ?? [])].sort((a, b) => distanceKm(h.at, a.start) - distanceKm(h.at, b.start)).slice(0, 3);
+    setFocus({ key: Date.now(), bounds: boxAround([h.at, ...near.map(l => l.start)]) });
+  };
 
   const locate = () => {
     if (!('geolocation' in navigator)) { setLocating('failed'); return; }
     setLocating('asking');
     // asked only on this tap; the position stays in memory and is never sent anywhere
     navigator.geolocation.getCurrentPosition(p => {
-      const here: LngLat = [p.coords.longitude, p.coords.latitude];
-      setMe(here); setLocating('idle'); setAreaId(null);
-      const near = [...(data?.loops ?? [])].sort((a, b) => distanceKm(here, a.start) - distanceKm(here, b.start)).slice(0, 3);
-      const pts = [here, ...near.map(l => l.start)];
-      setFocus({ key: Date.now(), bounds: [
-        [Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1]))],
-        [Math.max(...pts.map(p => p[0])), Math.max(...pts.map(p => p[1]))]] });
+      setLocating('idle');
+      goTo({ at: [p.coords.longitude, p.coords.latitude], label: 'you', mine: true });
     }, e => setLocating(e.code === e.PERMISSION_DENIED ? 'denied' : 'failed'), { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
   };
 
-  const showArea = (id: string) => {
-    const a = data?.areas.find(x => x.id === id);
-    if (!a) return;
-    setAreaId(id); select(null); setFocus({ bounds: a.bounds, key: Date.now() });
+  const search = async (q: string) => {
+    const t = fold(q);
+    if (!t) return;
+    // a city or hill area we have needs no lookup
+    const area = data?.areas.find(a => fold(a.title) === t);
+    if (area) { setHere(null); select(null); setFocus({ bounds: area.bounds, key: Date.now() }); setSearching('idle'); return; }
+    setSearching('busy');
+    try {
+      const hit = await geocode(q.trim());
+      if (!hit) { setSearching('none'); return; }
+      setSearching('idle');
+      goTo({ ...hit, mine: false });
+    } catch { setSearching('failed'); }
   };
 
   if (error) return <main className="fatal"><h1>Too Flat</h1><p>The loops could not be loaded. Try again in a minute.</p></main>;
@@ -106,50 +151,80 @@ export default function App() {
   return (
     <div className="app">
       <header className="bar">
-        <a className="brand" href="/" aria-label="Too Flat, start again" onClick={e => { e.preventDefault(); select(null); setAreaId(null); }}>
+        <a className="brand" href="/" aria-label="Too Flat, start again" onClick={e => { e.preventDefault(); select(null); setHere(null); }}>
           <Logo />
         </a>
       </header>
       {data && <MapView areas={data.areas} loops={data.loops} selected={selected} detail={detail} hovered={hovered}
-        me={me} focus={focus} sheet={sheet} onSelect={select} onHover={setHovered} />}
+        me={here?.at ?? null} focus={focus} sheet={sheet} onSelect={select} onHover={setHovered} onView={setView} />}
       <section ref={panelRef} className={`panel ${sheet}`} aria-label={selected ? title(selected) : 'Find a loop'}>
         <Grip sheet={sheet} onChange={setSheet} />
         <div className="scroll" ref={scroller}>
           {selected
-            ? <Detail loop={selected} detail={detail} away={me ? distanceKm(me, selected.start) : null} onBack={() => select(null)} />
-            : <Finder data={data} list={list} me={me} locating={locating} areaId={areaId} hovered={hovered}
-                onLocate={locate} onArea={showArea} onAll={() => setAreaId(null)} onPick={select} onHover={setHovered} />}
+            ? <Detail loop={selected} detail={detail} away={here ? distanceKm(here.at, selected.start) : null} onBack={() => select(null)} />
+            : <Finder data={data} list={list} mode={mode} here={here} locating={locating} searching={searching} filters={filters}
+                hovered={hovered} onLocate={locate} onSearch={search} onFilters={setFilters} onClear={() => setHere(null)}
+                onPick={select} onHover={setHovered} />}
         </div>
       </section>
     </div>
   );
 }
 
-function Finder({ data, list, me, locating, areaId, hovered, onLocate, onArea, onAll, onPick, onHover }: {
-  data: Index | null; list: { l: Loop; d: number | null }[]; me: LngLat | null; locating: Locating; areaId: string | null;
-  hovered: string | null; onLocate: () => void; onArea: (id: string) => void; onAll: () => void;
+function Finder({ data, list, mode, here, locating, searching, filters, hovered, onLocate, onSearch, onFilters, onClear, onPick, onHover }: {
+  data: Index | null; list: { l: Loop; d: number | null }[]; mode: 'near' | 'view' | 'centre' | 'all'; here: Here | null;
+  locating: Locating; searching: Searching; filters: Filters; hovered: string | null;
+  onLocate: () => void; onSearch: (q: string) => void; onFilters: (f: Filters) => void; onClear: () => void;
   onPick: (id: string) => void; onHover: (id: string | null) => void;
 }) {
+  const [q, setQ] = useState('');
   // more than about an hour's drive to the nearest loop: offer to ask for the area up front
-  const far = !!me && (list[0]?.d ?? Infinity) > FAR_KM;
+  const far = !!here && (list[0]?.d ?? Infinity) > FAR_KM;
+  // places we already have, suggested while typing (no lookup needed)
+  const places = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const a of data?.areas ?? []) names.set(fold(a.title), a.title);
+    return [...names.values()];
+  }, [data]);
+  const sugg = q.trim().length >= 2 ? places.filter(p => fold(p).startsWith(fold(q)) && fold(p) !== fold(q)).slice(0, 4) : [];
+  const head = mode === 'near' ? (here?.mine ? 'Nearest to you' : `Nearest to ${here?.label}`)
+    : mode === 'view' ? `${list.length} on this map` : mode === 'centre' ? 'Nearest to this map' : 'Steepest loops';
   return (
     <>
       <h1>Let’s find a hilly hike near you</h1>
       <div className="cta">
         <button type="button" className="btn primary" onClick={onLocate} disabled={locating === 'asking'}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
-          {locating === 'asking' ? 'Finding you…' : me ? 'Update my location' : 'Use my location'}
+          {locating === 'asking' ? 'Finding you…' : here?.mine ? 'Update my location' : 'Use my location'}
         </button>
-        {data?.areas.map(a => (
-          <button key={a.id} type="button" className="btn" aria-pressed={areaId === a.id} onClick={() => areaId === a.id ? onAll() : onArea(a.id)}>
-            {a.title} <span className="count">{a.loops}</span>
+        <form className="find" role="search" onSubmit={e => { e.preventDefault(); onSearch(q); }}>
+          <label className="sr" htmlFor="place">Town, city or postcode</label>
+          <input id="place" type="search" placeholder="Or a town or city" value={q} onChange={e => setQ(e.target.value)}
+            autoComplete="off" enterKeyHint="search" />
+          <button type="submit" className="go" aria-label="Search" disabled={searching === 'busy'}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
           </button>
-        ))}
+        </form>
+        {sugg.length > 0 && <div className="sugg">{sugg.map(p => (
+          <button key={p} type="button" className="chip" onClick={() => { setQ(p); onSearch(p); }}>{p}</button>))}</div>}
       </div>
-      {locating === 'denied' && <p className="note" role="status">Location is blocked for this site. Pick an area instead, or allow location in your browser settings.</p>}
-      {locating === 'failed' && <p className="note" role="status">Your location could not be found. Pick an area instead.</p>}
-      <h2 className="listhead">{me ? 'Nearest to you' : areaId ? `Steepest near ${data?.areas.find(a => a.id === areaId)?.title}` : 'Steepest loops'}</h2>
-      {far && <RequestArea me={me} far />}
+      {locating === 'denied' && <p className="note" role="status">Location is blocked for this site. Search for a place instead, or allow location in your browser settings.</p>}
+      {locating === 'failed' && <p className="note" role="status">Your location could not be found. Search for a place instead.</p>}
+      {searching === 'none' && <p className="note" role="status">No place found for “{q}”.</p>}
+      {searching === 'failed' && <p className="note" role="status">Search is not working right now. Try again, or move the map.</p>}
+      <div className="filters">
+        <label className="sr" htmlFor="f-len">Length</label>
+        <select id="f-len" value={filters.len} onChange={e => onFilters({ ...filters, len: e.target.value as Filters['len'] })}>
+          <option value="">Any length</option><option value="short">Under 15 km</option><option value="mid">15–25 km</option><option value="long">Over 25 km</option>
+        </select>
+        <label className="sr" htmlFor="f-climb">Climbing</label>
+        <select id="f-climb" value={filters.climb} onChange={e => onFilters({ ...filters, climb: e.target.value as Filters['climb'] })}>
+          <option value="">Any climbing</option><option value="30">30+ m per km</option><option value="40">40+ m per km</option>
+        </select>
+      </div>
+      <h2 className="listhead">{head}{here && <button type="button" className="clear" onClick={() => { setQ(''); onClear(); }}>Clear</button>}</h2>
+      {far && <RequestArea me={here?.mine ? here.at : null} far />}
+      {list.length === 0 && <p className="note" role="status">No loops match these filters.</p>}
       <ol className="loops">
         {list.map(({ l, d }) => (
           <li key={l.id}>
@@ -165,8 +240,8 @@ function Finder({ data, list, me, locating, areaId, hovered, onLocate, onArea, o
           </li>
         ))}
       </ol>
-      {!far && <RequestArea me={me} far={false} />}
-      <p className="fine">Elevation: Environment Agency LIDAR and OS Terrain 50 (© Crown copyright) for the search; Mapzen terrain tiles for the map. Paths © OpenStreetMap contributors.</p>
+      {!far && <RequestArea me={here?.mine ? here.at : null} far={false} />}
+      <p className="fine">Elevation: Environment Agency LIDAR and OS Terrain 50 (© Crown copyright) for the search; Mapzen terrain tiles for the map. Paths © OpenStreetMap contributors. Place search: Photon, OpenStreetMap data.</p>
     </>
   );
 }
