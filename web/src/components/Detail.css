@@ -11,3 +11,7 @@
 .startlink { padding: 11px 0; margin: -11px 0; /* a full-height target in a line of text */ border: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-align: left; }
 .startlink:hover { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 .startlink:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; border-radius: 4px; }
+/* on a phone the big map already shows the loop: a flatter small map keeps Download GPX within one short scroll */
+@media (max-width: 759px), (pointer: coarse) and (orientation: portrait) {
+  .detail-pv.pvbox { aspect-ratio: 3; }
+}

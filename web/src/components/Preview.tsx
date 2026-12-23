@@ -29,7 +29,7 @@ function useNear<T extends Element>() {
   return [ref, near] as const;
 }
 
-export default function Preview({ loop, relief, wide = 480 }: { loop: Loop; relief?: Relief; wide?: number }) {
+export default function Preview({ loop, relief, wide = 480, aspect = A, tag = true }: { loop: Loop; relief?: Relief; wide?: number; aspect?: number; tag?: boolean }) {
   const [ref, near] = useNear<SVGSVGElement>();
   const ox = wx(loop.start[0]), oy = wy(loop.start[1]);
   const mx = (lng: number) => (wx(lng) - ox) * S, my = (lat: number) => (wy(lat) - oy) * S;
@@ -39,10 +39,10 @@ export default function Preview({ loop, relief, wide = 480 }: { loop: Loop; reli
   const pad = Math.max(x1 - x0, y1 - y0) * 0.1;
   x0 -= pad; x1 += pad; y0 -= pad;
   // extra room at the bottom: the climbing tag sits in the bottom-left corner, clear of the loop
-  y1 += pad + (ly1 - ly0) * 0.32;
+  y1 += pad + (tag ? (ly1 - ly0) * 0.32 : 0);
   // grow the box to the preview's shape so the whole loop shows
   const bw = x1 - x0, bh = y1 - y0;
-  if (bw / bh < A) { const g = (bh * A - bw) / 2; x0 -= g; x1 += g; } else { const g = (bw / A - bh) / 2; y0 -= g; y1 += g; }
+  if (bw / bh < aspect) { const g = (bh * aspect - bw) / 2; x0 -= g; x1 += g; } else { const g = (bw / aspect - bh) / 2; y0 -= g; y1 += g; }
   const W = x1 - x0, H = y1 - y0;
 
   // tiles: the zoom that gives about `wide` CSS pixels across, at 512 px a tile

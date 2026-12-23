@@ -137,7 +137,7 @@ export default function App() {
     setDetail(null);
     if (!selected) return;
     let live = true;
-    if ('ele' in selected) setDetail({ id: selected.id, line: selected.line, ele: (selected as FoundLoop).ele });
+    if ('ele' in selected) { const f = selected as FoundLoop; setDetail({ id: f.id, line: f.line, ele: f.ele, ...(f.surface ? { surface: f.surface } : {}) }); }
     else loadLoop(selected.id).then(d => { if (live) setDetail(d); }, () => {});
     document.title = `${title(selected)}, ${fmtDist(selected.km)} loop · Too Flat`;
     return () => { live = false; };
