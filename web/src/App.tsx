@@ -3,12 +3,12 @@ import MapView from './MapView';
 import Profile from './Profile';
 import Preview from './Preview';
 import Logo from './Logo';
+import PlaceSearch, { type Place } from './PlaceSearch';
 import StartIcon from './StartIcon';
 import { ReportLoop, RequestArea } from './Feedback';
 import { distanceKm, isSheet, fmtAway, fmtKm, loadIndex, loadLoop, type Index, type Loop, type LoopDetail, type LngLat } from './data';
 
 type Locating = 'idle' | 'asking' | 'denied' | 'failed';
-type Searching = 'idle' | 'busy' | 'none' | 'failed';
 // where the list measures from: the visitor's own position, or a place they searched for
 type Here = { at: LngLat; label: string; mine: boolean };
 type Filters = { len: '' | 'short' | 'mid' | 'long'; climb: '' | '30' | '40' };
@@ -22,18 +22,6 @@ const areaFromUrl = () => new URLSearchParams(location.search).get('area');
 const title = (l: Loop) => l.region;
 const FAR_KM = 80;
 const LEN: Record<Filters['len'], [number, number]> = { '': [0, 1e9], short: [0, 15], mid: [15, 25], long: [25, 1e9] };
-const fold = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-
-// Any town, city or postcode, through Photon (OpenStreetMap data, no key). Only what the visitor
-// typed is sent, and only when they press search.
-async function geocode(q: string): Promise<{ at: LngLat; label: string } | null> {
-  const r = await fetch(`https://photon.komoot.io/api/?limit=1&lang=en&q=${encodeURIComponent(q)}`);
-  if (!r.ok) throw new Error(String(r.status));
-  const f = (await r.json()).features?.[0];
-  if (!f) return null;
-  const p = f.properties ?? {};
-  return { at: f.geometry.coordinates as LngLat, label: p.name || p.city || q };
-}
 
 const boxAround = (pts: LngLat[]): [LngLat, LngLat] => [
   [Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1]))],
@@ -47,7 +35,6 @@ export default function App() {
   const [hovered, setHovered] = useState<string | null>(null);
   const [here, setHere] = useState<Here | null>(null);
   const [locating, setLocating] = useState<Locating>('idle');
-  const [searching, setSearching] = useState<Searching>('idle');
   const [filters, setFilters] = useState<Filters>({ len: '', climb: '' });
   const [view, setView] = useState<[number, number, number, number] | null>(null);
   const [focus, setFocus] = useState<{ bounds: [LngLat, LngLat]; key: number } | null>(null);
@@ -131,19 +118,10 @@ export default function App() {
     }, e => setLocating(e.code === e.PERMISSION_DENIED ? 'denied' : 'failed'), { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
   };
 
-  const search = async (q: string) => {
-    const t = fold(q);
-    if (!t) return;
-    // a city or hill area we have needs no lookup
-    const area = data?.areas.find(a => fold(a.title) === t);
-    if (area) { setHere(null); select(null); setFocus({ bounds: area.bounds, key: Date.now() }); setSearching('idle'); return; }
-    setSearching('busy');
-    try {
-      const hit = await geocode(q.trim());
-      if (!hit) { setSearching('none'); return; }
-      setSearching('idle');
-      goTo({ ...hit, mine: false });
-    } catch { setSearching('failed'); }
+  const pickPlace = (p: Place) => {
+    if (isSheet()) setSheet('half'); // show the map and the nearest loops together
+    if (p.area) { setHere(null); select(null); setFocus({ bounds: p.area.bounds, key: Date.now() }); return; }
+    goTo({ at: p.at, label: p.label, mine: false });
   };
 
   if (error) return <main className="fatal"><h1>Too Flat</h1><p>The loops could not be loaded. Try again in a minute.</p></main>;
@@ -162,8 +140,8 @@ export default function App() {
         <div className="scroll" ref={scroller}>
           {selected
             ? <Detail loop={selected} detail={detail} away={here ? distanceKm(here.at, selected.start) : null} onBack={() => select(null)} />
-            : <Finder data={data} list={list} mode={mode} here={here} locating={locating} searching={searching} filters={filters}
-                hovered={hovered} onLocate={locate} onSearch={search} onFilters={setFilters} onClear={() => setHere(null)}
+            : <Finder data={data} list={list} mode={mode} here={here} locating={locating} filters={filters} bias={view ? [(view[0] + view[2]) / 2, (view[1] + view[3]) / 2] : null}
+                hovered={hovered} onLocate={locate} onPlace={pickPlace} onSearchFocus={() => { if (isSheet()) setSheet('full'); }} onFilters={setFilters} onClear={() => setHere(null)}
                 onPick={select} onHover={setHovered} />}
         </div>
       </section>
@@ -171,22 +149,14 @@ export default function App() {
   );
 }
 
-function Finder({ data, list, mode, here, locating, searching, filters, hovered, onLocate, onSearch, onFilters, onClear, onPick, onHover }: {
+function Finder({ data, list, mode, here, locating, filters, bias, hovered, onLocate, onPlace, onSearchFocus, onFilters, onClear, onPick, onHover }: {
   data: Index | null; list: { l: Loop; d: number | null }[]; mode: 'near' | 'view' | 'centre' | 'all'; here: Here | null;
-  locating: Locating; searching: Searching; filters: Filters; hovered: string | null;
-  onLocate: () => void; onSearch: (q: string) => void; onFilters: (f: Filters) => void; onClear: () => void;
+  locating: Locating; filters: Filters; bias: LngLat | null; hovered: string | null;
+  onLocate: () => void; onPlace: (p: Place) => void; onSearchFocus: () => void; onFilters: (f: Filters) => void; onClear: () => void;
   onPick: (id: string) => void; onHover: (id: string | null) => void;
 }) {
-  const [q, setQ] = useState('');
   // more than about an hour's drive to the nearest loop: offer to ask for the area up front
   const far = !!here && (list[0]?.d ?? Infinity) > FAR_KM;
-  // places we already have, suggested while typing (no lookup needed)
-  const places = useMemo(() => {
-    const names = new Map<string, string>();
-    for (const a of data?.areas ?? []) names.set(fold(a.title), a.title);
-    return [...names.values()];
-  }, [data]);
-  const sugg = q.trim().length >= 2 ? places.filter(p => fold(p).startsWith(fold(q)) && fold(p) !== fold(q)).slice(0, 4) : [];
   const head = mode === 'near' ? (here?.mine ? 'Nearest to you' : `Nearest to ${here?.label}`)
     : mode === 'view' ? `${list.length} on this map` : mode === 'centre' ? 'Nearest to this map' : 'Steepest loops';
   return (
@@ -197,21 +167,10 @@ function Finder({ data, list, mode, here, locating, searching, filters, hovered,
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
           {locating === 'asking' ? 'Finding you…' : here?.mine ? 'Update my location' : 'Use my location'}
         </button>
-        <form className="find" role="search" onSubmit={e => { e.preventDefault(); onSearch(q); }}>
-          <label className="sr" htmlFor="place">Town, city or postcode</label>
-          <input id="place" type="search" placeholder="Or a town or city" value={q} onChange={e => setQ(e.target.value)}
-            autoComplete="off" enterKeyHint="search" />
-          <button type="submit" className="go" aria-label="Search" disabled={searching === 'busy'}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
-          </button>
-        </form>
-        {sugg.length > 0 && <div className="sugg">{sugg.map(p => (
-          <button key={p} type="button" className="chip" onClick={() => { setQ(p); onSearch(p); }}>{p}</button>))}</div>}
+        {data && <PlaceSearch areas={data.areas} loops={data.loops} bias={bias} onPick={onPlace} onFocus={onSearchFocus} />}
       </div>
       {locating === 'denied' && <p className="note" role="status">Location is blocked for this site. Search for a place instead, or allow location in your browser settings.</p>}
       {locating === 'failed' && <p className="note" role="status">Your location could not be found. Search for a place instead.</p>}
-      {searching === 'none' && <p className="note" role="status">No place found for “{q}”.</p>}
-      {searching === 'failed' && <p className="note" role="status">Search is not working right now. Try again, or move the map.</p>}
       <div className="filters">
         <label className="sr" htmlFor="f-len">Length</label>
         <select id="f-len" value={filters.len} onChange={e => onFilters({ ...filters, len: e.target.value as Filters['len'] })}>
@@ -222,7 +181,7 @@ function Finder({ data, list, mode, here, locating, searching, filters, hovered,
           <option value="">Any climbing</option><option value="30">30+ m per km</option><option value="40">40+ m per km</option>
         </select>
       </div>
-      <h2 className="listhead">{head}{here && <button type="button" className="clear" onClick={() => { setQ(''); onClear(); }}>Clear</button>}</h2>
+      <h2 className="listhead">{head}{here && <button type="button" className="clear" onClick={onClear}>Clear</button>}</h2>
       {far && <RequestArea me={here?.mine ? here.at : null} far />}
       {list.length === 0 && <p className="note" role="status">No loops match these filters.</p>}
       <ol className="loops">
