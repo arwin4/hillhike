@@ -36,3 +36,9 @@ h1 { margin: 0; font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.5rem); line-height: 1
 .back { min-height: var(--target); margin: -8px 0 8px -10px; padding: 0 10px; border: 0; border-radius: var(--pill); background: none; font-weight: 650; cursor: pointer; }
 .back:hover { background: var(--subtle); }
 .fatal { padding: 40px 20px; }
+
+/* cursors, once for the whole app: a hand on everything that acts, the plain arrow elsewhere
+   (the map sets its own grab cursor; text fields keep the text cursor) */
+:where(button, a[href], select, summary, label:has(> input[type=radio], > input[type=checkbox]), [role=option]) { cursor: pointer; }
+:where(button, select, input):disabled { cursor: not-allowed; }
+.panel, .bar { cursor: auto; }

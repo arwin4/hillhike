@@ -256,3 +256,23 @@ button off-centre. Now a 24 px, translucent pill with 10 px text on one line and
 on its right end (the button keeps a 44 px target). On phones the credits ride just above the sheet
 (closed or half), so they're never hidden under it. Mapbox and OpenStreetMap credits unchanged.
 site_check 70/80, nothing clipped.
+
+## 23 Dec 2026, round 8: map layers, a panel that folds away, quiet hints, cursors
+
+Arwin's asks, in one pass:
+1. Map layers: one small button under the zoom buttons opens Map, Satellite (Mapbox imagery, only
+   with a token) and Steepness. Steepness is drawn in the browser from the open elevation tiles:
+   slopes from 8% in four bands (8, 12, 18, 25%+) whose colours darken with the slope, so the order
+   reads for colour-blind visitors; a small legend shows while it is on; zoom 10 and in. On
+   satellite the loops turn white with a dark edge, and only the imagery's credits show.
+2. Desktop: the panel folds away with the bar's button or P (not while typing), remembered.
+3. Hints vs warnings: Note.tsx has Hint (quiet text) and Warning (the tinted box, only for things
+   that went wrong). The exact-spot hint is quiet, and after the pin moves it names the nearest
+   place ("Start near Westhumble", Photon reverse lookup).
+4. Cursors: one rule in base.css (hand on everything that acts, arrow elsewhere); site_check now
+   fails any control without the hand cursor, or a panel with one. Chips get a hover state.
+5. Look-alike made loops (#49): a better twin takes the earlier loop's place and name; if that loop
+   is open, the swap waits until the visitor goes back.
+6. Map credits wrap instead of running off a narrow screen.
+New cities (#36) checked here: New York 11, Paris 24, Birmingham 18 loops show on the map and list.
+site_check 70/80, nothing clipped, no axe issues, no cursor faults.

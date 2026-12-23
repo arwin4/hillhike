@@ -8,3 +8,4 @@
 .chips input:checked + span { border-color: var(--ink); background: var(--ink); color: var(--surface); }
 .chips input:focus-visible + span { outline: 3px solid var(--sun); outline-offset: 2px; }
 .chips:disabled span { opacity: .6; }
+.chips label:hover input:not(:checked) + span { border-color: var(--ink); }

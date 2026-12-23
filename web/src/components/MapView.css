@@ -6,7 +6,7 @@
 .app .maplibregl-ctrl-attrib.maplibregl-compact { position: relative; min-height: 24px; min-width: 24px; padding: 0; border-radius: 12px;
   background: rgb(255 255 255 / .72); box-shadow: none; display: flex; align-items: center; }
 .app .maplibregl-ctrl-attrib.maplibregl-compact-show { padding: 0 26px 0 9px; }
-.app .maplibregl-ctrl-attrib-inner { font: 10px/24px var(--font); color: var(--ink2); white-space: nowrap; }
+.app .maplibregl-ctrl-attrib-inner { max-width: calc(100vw - 60px); padding: 5px 0; font: 10px/14px var(--font); color: var(--ink2); text-align: right; }
 .app .maplibregl-ctrl-attrib-inner a { color: inherit; }
 /* a 44 px target around a 16 px icon, centred on the pill's right end */
 .app .maplibregl-ctrl-attrib-button { top: -10px !important; right: -10px !important; width: 44px !important; height: 44px !important; border-radius: 22px;

@@ -3,6 +3,16 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { fmtAway, useUnits } from '../units';
 import { distanceKm, type Area, type Loop, type LngLat } from '../data';
 
+const PHOTON = 'https://photon.komoot.io';
+
+/** The nearest named place to a point (Photon reverse lookup), for labels such as "Start near Westhumble". */
+export async function placeNear(at: LngLat, signal?: AbortSignal): Promise<string | null> {
+  const r = await fetch(`${PHOTON}/reverse?lon=${at[0]}&lat=${at[1]}&limit=1&lang=en`, { signal });
+  if (!r.ok) return null;
+  const p = (await r.json()).features?.[0]?.properties;
+  return p ? (p.name || p.locality || p.district || p.city || null) : null;
+}
+
 // A place search with a dropdown: it opens on tap with the places that have loops, and suggests
 // any town or city as you type, each with how many loops are near it (or how far the nearest is).
 // Suggestions come from Photon (OpenStreetMap data, built for search-as-you-type, no key); only
@@ -17,7 +27,7 @@ const centre = (a: Area): LngLat => [(a.bounds[0][0] + a.bounds[1][0]) / 2, (a.b
 
 async function suggest(q: string, bias: LngLat | null, signal: AbortSignal): Promise<Option[]> {
   const near = bias ? `&lat=${bias[1].toFixed(2)}&lon=${bias[0].toFixed(2)}` : '';
-  const r = await fetch(`https://photon.komoot.io/api/?limit=7&lang=en&osm_tag=place${near}&q=${encodeURIComponent(q)}`, { signal });
+  const r = await fetch(`${PHOTON}/api/?limit=7&lang=en&osm_tag=place${near}&q=${encodeURIComponent(q)}`, { signal });
   if (!r.ok) throw new Error(String(r.status));
   const seen = new Set<string>();
   return ((await r.json()).features ?? []).flatMap((f: { geometry: { coordinates: LngLat }; properties: Record<string, string> }) => {

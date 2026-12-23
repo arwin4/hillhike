@@ -1,0 +1,2 @@
+.hint { margin: var(--s-2) 0 0; font-size: var(--t-small); line-height: 1.4; color: var(--mute); }
+.hint b { color: var(--ink); font-weight: 650; }

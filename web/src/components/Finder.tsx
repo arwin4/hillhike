@@ -1,5 +1,6 @@
 import PlaceSearch, { type Place } from './PlaceSearch';
 import LoopCard from './LoopCard';
+import { Hint } from './Note';
 import { RequestArea } from './Feedback';
 import { fmtAtLeast } from '../units';
 import { FAR_KM, LEN, LENS, lenLabel, type Filters, type Here, type Locating } from '../model';
@@ -43,7 +44,7 @@ export default function Finder({ data, list, mode, here, locating, filters, bias
       </div>
       {locating === 'denied' && <p className="note" role="status">Location is blocked for this site. Search for a place instead, or allow location in your browser settings.</p>}
       {locating === 'failed' && <p className="note" role="status">Your location could not be found. Search for a place instead.</p>}
-      {shared === 'busy' && <p className="note" role="status">Rebuilding the shared loop…</p>}
+      {shared === 'busy' && <Hint live>Rebuilding the shared loop…</Hint>}
       {shared === 'gone' && <p className="note" role="status">This shared loop can’t be rebuilt any more: the map data has been updated since.</p>}
       {/* making new loops is its own short flow; this opens it */}
       <button type="button" className="btn wide make" onClick={onOpenMake}>
@@ -51,7 +52,7 @@ export default function Finder({ data, list, mode, here, locating, filters, bias
         Make new loops</button>
       <h2 className="listhead">{head}{here && <button type="button" className="clear" onClick={onClear}>Clear</button>}</h2>
       {far && <RequestArea me={here?.mine ? here.at : null} far />}
-      {list.length === 0 && <p className="note" role="status">No loops match these filters.</p>}
+      {list.length === 0 && <Hint live>No loops match these filters.</Hint>}
       <ol className="loops">{list.map(({ l, d }) => card(l, d))}</ol>
       {!far && <RequestArea me={here?.mine ? here.at : null} far={false} />}
       <p className="fine">Elevation: Environment Agency LIDAR and OS Terrain 50 (© Crown copyright) for the search; Mapzen terrain tiles for the map. Paths © OpenStreetMap contributors. Place search: Photon, OpenStreetMap data.</p>
