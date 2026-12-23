@@ -238,3 +238,13 @@ Mapbox tiles are drawn at 384 px instead of 512 (denser); card previews pick the
 above their size. Mapbox itself can't be reached here: checked with stand-in tiles at 3x.
 Parked by Arwin, then back in as optional: an exact starting point, with nearby loops if it
 yields nothing. Waits on the search side.
+
+## 23 Dec 2026, round 7b: exact start point
+
+Arwin: an exact start should be an option, with nearby loops when it yields nothing. "Make new
+loops" now asks Start first: "Around <place>" (the area search, as before) or "Exact spot", which
+puts a sun-coloured pin on the map; a tap moves it, and it can be dragged. The search (PR 45) starts
+at the pin snapped to the nearest path; if 12 tries give nothing it goes on from the starts nearby,
+and the list says "Nothing from that exact spot. These start nearby." Checked: a pin near Box Hill
+gave 5 loops from the pin in about 5 s; a pin in the flat Thames valley at Henley fell back to 4
+loops from car parks 2.6–3 mi away. site_check 70/80, nothing clipped, no axe issues.

@@ -31,12 +31,12 @@ const LENS = ['u10', '10-15', '15-25', 'o25'] as const;
 // where a made loop starts, in the words and signs of the precomputed loops
 const startOf = (l: FoundLoop) => ({
   kind: l.startKind === 'parking' ? 'car park' : l.startKind === 'station' ? 'station' : '',
-  name: l.startName || (l.startKind === 'parking' ? 'Car park' : l.startKind === 'station' ? 'Station' : 'Path junction'),
+  name: l.startName || (l.startKind === 'parking' ? 'Car park' : l.startKind === 'station' ? 'Station' : l.startKind === 'point' ? 'Your start point' : 'Path junction'),
 });
-export type Spec = { len: 'short' | 'mid' | 'long'; climb: '' | '30' | '40' };
+export type Spec = { len: 'short' | 'mid' | 'long'; climb: '' | '30' | '40'; exact: boolean };
 const SPEC_KM: Record<Spec['len'], [number, number]> = { short: [5, 10], mid: [10, 20], long: [20, 30] };
 // the generate step starts from the list's filters, but changing it never changes them
-const specFrom = (f: Filters): Spec => ({ len: f.len === 'u10' ? 'short' : f.len === 'o25' ? 'long' : 'mid', climb: f.climb });
+const specFrom = (f: Filters): Spec => ({ len: f.len === 'u10' ? 'short' : f.len === 'o25' ? 'long' : 'mid', climb: f.climb, exact: false });
 
 const boxAround = (pts: LngLat[]): [LngLat, LngLat] => [
   [Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1]))],
@@ -59,7 +59,7 @@ export default function App() {
   const [found, setFound] = useState<FoundLoop[]>([]);
   const [making, setMaking] = useState<(Progress & { from: string; kept: number }) | null>(null);
   const [flow, setFlow] = useState<'find' | 'make'>('find');
-  const [spec, setSpec] = useState<Spec>({ len: 'mid', climb: '' });
+  const [spec, setSpec] = useState<Spec>({ len: 'mid', climb: '', exact: false });
   const [shared, setShared] = useState<'idle' | 'busy' | 'gone'>('idle');
   const [coverReady, setCoverReady] = useState(false);
   const makeAbort = useRef<AbortController | null>(null);
@@ -156,10 +156,15 @@ export default function App() {
 
   // new loops start from the picked place or your location, else from the middle of the visible map
   const origin: Here | null = here ?? (view ? { at: [(view[0] + view[2]) / 2, (view[1] + view[3]) / 2], label: 'the map’s centre', mine: false } : null);
-  const makeState = !coverReady || !origin ? 'wait' : covers(origin.at[1], origin.at[0]) ? 'ok' : 'outside';
+  // an exact start is a pin on the map: it starts on the origin, and a tap or a drag moves it
+  const [pin, setPin] = useState<LngLat | null>(null);
+  const exactOn = flow === 'make' && spec.exact && !selected;
+  useEffect(() => { if (exactOn && !pin && origin) setPin(origin.at); }, [exactOn]); // eslint-disable-line react-hooks/exhaustive-deps
+  const start: Here | null = exactOn && pin ? { at: pin, label: 'your start point', mine: false } : origin;
+  const makeState = !coverReady || !start ? 'wait' : covers(start.at[1], start.at[0]) ? 'ok' : 'outside';
   const make = () => {
-    if (!origin || makeState !== 'ok') return;
-    const here = origin; // fixed for this run, even if the map moves
+    if (!start || makeState !== 'ok') return;
+    const here = start, exact = exactOn; // fixed for this run, even if the map moves
     makeAbort.current?.abort();
     const ctl = new AbortController(), from = here.mine ? 'you' : here.label, [minKm, maxKm] = SPEC_KM[spec.len], climb = Number(spec.climb || 0);
     makeAbort.current = ctl;
@@ -168,10 +173,10 @@ export default function App() {
     // the search has no climbing target: loops below the chosen climbing are skipped, and the search
     // keeps going until five pass or it runs out of tries or time
     let kept = 0;
-    findLoops({ lat: here.at[1], lon: here.at[0], minKm, maxKm, want: climb ? 40 : 5, maxTries: climb ? 80 : 40 }, l => {
+    findLoops({ lat: here.at[1], lon: here.at[0], minKm, maxKm, exact, want: climb ? 40 : 5, maxTries: climb ? 80 : 40 }, l => {
       if (l.gain_per_km < climb) return;
       kept++;
-      const name = here.mine ? `New loop ${kept} near you` : here.label.startsWith('the map') ? `New loop ${kept}` : `New loop ${kept} near ${here.label}`;
+      const name = here.mine ? `New loop ${kept} near you` : exact || here.label.startsWith('the map') ? `New loop ${kept}` : `New loop ${kept} near ${here.label}`;
       setFound(f => [...f, { ...l, id: shareId(l), region: name, ...startOf(l) }]);
       if (kept >= 5) ctl.abort();
     }, ctl.signal, p => { if (makeAbort.current === ctl) setMaking({ ...p, from, kept, done: p.done || kept >= 5 }); })
@@ -214,14 +219,15 @@ export default function App() {
         <UnitToggle />
       </header>
       {data && <MapView areas={data.areas} loops={allLoops} selected={selected} detail={detail} hovered={hovered}
-        me={here?.at ?? null} focus={focus} sheet={sheet} onSelect={select} onHover={setHovered} onView={setView} />}
+        me={here?.at ?? null} focus={focus} sheet={sheet} onSelect={select} onHover={setHovered} onView={setView}
+        pin={exactOn ? pin : null} onPin={exactOn && !making ? setPin : undefined} />}
       <section ref={panelRef} className={`panel ${sheet}`} aria-label={selected ? title(selected) : 'Find a loop'}>
         <Grip sheet={sheet} onChange={setSheet} />
         <div className="scroll" ref={scroller}>
           {selected
             ? <Detail loop={selected} detail={detail} away={here ? distanceKm(here.at, selected.start) : null} reliefs={data?.reliefs} onBack={() => select(null)} />
             : flow === 'make'
-            ? <MakeFlow origin={origin} makeState={makeState} spec={spec} onSpec={setSpec} making={making} found={found} reliefs={data?.reliefs}
+            ? <MakeFlow origin={origin} makeState={makeState} spec={spec} onSpec={s => { if (s.exact && !spec.exact && isSheet()) setSheet('half'); setSpec(s); }} making={making} found={found} reliefs={data?.reliefs}
                 hovered={hovered} onPick={select} onHover={setHovered} onMake={make} onStop={() => { makeAbort.current?.abort(); makeAbort.current = null; setMaking(m => m && { ...m, done: true }); }}
                 onAgain={() => { stopMaking(); }} onBack={() => { stopMaking(); setFlow('find'); }}
                 onShowWhere={coverBox ? () => { setHere(null); if (isSheet()) setSheet('half'); setFocus({ bounds: coverBox, key: Date.now() }); } : undefined} />
@@ -296,7 +302,7 @@ function LoopCard({ l, d, relief, hot, onPick, onHover }: { l: Loop; d: number |
         <span className="pvbox"><Preview loop={l} relief={relief} /><span className="tag">↑ {fmtUp(l.gain)}</span></span>
         <span className="body">
           <span className="name">{title(l)}</span>
-          <span className="meta"><StartIcon kind={l.kind} />{'startKm' in l ? `${l.name} · ${fmtAway((l as FoundLoop).startKm)}` : d !== null ? fmtAway(d) : l.name}</span>
+          <span className="meta"><StartIcon kind={l.kind} />{'startKm' in l ? ((l as FoundLoop).startKm < 0.1 ? l.name : `${l.name} · ${fmtAway((l as FoundLoop).startKm)}`) : d !== null ? fmtAway(d) : l.name}</span>
           <span className="nums"><b>{fmtDist(l.km)}</b><b>{fmtRate(l.gain_per_km)}</b></span>
         </span>
       </button>
@@ -318,7 +324,7 @@ function MakeFlow({ origin, makeState, spec, onSpec, making, found, reliefs, hov
     <fieldset className="choice" disabled={!!making}>
       <legend>{legend}</legend>
       {opts.map(([v, t]) => (
-        <label key={v || 'any'}><input type="radio" name={k} value={v} checked={spec[k] === v} onChange={() => onSpec({ ...spec, [k]: v })} /><span>{t}</span></label>
+        <label key={String(v) || 'any'}><input type="radio" name={k} value={String(v)} checked={spec[k] === v} onChange={() => onSpec({ ...spec, [k]: v })} /><span>{t}</span></label>
       ))}
     </fieldset>
   );
@@ -331,7 +337,8 @@ function MakeFlow({ origin, makeState, spec, onSpec, making, found, reliefs, hov
     <article className="flow">
       <button type="button" className="back" onClick={onBack}>← All loops</button>
       <h1>Make new loops</h1>
-      <p className="from"><span className="k">From</span> <b>{origin ? (origin.mine ? 'your location' : origin.label) : '…'}</b></p>
+      {choice('exact', [[false, origin ? `Around ${origin.mine ? 'you' : origin.label}` : 'Around here'], [true, 'Exact spot']], 'Start')}
+      {spec.exact && !making && <p className="note small" id="make-pin">Tap or drag the pin on the map.</p>}
       {makeState === 'outside' && <p className="note small where" id="make-where">Not here yet: only inside the shaded area.
         {onShowWhere && <button type="button" className="linkish" onClick={onShowWhere}>Show where</button>}</p>}
       {choice('len', [['short', `Short · ${km('short')}`], ['mid', `Medium · ${km('mid')}`], ['long', `Long · ${km('long')}`]], 'Length')}
@@ -340,6 +347,7 @@ function MakeFlow({ origin, makeState, spec, onSpec, making, found, reliefs, hov
       {making && <>
         <h2 className="listhead making" aria-live="polite">{making.done ? `${made.length} new loop${made.length === 1 ? '' : 's'}` : `Making loops… ${made.length} so far`}
           {making.done ? <button type="button" className="clear" onClick={onAgain}>Change</button> : <button type="button" className="clear" onClick={onStop}>Stop</button>}</h2>
+        {making.fellBack && <p className="note small" role="status">Nothing from that exact spot. These start nearby.</p>}
         {making.done && !made.length && <p className="note" role="status">{why}</p>}
         {!!made.length && <ol className="loops">{made.map(l => <LoopCard key={l.id} l={l} d={null} relief={l.relief ? reliefs?.[l.relief] : undefined} hot={hovered === l.id} onPick={onPick} onHover={onHover} />)}</ol>}
       </>}

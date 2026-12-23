@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Map as MlMap, NavigationControl, setWorkerUrl, type StyleSpecification, type GeoJSONSource, type Point } from 'maplibre-gl';
+import { Map as MlMap, Marker, NavigationControl, setWorkerUrl, type StyleSpecification, type GeoJSONSource, type Point } from 'maplibre-gl';
 // the map's worker is bundled as its own file; MapLibre would otherwise look for it beside the bundle
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -83,15 +83,18 @@ interface Props {
   onSelect: (id: string) => void;
   onHover: (id: string | null) => void;
   onView: (b: [number, number, number, number]) => void;
+  /** the exact start for new loops, and how it moves (a tap or a drag); none outside that step */
+  pin?: LngLat | null;
+  onPin?: (p: LngLat) => void;
 }
 
-export default function MapView({ areas, loops, selected, detail, hovered, me, focus, sheet, onSelect, onHover, onView }: Props) {
+export default function MapView({ areas, loops, selected, detail, hovered, me, focus, sheet, onSelect, onHover, onView, pin, onPin }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
   const ready = useRef(false);
   const queue = useRef<((m: MlMap) => void)[]>([]);
-  const handlers = useRef({ onSelect, onHover, onView });
-  handlers.current = { onSelect, onHover, onView };
+  const handlers = useRef({ onSelect, onHover, onView, onPin });
+  handlers.current = { onSelect, onHover, onView, onPin };
 
   useEffect(() => {
     const map = new MlMap({
@@ -173,7 +176,11 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
     };
     map.on('moveend', report);
     map.once('load', report);
-    map.on('click', e => { const id = ready.current && hit(e.point); if (id) handlers.current.onSelect(id); });
+    map.on('click', e => {
+      // while an exact start is being set, a tap moves the pin instead of opening a loop
+      if (handlers.current.onPin) { handlers.current.onPin([e.lngLat.lng, e.lngLat.lat]); return; }
+      const id = ready.current && hit(e.point); if (id) handlers.current.onSelect(id);
+    });
     return () => { map.remove(); mapRef.current = null; ready.current = false; };
   }, []);
 
@@ -236,6 +243,22 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
       duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1200 })), isSheet() ? 380 : 0);
     return () => clearTimeout(t);
   }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const marker = useRef<Marker | null>(null);
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m) return;
+    if (!pin) { marker.current?.remove(); marker.current = null; return; }
+    if (!marker.current) {
+      const el = document.createElement('div');
+      el.className = 'pin'; // the marker sets its own transform on this element, so the drop shape is a child
+      el.appendChild(document.createElement('i'));
+      el.setAttribute('aria-label', 'Start point');
+      marker.current = new Marker({ element: el, anchor: 'bottom', draggable: true }).setLngLat(pin).addTo(m);
+      marker.current.on('dragend', () => { const p = marker.current!.getLngLat(); handlers.current.onPin?.([p.lng, p.lat]); });
+    } else marker.current.setLngLat(pin);
+    marker.current.setDraggable(!!onPin);
+  }, [pin, onPin]);
 
   return <div ref={box} className="map" role="region" aria-label="Map of hilly loops" />;
 }
