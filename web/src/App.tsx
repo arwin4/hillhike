@@ -13,7 +13,7 @@ import PlaceSearch, { placeNear, type Place } from './components/PlaceSearch';
 import { fmtDist, useUnits } from './units';
 import { SETS, coverageReady, covers, findLoops, loopFromShareId, shareId, type FoundLoop, type Progress } from './search';
 import { areaCentre, distanceKm, isSheet, loadIndex, loadLoop, type Index, type Loop, type LoopDetail, type LngLat } from './data';
-import { LEN, SPEC_KM, inGrades, areaFromUrl, boxAround, loopFromUrl, specFrom, startOf, title, type Filters, type Here, type Locating, type Sheet, type Spec } from './model';
+import { LEN, SPEC_KM, inGrades, areaFromUrl, boxAround, loopFromUrl, specFrom, startOf, title, type Filters, type Here, type Locating, type Sheet, type Spec, topPick, topPickOn } from './model';
 
 export default function App() {
   useUnits(); // a unit switch redraws every number
@@ -159,7 +159,7 @@ export default function App() {
     const [lo, hi] = LEN[filters.len];
     return l.km >= lo && l.km < hi && inGrades(l.gain_per_km, filters.climb);
   }), [data, filters]);
-  const { list, mode } = useMemo(() => {
+  const { list: plain, mode } = useMemo(() => {
     const near = (p: LngLat) => matching.map(l => ({ l, d: distanceKm(p, l.start) })).sort((a, b) => a.d - b.d);
     if (here) return { list: near(here.at), mode: 'near' as const };
     if (view) {
@@ -170,6 +170,13 @@ export default function App() {
     }
     return { list: [...matching].sort((a, b) => b.gain_per_km - a.gain_per_km).map(l => ({ l, d: null })), mode: 'all' as const };
   }, [matching, here, view]);
+  // trial: with the flag on, the visible list goes by quality score and its Top pick (if any) leads
+  const { list, pick } = useMemo(() => {
+    if (!topPickOn) return { list: plain, pick: null };
+    const ranked = mode === 'view' || mode === 'all' ? [...plain].sort((a, b) => (b.l.q ?? 0) - (a.l.q ?? 0)) : plain;
+    const id = topPick(ranked.map(x => x.l), data?.top_pick_margin ?? 2);
+    return { list: id ? [...ranked.filter(x => x.l.id === id), ...ranked.filter(x => x.l.id !== id)] : ranked, pick: id };
+  }, [plain, mode, data]);
 
   // new loops start from the picked place or your location, else from the middle of the visible map
   const origin: Here | null = here ?? (view ? { at: [(view[0] + view[2]) / 2, (view[1] + view[3]) / 2], label: 'the map’s centre', mine: false } : null);
@@ -311,7 +318,7 @@ export default function App() {
                   onFocus={() => { if (isSheet()) setSheet('full'); }} onPick={p => { goTo({ at: p.at, label: p.label, mine: false }); if (isSheet()) setSheet('half'); }} />} />
             : <Finder data={data} list={list} mode={mode} here={here} locating={locating} filters={filters} bias={view ? [(view[0] + view[2]) / 2, (view[1] + view[3]) / 2] : null}
                 hovered={hovered} onLocate={locate} onPlace={pickPlace} onSearchFocus={() => { if (isSheet()) setSheet('full'); }} onFilters={setFilters} onClear={() => { stopMaking(); setHere(null); }}
-                onOpenMake={openMake} gen={gen} hasHikes={hasHikes} shared={shared}
+                onOpenMake={openMake} gen={gen} hasHikes={hasHikes} shared={shared} pick={pick}
                 canMake={coverReady ? at => covers(at[1], at[0]) : undefined}
                 onPick={select} onHover={setHovered} />}
         </div>

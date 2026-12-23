@@ -44,3 +44,27 @@ export const specFrom = (f: Filters): Spec => ({ len: f.len === 'u10' ? 'short' 
 export const boxAround = (pts: LngLat[]): [LngLat, LngLat] => [
   [Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1]))],
   [Math.max(...pts.map(p => p[0])), Math.max(...pts.map(p => p[1]))]];
+
+// Top pick (trial, behind a flag until Arwin has seen it): at most one in the visible list. Each length
+// class (5–12, 12–20, 20–30 km) has a leader by quality score; it qualifies when it is ahead of its
+// class's runner-up by at least the margin, and the one furthest ahead gets the label.
+export const topPickOn = (() => {
+  try {
+    const q = new URLSearchParams(location.search).get('toppick');
+    if (q !== null) localStorage.setItem('tf-toppick', q === '0' ? '0' : '1');
+    return localStorage.getItem('tf-toppick') === '1';
+  } catch { return false; }
+})();
+const lenClass = (km: number) => (km < 12 ? 0 : km < 20 ? 1 : 2);
+export function topPick(loops: { q?: number; km: number; id: string }[], margin = 2): string | null {
+  const byClass: { id: string; q: number }[][] = [[], [], []];
+  for (const l of loops) if (typeof l.q === 'number') byClass[lenClass(l.km)].push({ id: l.id, q: l.q });
+  let best: { id: string; lead: number } | null = null;
+  for (const c of byClass) {
+    if (c.length < 2) continue;
+    c.sort((a, b) => b.q - a.q);
+    const lead = c[0].q - c[1].q;
+    if (lead >= margin && (!best || lead > best.lead)) best = { id: c[0].id, lead };
+  }
+  return best?.id ?? null;
+}

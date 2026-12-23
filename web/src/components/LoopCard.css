@@ -28,3 +28,10 @@
 .pvbox .facts { position: absolute; right: 10px; bottom: 12px; display: inline-flex; align-items: center; gap: 10px; height: 28px; padding: 0 10px;
   border-radius: var(--pill); background: rgb(255 255 255 / .92); color: var(--ink); font-size: var(--t-ui); font-weight: 650; font-variant-numeric: tabular-nums;
   box-shadow: 0 1px 3px rgb(30 43 34 / .18); }
+
+/* trial Top pick: one card, taller picture, a small label; reasons under the name */
+.card.top { border-color: var(--ink); }
+.card.top .pvbox { aspect-ratio: 1.7; }
+.pvbox .pick { position: absolute; left: 10px; top: 10px; height: 24px; display: inline-flex; align-items: center; padding: 0 10px;
+  border-radius: var(--pill); background: var(--ink); color: var(--paper, #fff); font-size: var(--t-small); font-weight: 700; letter-spacing: .01em; }
+.why { color: var(--ink); font-size: var(--t-small); font-weight: 600; }

@@ -19,6 +19,9 @@ export interface Loop {
   km: number;
   gain: number;
   gain_per_km: number;
+  /** trial quality score 0–100 and up to two short reasons (Top pick, behind a flag) */
+  q?: number;
+  qwhy?: string[];
   paved: number;
   drive_min: number | null;
   start: LngLat;
@@ -38,6 +41,8 @@ export interface Index {
   areas: Area[];
   reliefs: Record<string, Relief>;
   loops: Loop[];
+  /** how far a length class's leader must be ahead of its runner-up to be a Top pick */
+  top_pick_margin?: number;
 }
 
 export interface LoopDetail {
