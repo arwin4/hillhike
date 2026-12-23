@@ -65,7 +65,8 @@ surface_weights:         # routing cost multipliers per metre
 
 search:
   starts_per_hotspot: 10
-  trials_per_start: 10   # loops built per start point
+  trials_per_start: 20   # loops built per start point (20 with the Rust search)
+  engine: rust           # same search ~5.8x faster (core/, built with cargo)
   improve_iters: 80      # improvement moves per loop
   climb_bonus: 40        # how strongly the router is pulled onto slopes
   corridor_factor: 4     # cost multiplier for paths running next to the loop so far

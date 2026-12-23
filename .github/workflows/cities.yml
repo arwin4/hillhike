@@ -58,6 +58,7 @@ jobs:
         with:
           path: |
             data
+            core/target
             ${{ steps.prof.outputs.cache }}
           key: city-${{ matrix.city }}-${{ hashFiles(steps.prof.outputs.file, 'hillhike/**') }}
           restore-keys: |
