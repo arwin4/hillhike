@@ -4,8 +4,14 @@
 pub mod graph;
 pub mod route;
 pub mod search;
+pub mod tiles;
 
 pub use graph::Graph;
+
+#[inline]
+pub fn sq(x: f64) -> f64 {
+    x * x
+}
 pub use search::{Found, Searcher};
 
 /// Settings, with the defaults of london.yaml / config.yaml.
@@ -34,6 +40,10 @@ pub struct Params {
     pub grasp_prob: f64,
     pub grasp_paved_weight: f64,
     pub scenery_discount: f64,
+    /// score cost per unit of paved share above the cap (route.score: 2000)
+    pub paved_penalty: f64,
+    /// extra moves for a loop that only breaks the tarmac cap (0 = off, as in Python)
+    pub repair_iters: usize,
     pub trials: usize,
     pub iters: usize,
 }
@@ -48,7 +58,7 @@ impl Default for Params {
             summit_radius_m: 150.0, parallel_radius_m: 100.0, climb_bonus: 40.0,
             corridor_factor: 4.0, corridor_exempt_m: 300.0, waypoint_radius_m: 450.0,
             grasp_prob: 0.5, grasp_paved_weight: 0.3, scenery_discount: 0.25,
-            trials: 10, iters: 80,
+            paved_penalty: 2000.0, repair_iters: 0, trials: 10, iters: 80,
         }
     }
 }
@@ -67,6 +77,8 @@ impl Params {
                 "grasp_prob" => self.grasp_prob = v,
                 "climb_bonus" => self.climb_bonus = v,
                 "scenery_discount" => self.scenery_discount = v,
+                "paved_penalty" => self.paved_penalty = v,
+                "repair_iters" => self.repair_iters = v as usize,
                 "trials" => self.trials = v as usize,
                 "iters" => self.iters = v as usize,
                 other => return Err(format!("unknown setting {other}")),
@@ -168,6 +180,8 @@ mod wasm {
         static GRAPH: RefCell<Option<&'static Graph>> = const { RefCell::new(None) };
         static PARAMS: RefCell<Params> = RefCell::new(Params::default());
         static OUT: RefCell<String> = const { RefCell::new(String::new()) };
+        // kept between trials: its caches of nearby edges speed up later trials
+        static SEARCHER: RefCell<Option<Searcher<'static>>> = const { RefCell::new(None) };
     }
 
     #[no_mangle]
@@ -205,6 +219,7 @@ mod wasm {
     #[no_mangle]
     pub extern "C" fn set_params(ptr: *const u8, len: usize) -> i32 {
         let text = unsafe { std::str::from_utf8_unchecked(std::slice::from_raw_parts(ptr, len)) };
+        SEARCHER.with(|s| *s.borrow_mut() = None);
         PARAMS.with(|p| match p.borrow_mut().apply(text) {
             Ok(()) => 0,
             Err(e) => {
@@ -226,6 +241,63 @@ mod wasm {
         let found = s.run_start(start, trials, iters);
         OUT.with(|o| *o.borrow_mut() = found_json(g, start, &found, true));
         found.len() as i32
+    }
+
+    /// Build the network from tiles around (lat, lon). The buffer holds u32 count, then
+    /// per tile a u32 length and the decompressed tile. Returns 0, or -1 (message in the
+    /// output).
+    #[no_mangle]
+    pub extern "C" fn assemble(ptr: *const u8, len: usize, lat: f64, lon: f64) -> i32 {
+        let b = unsafe { std::slice::from_raw_parts(ptr, len) };
+        let mut parts = Vec::new();
+        let rd = |p: usize| u32::from_le_bytes(b[p..p + 4].try_into().unwrap()) as usize;
+        let mut p = 4;
+        for _ in 0..rd(0) {
+            let n = rd(p);
+            parts.push(&b[p + 4..p + 4 + n]);
+            p += 4 + n;
+        }
+        match tiles::assemble(&parts, lat, lon, 1500.0) {
+            Ok(g) => {
+                SEARCHER.with(|s| *s.borrow_mut() = None);
+                GRAPH.with(|c| {
+                    // free the previous area's network before keeping the new one
+                    if let Some(old) = c.borrow_mut().take() {
+                        drop(unsafe { Box::from_raw(old as *const Graph as *mut Graph) });
+                    }
+                    *c.borrow_mut() = Some(Box::leak(Box::new(g)));
+                });
+                0
+            }
+            Err(e) => {
+                OUT.with(|o| *o.borrow_mut() = e);
+                -1
+            }
+        }
+    }
+
+    /// One loop from the assembled start point with `seed`. Returns 1 and the loop's JSON,
+    /// or 0 and {"rejected": reason}.
+    #[no_mangle]
+    pub extern "C" fn trial(seed: u32) -> i32 {
+        let g = GRAPH.with(|c| *c.borrow()).expect("assemble() first");
+        let start = g.starts[0];
+        let res = SEARCHER.with(|cell| {
+            let mut cell = cell.borrow_mut();
+            let s = cell.get_or_insert_with(|| Searcher::new(g, PARAMS.with(|p| p.borrow().clone()), 0));
+            s.trial(start, seed as u64)
+        });
+        match res {
+            Ok(f) => {
+                let j = found_json(g, start, std::slice::from_ref(&f), true);
+                OUT.with(|o| *o.borrow_mut() = j[1..j.len() - 1].to_string());
+                1
+            }
+            Err(why) => {
+                OUT.with(|o| *o.borrow_mut() = format!("{{\"rejected\":\"{why}\"}}"));
+                0
+            }
+        }
     }
 
     #[no_mangle]

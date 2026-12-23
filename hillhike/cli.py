@@ -504,6 +504,9 @@ def main():
     gr = sub.add_parser("graph", help="write each area's path network for the Rust search (core/)")
     gr.add_argument("--config", default="config.yaml")
     gr.add_argument("--only", help="only hotspots whose name contains this text")
+    tl = sub.add_parser("tiles", help="write the network tiles for the search on the phone")
+    tl.add_argument("--config", default="london.yaml")
+    tl.add_argument("--out", help="output folder (default: site/tiles/<tiles.name>)")
     sc = sub.add_parser("score")
     sc.add_argument("gpx")
     sc.add_argument("--config", default="config.yaml")
@@ -514,6 +517,13 @@ def main():
         run(a.config, a.only)
     elif a.cmd == "graph":
         export_graphs(a.config, a.only)
+    elif a.cmd == "tiles":
+        from . import tiles
+        cfg = load_cfg(a.config)
+        base = Path(a.config).resolve().parent
+        cache_dir = base / cfg["cache_dir"]
+        cache_dir.mkdir(exist_ok=True)
+        tiles.build(cfg, cache_dir, a.out or base / "site" / "tiles" / cfg["tiles"]["name"])
     elif a.cmd == "scan":
         scan_areas(a.config)
     else:

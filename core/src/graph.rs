@@ -101,6 +101,16 @@ impl Graph {
         let sele = r.f32s(s)?;
         let starts = r.u32s(k)?;
 
+        Ok(Graph::from_parts(lat0, lon0, nx, ny, nele, usable, ea, eb, elen, esf, epaved, escen, gf, gb, soff, sx, sy, sele, starts))
+    }
+
+    /// Build the lookup structures (adjacency, grids) over plain arrays.
+    #[allow(clippy::too_many_arguments)]
+    pub fn from_parts(lat0: f64, lon0: f64, nx: Vec<f64>, ny: Vec<f64>, nele: Vec<f64>, usable: Vec<u32>,
+                      ea: Vec<u32>, eb: Vec<u32>, elen: Vec<f64>, esf: Vec<f64>, epaved: Vec<bool>, escen: Vec<f64>,
+                      gf: Vec<f64>, gb: Vec<f64>, soff: Vec<u32>, sx: Vec<f64>, sy: Vec<f64>, sele: Vec<f64>,
+                      starts: Vec<u32>) -> Graph {
+        let (n, m) = (nx.len(), ea.len());
         let mut deg = vec![0u32; n + 1];
         for e in 0..m {
             deg[ea[e] as usize + 1] += 1;
@@ -136,10 +146,10 @@ impl Graph {
         for &u in &usable {
             ngrid.entry(cell(nx[u as usize], ny[u as usize], NODE_CELL)).or_default().push(u);
         }
-        Ok(Graph {
+        Graph {
             lat0, lon0, nx, ny, nele, usable, ea, eb, elen, esf, epaved, escen, gf, gb, soff,
             sx, sy, sele, starts, adj_ptr, adj, egrid, ecells, ngrid,
-        })
+        }
     }
 
     pub fn n(&self) -> usize {
@@ -213,7 +223,7 @@ impl Graph {
 
     pub fn to_latlon(&self, x: f64, y: f64) -> (f64, f64) {
         let ky = std::f64::consts::PI * 6371000.0 / 180.0;
-        let kx = ky * self.lat0.to_radians().cos();
+        let kx = ky * libm::cos(self.lat0.to_radians());
         (y / ky + self.lat0, x / kx + self.lon0)
     }
 }

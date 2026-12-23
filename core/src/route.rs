@@ -1,4 +1,5 @@
 //! Route profile, quality metrics and the score (a port of hillhike/route.py).
+use crate::sq;
 use crate::graph::Graph;
 use crate::Params;
 use crate::FastMap as HashMap;
@@ -97,7 +98,7 @@ fn near_earlier(x: &[f64], y: &[f64], cum: &[f64], inner: f64, outer: f64, gap: 
                         if cum[i] - cum[j] <= gap {
                             continue;
                         }
-                        let d2 = (x[i] - x[j]).powi(2) + (y[i] - y[j]).powi(2);
+                        let d2 = sq(x[i] - x[j]) + sq(y[i] - y[j]);
                         if d2 <= inner * inner {
                             fi[i] = true;
                         }
@@ -165,7 +166,7 @@ pub fn metrics(x: &[f64], y: &[f64], z: &[f64], paved: f64, p: &Params) -> Metri
     let mut cum = Vec::with_capacity(n);
     cum.push(0.0);
     for i in 1..n {
-        cum.push(cum[i - 1] + ((x[i] - x[i - 1]).powi(2) + (y[i] - y[i - 1]).powi(2)).sqrt());
+        cum.push(cum[i - 1] + (sq(x[i] - x[i - 1]) + sq(y[i] - y[i - 1])).sqrt());
     }
     let dist = cum[n - 1];
     let step = (dist / (n.max(2) - 1) as f64).max(1.0);
@@ -180,7 +181,7 @@ pub fn metrics(x: &[f64], y: &[f64], z: &[f64], paved: f64, p: &Params) -> Metri
     let mut rep = 0;
     for (k, &i) in tops.iter().enumerate() {
         for &j in &tops[..k] {
-            let d = ((x[i] - x[j]).powi(2) + (y[i] - y[j]).powi(2)).sqrt();
+            let d = (sq(x[i] - x[j]) + sq(y[i] - y[j])).sqrt();
             if cum[i] - cum[j] > p.revisit_gap_m && d < p.summit_radius_m {
                 rep += 1;
                 break;
@@ -209,6 +210,6 @@ pub fn score(mt: &Metrics, reuse: usize, p: &Params) -> f64 {
         + p.per_scenic_km * mt.scenic_km;
     v -= 300.0 * reuse as f64;
     v -= 60.0 * (p.min_km - mt.km).max(0.0) + 60.0 * (mt.km - p.max_km).max(0.0);
-    v -= 2000.0 * (mt.paved_frac - p.max_paved_frac).max(0.0);
+    v -= p.paved_penalty * (mt.paved_frac - p.max_paved_frac).max(0.0);
     v
 }

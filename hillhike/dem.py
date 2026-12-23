@@ -55,7 +55,7 @@ CREDITS = {
     "ahn": "AHN", "nrw": "Geobasis NRW",
     "ea": "Environment Agency LIDAR (OGL)", "ea1m": "Environment Agency LIDAR (OGL)",
     "os50": "OS Terrain 50 © Crown copyright",
-    "terrarium": "Mapzen Terrain Tiles (AWS)",
+    "terrarium": "Mapzen Terrain Tiles (AWS)", "terrarium:13": "Mapzen Terrain Tiles (AWS)",
 }
 
 
@@ -68,8 +68,9 @@ def make_raster(name, cache_dir, res=5.0):
     """The raster for one provider name as used in config.yaml (`dem:` lists)."""
     if name == "os50":
         r = Terrain50Raster(cache_dir)
-    elif name == "terrarium":
-        r = TerrariumRaster(cache_dir)
+    elif name.startswith("terrarium"):
+        # "terrarium" is zoom 15; "terrarium:13" picks another zoom (13 is as good in England)
+        r = TerrariumRaster(cache_dir, zoom=int(name.split(":")[1]) if ":" in name else 15)
     else:
         r = WCSRaster(name, cache_dir, res=res)
     r.failed = name in UNAVAILABLE
@@ -372,7 +373,7 @@ class TerrariumRaster:
     failed = False
 
     def __init__(self, cache_dir, zoom=15):
-        self.name = "terrarium"
+        self.name = f"terrarium:{zoom}"
         self.z = zoom          # z15: ~3 m pixels at 51 degrees north
         self.dir = Path(cache_dir) / f"dem_terrarium_{zoom}"
         self.dir.mkdir(parents=True, exist_ok=True)

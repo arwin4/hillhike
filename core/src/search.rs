@@ -1,4 +1,5 @@
 //! Loop construction and local-search improvement (a port of hillhike/search.py).
+use crate::sq;
 use crate::graph::{Graph, GRID};
 use crate::route::{self, Eval};
 use crate::{Params, Rng};
@@ -43,6 +44,8 @@ pub struct Searcher<'g> {
     g: &'g Graph,
     p: Params,
     pub rng: Rng,
+    /// loops thrown away at the end, by the first rule they broke: walked twice, length, paved
+    pub rejects: [u32; 3],
     base: Vec<f64>,       // per edge (cost is the same in both directions)
     mult: Vec<f64>,       // per edge, reset after each search
     touched: Vec<u32>,
@@ -80,7 +83,7 @@ impl<'g> Searcher<'g> {
             })
             .collect();
         Searcher {
-            g, p, rng: Rng::new(seed), base, mult: vec![1.0; m], touched: Vec::new(),
+            g, p, rng: Rng::new(seed), rejects: [0; 3], base, mult: vec![1.0; m], touched: Vec::new(),
             mark: vec![0; m], mark_gen: 0, near_cache: HashMap::default(), start_xy: (0.0, 0.0),
             ta: Tree::new(n), tb: Tree::new(n), heap: BinaryHeap::new(), buf_nodes: Vec::new(),
             gx: Vec::new(), gy: Vec::new(), gz: Vec::new(), geids: Vec::new(),
@@ -167,7 +170,7 @@ impl<'g> Searcher<'g> {
         let (a, b) = (a as usize, b as usize);
         self.set_weights(banned, corridor);
         // search only as far as a generous cost bound first; fall back to the whole network
-        let crow = (g.nx[a] - g.nx[b]).hypot(g.ny[a] - g.ny[b]);
+        let crow = libm::hypot(g.nx[a] - g.nx[b], g.ny[a] - g.ny[b]);
         self.dijkstra(0, a, 8.0 * crow + 4000.0, Some(b));
         if !self.ta.has(b) {
             self.dijkstra(0, a, f64::INFINITY, Some(b));
@@ -296,7 +299,7 @@ impl<'g> Searcher<'g> {
         if exempt {
             let r = self.p.corridor_exempt_m / GRID;
             let (sx, sy) = (self.start_xy.0 / GRID, self.start_xy.1 / GRID);
-            cells.retain(|&(cx, cy)| (cx as f64 - sx).powi(2) + (cy as f64 - sy).powi(2) > r * r);
+            cells.retain(|&(cx, cy)| sq(cx as f64 - sx) + sq(cy as f64 - sy) > r * r);
         }
         let mut out: Vec<u32> = Vec::new();
         for c in cells {
@@ -397,13 +400,13 @@ impl<'g> Searcher<'g> {
         let mut route = None;
         for _ in 0..3 {
             let r = target_m * f / (2.0 * std::f64::consts::PI);
-            let (cx, cy) = (sx + r * theta.cos(), sy + r * theta.sin());
+            let (cx, cy) = (sx + r * libm::cos(theta), sy + r * libm::sin(theta));
             let phi0 = theta + std::f64::consts::PI;
             let mut wps = vec![start];
             for i in 1..=k {
                 let ang = phi0 + sign * 2.0 * std::f64::consts::PI * i as f64 / (k + 1) as f64;
                 let wr = self.p.waypoint_radius_m;
-                wps.push(self.high_node(cx + r * ang.cos(), cy + r * ang.sin(), wr));
+                wps.push(self.high_node(cx + r * libm::cos(ang), cy + r * libm::sin(ang), wr));
             }
             wps.push(start);
             let rt = self.chain(&wps)?;
@@ -484,7 +487,7 @@ impl<'g> Searcher<'g> {
                 let mid = route[(i + j) / 2] as usize;
                 let (ax, ay, bx, by) = (g.nx[a as usize], g.ny[a as usize], g.nx[b as usize], g.ny[b as usize]);
                 let (dx, dy) = (bx - ax, by - ay);
-                let norm = { let h = dx.hypot(dy); if h == 0.0 { 1.0 } else { h } };
+                let norm = { let h = libm::hypot(dx, dy); if h == 0.0 { 1.0 } else { h } };
                 let off = self.rng.uniform(150.0, 900.0) * if self.rng.below(2) == 0 { -1.0 } else { 1.0 };
                 let wr = self.p.waypoint_radius_m * 0.75;
                 let m = self.high_node(g.nx[mid] - dy / norm * off, g.ny[mid] + dx / norm * off, wr);
@@ -518,6 +521,38 @@ impl<'g> Searcher<'g> {
         route
     }
 
+    /// One loop from `start` with its own seed: the unit a recipe (point, seed, settings,
+    /// data version) reproduces. Err gives the first rule the loop broke.
+    pub fn trial(&mut self, start: u32, seed: u64) -> Result<Found, &'static str> {
+        if self.start_xy != (self.g.nx[start as usize], self.g.ny[start as usize]) {
+            self.start_xy = (self.g.nx[start as usize], self.g.ny[start as usize]);
+            self.near_cache.clear();
+        }
+        self.rng = Rng::new(seed);
+        let target = self.rng.uniform(self.p.min_km + 1.0, self.p.max_km - 1.0) * 1000.0;
+        let r = self.construct(start, target * 0.85).ok_or("no route")?;
+        let mut r = self.improve(r, self.p.iters, target);
+        let mut ev = self.evaluate(&r);
+        if self.p.repair_iters > 0 && ev.reuse == 0 && ev.mt.paved_frac > self.p.max_paved_frac {
+            // a loop that is good but for a little too much tarmac: keep improving with the
+            // tarmac rule weighing much more (the usual failure from a start in a village)
+            let keep = self.p.paved_penalty;
+            self.p.paved_penalty = keep * 5.0;
+            r = self.improve(r, self.p.repair_iters, target);
+            self.p.paved_penalty = keep;
+            ev = self.evaluate(&r);
+        }
+        if route::feasible(&ev, &self.p) {
+            Ok(Found { nodes: r, eval: ev })
+        } else if ev.reuse > 0 {
+            Err("reuse")
+        } else if ev.mt.km < self.p.min_km || ev.mt.km > self.p.max_km {
+            Err("length")
+        } else {
+            Err("paved")
+        }
+    }
+
     /// Feasible loops from one start node.
     pub fn run_start(&mut self, start: u32, trials: usize, iters: usize) -> Vec<Found> {
         self.start_xy = (self.g.nx[start as usize], self.g.ny[start as usize]);
@@ -530,6 +565,12 @@ impl<'g> Searcher<'g> {
             let ev = self.evaluate(&r);
             if route::feasible(&ev, &self.p) {
                 out.push(Found { nodes: r, eval: ev });
+            } else if ev.reuse > 0 {
+                self.rejects[0] += 1;
+            } else if ev.mt.km < self.p.min_km || ev.mt.km > self.p.max_km {
+                self.rejects[1] += 1;
+            } else {
+                self.rejects[2] += 1;
             }
         }
         out

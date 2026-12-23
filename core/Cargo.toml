@@ -16,3 +16,9 @@ opt-level = 3
 lto = true
 codegen-units = 1
 panic = "abort"
+
+[dependencies]
+# gzip for the command line only (browsers decompress tiles themselves)
+miniz_oxide = "0.8"
+# pure-Rust maths, so a search gives the same loop natively and in WebAssembly
+libm = "0.2"
