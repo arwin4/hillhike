@@ -191,3 +191,11 @@ The phone search now starts at car parks, stations or path junctions within 3 km
 point (PRs 29, 30). Made-loop cards show the start like the precomputed ones, with the P or train
 sign and the distance from the chosen point in the visitor's units ("Car park · 1.2 mi away").
 Links from before the search's settings changed (s3) show the existing "can't be rebuilt" note.
+
+## 23 Dec 2026, round 5c: ready for many cities on two continents
+
+Areas for Cologne, the Ruhr, Birmingham, the Randstad, Paris, New York and Toronto are coming.
+The first view now opens on the area nearest the visitor, guessed from the browser's time zone
+(no permission, nothing sent), instead of the first area in the index; the place dropdown lists our
+places nearest the map first. Checked with a fake New York area: a New York time zone opens on New
+York in miles, a London one on London in km. "1 loop" is singular.
