@@ -106,7 +106,13 @@ def build(name, out_path=None, cache_dir="cache_elev", fmt="png", regions=None):
     t0 = time.time()
     for r, bb in srcs:
         print(f"[{r.name}] fetching {bb}")
-        r.ensure_bbox(tuple(bb))
+        try:
+            r.ensure_bbox(tuple(bb))
+        except RuntimeError as e:
+            # a rate-limited service must not sink the region: the next source fills in,
+            # and the shares printed at the end show how much it had to
+            print(f"[{r.name}] unavailable, using the next source: {e}")
+            r.failed = True
     t_fetch = time.time() - t0
 
     tiles = sorted(tiles_in_bbox(region["bbox"]), key=lambda t: zxy_to_tileid(ZOOM, *t))

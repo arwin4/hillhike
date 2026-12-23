@@ -1,0 +1,45 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>hillhike-core in the browser</title>
+<body style="font: 14px system-ui; margin: 1rem">
+<h1 style="font-size: 1.2rem">Loop search in the browser</h1>
+<p>Graph: <code id="g"></code></p>
+<pre id="log"></pre>
+<script>
+// bench.html?graph=boxhill.hhg&n=3&seed=1000&params=trials=10&inline=1
+const q = new URLSearchParams(location.search);
+const graphUrl = q.get("graph") || "boxhill.hhg";
+const n = +(q.get("n") || 3);
+const seed = +(q.get("seed") || 1000);
+document.getElementById("g").textContent = graphUrl;
+const log = (s) => (document.getElementById("log").textContent += s + "\n");
+// ?inline=1 runs the search on the page's own thread, so that DevTools CPU throttling
+// (which does not reach workers) can emulate a slower phone
+const w = q.get("inline") ? inlineWorker() : new Worker("search-worker.js");
+function inlineWorker() {
+  const fake = { onmessage: null };
+  const scope = { postMessage: (data) => setTimeout(() => fake.onmessage({ data })) };
+  const ready = fetch("search-worker.js").then((r) => r.text())
+    .then((src) => new Function("self", src + "\nreturn self.onmessage;")(scope));
+  fake.postMessage = (data) => ready.then((h) => h({ data }));
+  return fake;
+}
+const results = [];
+let k = 0;
+w.onmessage = ({ data }) => {
+  if (data.type === "error") { log("error: " + data.message); window.benchDone = { error: data.message }; return; }
+  if (data.type === "loaded") {
+    log(`loaded ${(data.bytes / 1e6).toFixed(1)} MB graph, ${data.starts} starts, in ${data.ms.toFixed(0)} ms`);
+    window.loadMs = data.ms;
+  } else {
+    const best = data.loops.reduce((b, l) => (l.score > (b?.score ?? -1e9) ? l : b), null);
+    log(`start ${data.start}: ${data.loops.length} loops in ${(data.ms / 1000).toFixed(2)} s` +
+        (best ? `, best ${best.score.toFixed(0)} (${best.km.toFixed(1)} km, ${best.gain.toFixed(0)} m)` : ""));
+    results.push({ start: data.start, ms: data.ms, loops: data.loops.length, best: best?.score ?? null });
+  }
+  if (k < n) { w.postMessage({ type: "search", start: k, seed: seed + k }); k++; }
+  else window.benchDone = { loadMs: window.loadMs, results };
+};
+w.postMessage({ type: "load", wasmUrl: "hillhike_core.wasm", graphUrl, params: q.get("params") || "" });
+</script>

@@ -92,3 +92,12 @@ with before/after screenshots and the scorecard result. Arwin allows merging a c
 passes. A round is finished only after a clean-up, QA and maintenance pass (dead code, stale
 docs, unused files, the checks below, a look at every screen on a phone and a desktop), the
 merge, and a check that the live site deployed. Arwin hears about a round only then.
+
+**Look one step up (Arwin, 23 Dec 2026).** Every change ends with a look at the whole screen, on a
+phone and on a desktop, not only at the new thing. Ask what can be merged, moved or removed, so
+controls don't pile up as a row of buttons. This covers what other threads add to the screen too.
+Example: "Use my location" became "Near me" inside the search box, filters became quiet text, and
+the unit switch went beside the logo.
+
+**Units.** Kilometres and metres, or miles and feet, with a small switch beside the logo. The
+default follows the browser's region; a choice is remembered on the device.

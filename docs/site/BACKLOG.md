@@ -20,20 +20,28 @@ after every round. Items that need Arwin are marked **ask** and are skipped unti
 6. Round 4 (23 Dec): place search (Photon) beside "Use my location" instead of a button per
    city; the list follows the visible map; length and climbing filters.
 
+7. Rounds 4b–4d (23 Dec): place dropdown with any town and its loops nearby; length bands down
+   to 5 km, only those with loops; km/mi switch beside the logo (default by region, remembered);
+   "Near me" inside the search box and quiet filters, so the finder is one control plus two.
+
+8. Round 5 (23 Dec): "New loops from here" with the phone search (PR 23's module): streams up to
+   5 loops, Stop, an empty-state reason, GPX built in the browser, ?loop=r-… share links.
+
 ## Next rounds
 
 1. Many cities, the rest: cluster the starts at low zoom, lazy card previews in a long list, a
-   split index past about 200 KB, and a "Find loops from here" action once the phone-search
-   module (web/src/search/, the "Generate loops anywhere on the phone" thread) is on main.
-2. Miles and feet for US loops, before New York goes live (Arwin, 23 Dec: beyond Europe; New
-   York is planned after Paris). Per area in the data (`units`), with a switch for visitors.
+   split index past about 200 KB. With loops made on the phone, the map gets busy near popular
+   spots: dim the other loops while new ones are shown, and give made loops a relief preview.
+2. Card previews: some reliefs end short of the loop's box and leave a flat green strip
+   (Haslemere); export a wider relief or crop the preview to it.
 3. Where the climbs are (M4, M5, M6): colour the profile by gradient, mark the steep stretches
    on the map in the same colours, and link the two (hovering or dragging along the profile
    moves a marker along the loop).
 4. What the ground is like (M6): woods, open hillside and the few tarmac bits along the loop,
    from the OSM land cover the pipeline already has.
 5. A slow fly-along of the loop in 3D (one tap, stops on touch; off with reduced motion).
-6. Filters in the app (length, climbing) as chips above the list.
+6. Short loops (5–15 km, Arwin 23 Dec): the length filter already shows the short bands once
+   such loops exist; check the cards and the profile read well at 5 km.
 7. Clean start names in the pipeline itself ("parking near X (parking)" → "X car park").
 8. Installable web app: manifest, icons, offline cache of the index and opened loops.
 9. Logo size and weight on phones; an app icon from the favicon for the installable app.

@@ -56,6 +56,7 @@ CREDITS = {
     "ahn": "AHN", "nrw": "Geobasis NRW",
     "ea": "Environment Agency LIDAR (OGL)", "ea1m": "Environment Agency LIDAR (OGL)",
     "os50": "OS Terrain 50 © Crown copyright",
+    "terrarium": "Mapzen Terrain Tiles (AWS)", "terrarium:13": "Mapzen Terrain Tiles (AWS)",
     "gedtm30": "GEDTM30 (OpenGeoHub, CC BY 4.0)",
     "glo30": "Copernicus DEM GLO-30 © DLR/Airbus",
 }
@@ -85,6 +86,9 @@ def make_raster(name, cache_dir, res=5.0):
         r = StoreRaster(cache_dir, name.partition(":")[2] or None)
     elif name in COGS:
         r = COGRaster(name, cache_dir)
+    elif name.startswith("terrarium"):
+        # "terrarium" is zoom 15; "terrarium:13" picks another zoom (13 is as good in England)
+        r = TerrariumRaster(cache_dir, zoom=int(name.split(":")[1]) if ":" in name else 15)
     else:
         r = WCSRaster(name, cache_dir, res=res)
     r.failed = name in UNAVAILABLE
@@ -439,6 +443,74 @@ def read_asc(text, n):
         out[:min(n, rows), :min(n, cols)] = a[:n, :n]
         a = out
     return a
+
+
+TERRARIUM_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
+
+
+class TerrariumRaster:
+    """Mapzen/Tilezen terrain tiles (open, worldwide, PNG-encoded heights on the web
+    map grid). The same tiles a phone can fetch, so a search in the browser sees the same
+    ground. In England they follow the EA laser data closely (climbing within ~5% on the
+    London loops); elsewhere they may fall back to SRTM, which measures treetops."""
+    failed = False
+
+    def __init__(self, cache_dir, zoom=15):
+        self.name = f"terrarium:{zoom}"
+        self.z = zoom          # z15: ~3 m pixels at 51 degrees north
+        self.dir = Path(cache_dir) / f"dem_terrarium_{zoom}"
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.tiles = {}
+
+    def _pix(self, lat, lon):
+        n = 2 ** self.z * 256
+        fx = (np.asarray(lon) + 180.0) / 360.0 * n
+        fy = (1 - np.arcsinh(np.tan(np.radians(lat))) / math.pi) / 2 * n
+        return fx - 0.5, fy - 0.5
+
+    def _tile(self, x, y):
+        a = self.tiles.get((x, y))
+        if a is not None:
+            return a
+        path = self.dir / f"{x}_{y}.npy"
+        if path.exists():
+            a = np.load(path)
+        else:
+            from PIL import Image
+            r = requests.get(TERRARIUM_URL.format(z=self.z, x=x, y=y), timeout=60,
+                             headers={"User-Agent": USER_AGENT})
+            if r.status_code == 404:
+                a = np.full((256, 256), np.nan, np.float32)
+            else:
+                r.raise_for_status()
+                c = np.asarray(Image.open(io.BytesIO(r.content)).convert("RGB")).astype(np.float32)
+                a = c[..., 0] * 256 + c[..., 1] + c[..., 2] / 256 - 32768
+            np.save(path, a)
+        self.tiles[(x, y)] = a
+        return a
+
+    def ensure_bbox(self, bbox, budget=None):
+        s, w, n, e = bbox
+        fx, fy = self._pix([n, s], [w, e])
+        for x in range(int(fx[0]) // 256, int(fx[1]) // 256 + 1):
+            for y in range(int(fy[0]) // 256, int(fy[1]) // 256 + 1):
+                self._tile(x, y)
+
+    def sample(self, lat, lon):
+        fx, fy = self._pix(np.atleast_1d(lat), np.atleast_1d(lon))
+        x0, y0 = np.floor(fx).astype(int), np.floor(fy).astype(int)
+        dx, dy = fx - x0, fy - y0
+        out = np.zeros(len(fx))
+        for ox, oy, wgt in ((0, 0, (1 - dx) * (1 - dy)), (1, 0, dx * (1 - dy)),
+                            (0, 1, (1 - dx) * dy), (1, 1, dx * dy)):
+            px, py = x0 + ox, y0 + oy
+            v = np.empty(len(fx))
+            tx, ty = px // 256, py // 256
+            for t in set(zip(tx.tolist(), ty.tolist())):
+                m = (tx == t[0]) & (ty == t[1])
+                v[m] = self._tile(*t)[py[m] % 256, px[m] % 256]
+            out += wgt * v
+        return out
 
 
 class DEM:

@@ -86,3 +86,24 @@ selection:
   max_per_region: 3      # loops per area
   band_km: 5             # one loop per area per length band of this width (unless one_per_band: false)
   max_overlap: 0.25      # max share of a loop that may overlap a loop already listed
+
+# Network tiles for the search on the phone (hillhike/tiles.py, core/): every walkable path
+# in the region, cut into 5 km files with heights baked in. Build: python -m hillhike tiles --config london.yaml
+tiles:
+  name: london                          # served from /tiles/<name>/ on the site
+  region: [50.85, -1.00, 52.00, 0.90]   # south, west, north, east (the same as auto_hotspots)
+  dem: [terrarium:13]                   # terrain tiles: within ~5% of the EA laser data on climbing (docs/mobile-search.md)
+  extracts:                             # Geofabrik regions covering it, downloaded into cache_dir/pbf
+    - europe/united-kingdom/england/greater-london
+    - europe/united-kingdom/england/surrey
+    - europe/united-kingdom/england/kent
+    - europe/united-kingdom/england/buckinghamshire
+    - europe/united-kingdom/england/hertfordshire
+    - europe/united-kingdom/england/west-sussex
+    - europe/united-kingdom/england/east-sussex
+    - europe/united-kingdom/england/berkshire
+    - europe/united-kingdom/england/hampshire
+    - europe/united-kingdom/england/oxfordshire
+    - europe/united-kingdom/england/bedfordshire
+    - europe/united-kingdom/england/cambridgeshire
+    - europe/united-kingdom/england/essex

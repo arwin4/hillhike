@@ -3,15 +3,17 @@ import MapView from './MapView';
 import Profile from './Profile';
 import Preview from './Preview';
 import Logo from './Logo';
+import { fmtAway, fmtDist, fmtRate, fmtUp, roundDist, fmtAtLeast, setUnits, useUnits } from './units';
+import PlaceSearch, { type Place } from './PlaceSearch';
 import StartIcon from './StartIcon';
 import { ReportLoop, RequestArea } from './Feedback';
-import { distanceKm, isSheet, fmtAway, fmtKm, loadIndex, loadLoop, type Index, type Loop, type LoopDetail, type LngLat } from './data';
+import { coverageReady, covers, findLoops, loopFromRecipe, recipeFromParam, recipeToParam, toGpx, type FoundLoop, type Progress } from './search';
+import { distanceKm, isSheet, loadIndex, loadLoop, type Index, type Loop, type LoopDetail, type LngLat } from './data';
 
 type Locating = 'idle' | 'asking' | 'denied' | 'failed';
-type Searching = 'idle' | 'busy' | 'none' | 'failed';
 // where the list measures from: the visitor's own position, or a place they searched for
 type Here = { at: LngLat; label: string; mine: boolean };
-type Filters = { len: '' | 'short' | 'mid' | 'long'; climb: '' | '30' | '40' };
+type Filters = { len: '' | 'u10' | '10-15' | '15-25' | 'o25'; climb: '' | '30' | '40' };
 
 // the selected loop lives in the URL (?loop=london-3), so it can be shared and Back works
 export type Sheet = 'full' | 'half' | 'closed';
@@ -21,25 +23,24 @@ const areaFromUrl = () => new URLSearchParams(location.search).get('area');
 // the byline names the hill area; the start's own name (often a car park) says little
 const title = (l: Loop) => l.region;
 const FAR_KM = 80;
-const LEN: Record<Filters['len'], [number, number]> = { '': [0, 1e9], short: [0, 15], mid: [15, 25], long: [25, 1e9] };
-const fold = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-
-// Any town, city or postcode, through Photon (OpenStreetMap data, no key). Only what the visitor
-// typed is sent, and only when they press search.
-async function geocode(q: string): Promise<{ at: LngLat; label: string } | null> {
-  const r = await fetch(`https://photon.komoot.io/api/?limit=1&lang=en&q=${encodeURIComponent(q)}`);
-  if (!r.ok) throw new Error(String(r.status));
-  const f = (await r.json()).features?.[0];
-  if (!f) return null;
-  const p = f.properties ?? {};
-  return { at: f.geometry.coordinates as LngLat, label: p.name || p.city || q };
-}
+const LEN: Record<Filters['len'], [number, number]> = { '': [0, 1e9], u10: [0, 10], '10-15': [10, 15], '15-25': [15, 25], o25: [25, 1e9] };
+const lenLabel = (k: Exclude<Filters['len'], ''>) => { const [lo, hi] = LEN[k], u = fmtDist(1).split(' ')[1];
+  return lo === 0 ? `Under ${roundDist(hi)} ${u}` : hi > 1e8 ? `Over ${roundDist(lo)} ${u}` : `${roundDist(lo)}–${roundDist(hi)} ${u}`; };
+const LENS = ['u10', '10-15', '15-25', 'o25'] as const;
+// lengths for a search on the device: the filter's band, or 10–20 km (fast and reliable) with none
+// where a made loop starts, in the words and signs of the precomputed loops
+const startOf = (l: FoundLoop) => ({
+  kind: l.startKind === 'parking' ? 'car park' : l.startKind === 'station' ? 'station' : '',
+  name: l.startName || (l.startKind === 'parking' ? 'Car park' : l.startKind === 'station' ? 'Station' : 'Path junction'),
+});
+const MAKE: Record<Filters['len'], [number, number]> = { '': [10, 20], u10: [5, 10], '10-15': [10, 15], '15-25': [15, 25], o25: [25, 30] };
 
 const boxAround = (pts: LngLat[]): [LngLat, LngLat] => [
   [Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1]))],
   [Math.max(...pts.map(p => p[0])), Math.max(...pts.map(p => p[1]))]];
 
 export default function App() {
+  useUnits(); // a unit switch redraws every number
   const [data, setData] = useState<Index | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(loopFromUrl);
@@ -47,11 +48,17 @@ export default function App() {
   const [hovered, setHovered] = useState<string | null>(null);
   const [here, setHere] = useState<Here | null>(null);
   const [locating, setLocating] = useState<Locating>('idle');
-  const [searching, setSearching] = useState<Searching>('idle');
   const [filters, setFilters] = useState<Filters>({ len: '', climb: '' });
   const [view, setView] = useState<[number, number, number, number] | null>(null);
   const [focus, setFocus] = useState<{ bounds: [LngLat, LngLat]; key: number } | null>(null);
   const [sheet, setSheet] = useState<Sheet>('half');
+  // loops made on this device from a chosen spot, where the map data for that is published
+  const [found, setFound] = useState<FoundLoop[]>([]);
+  const [making, setMaking] = useState<(Progress & { from: string }) | null>(null);
+  const [shared, setShared] = useState<'idle' | 'busy' | 'gone'>('idle');
+  const [coverReady, setCoverReady] = useState(false);
+  const makeAbort = useRef<AbortController | null>(null);
+  useEffect(() => { coverageReady.then(() => setCoverReady(true)); }, []);
   const panelRef = useRef<HTMLElement>(null);
   useSheetTouch(panelRef, sheet, setSheet);
   const scroller = useRef<HTMLDivElement>(null);
@@ -62,6 +69,12 @@ export default function App() {
     const box = scroller.current, head = box?.querySelector<HTMLElement>('.listhead');
     if (here && box && head) box.scrollTo({ top: box.scrollTop + head.getBoundingClientRect().top - box.getBoundingClientRect().top - 8, behavior: 'smooth' });
   }, [here]);
+  // the same for loops being made: their heading goes to the top of the panel
+  const makingNow = !!making;
+  useEffect(() => {
+    const box = scroller.current, head = box?.querySelector<HTMLElement>('.listhead.making');
+    if (makingNow && box && head) box.scrollTo({ top: box.scrollTop + head.getBoundingClientRect().top - box.getBoundingClientRect().top - 8, behavior: 'smooth' });
+  }, [makingNow]);
 
   useEffect(() => { loadIndex().then(setData, e => setError(String(e))); }, []);
   // a shared area link (?area=london, where the old area pages now redirect) opens on that area
@@ -70,20 +83,33 @@ export default function App() {
     if (a && !selectedId) setFocus({ bounds: a.bounds, key: Date.now() });
   }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
+    const id = loopFromUrl(), r = id?.startsWith('r-') ? recipeFromParam(id.slice(2)) : null;
+    if (!id?.startsWith('r-')) return;
+    if (!r) { setShared('gone'); return; }
+    setShared('busy');
+    loopFromRecipe(r).then(l => {
+      if (!l) { setShared('gone'); return; }
+      setFound(f => [...f, { ...l, id, region: 'Shared loop', ...startOf(l) }]);
+      setShared('idle');
+    }, () => setShared('gone'));
+  }, []);
+  useEffect(() => {
     const onPop = () => setSelectedId(loopFromUrl());
     addEventListener('popstate', onPop);
     return () => removeEventListener('popstate', onPop);
   }, []);
 
-  const byId = useMemo(() => new Map((data?.loops ?? []).map(l => [l.id, l])), [data]);
+  const allLoops = useMemo(() => [...(data?.loops ?? []), ...found], [data, found]);
+  const byId = useMemo(() => new Map<string, Loop>([...(data?.loops ?? []), ...found].map(l => [l.id, l])), [data, found]);
   const selected = (selectedId && byId.get(selectedId)) || null;
 
   useEffect(() => {
     setDetail(null);
     if (!selected) return;
     let live = true;
-    loadLoop(selected.id).then(d => { if (live) setDetail(d); }, () => {});
-    document.title = `${title(selected)}, ${fmtKm(selected.km)} loop · Too Flat`;
+    if ('ele' in selected) setDetail({ id: selected.id, line: selected.line, ele: (selected as FoundLoop).ele });
+    else loadLoop(selected.id).then(d => { if (live) setDetail(d); }, () => {});
+    document.title = `${title(selected)}, ${fmtDist(selected.km)} loop · Too Flat`;
     return () => { live = false; };
   }, [selected]);
   useEffect(() => { if (!selected) document.title = 'Too Flat · find a hilly hike near you'; }, [selected]);
@@ -115,7 +141,24 @@ export default function App() {
     return { list: [...matching].sort((a, b) => b.gain_per_km - a.gain_per_km).map(l => ({ l, d: null })), mode: 'all' as const };
   }, [matching, here, view]);
 
+  const make = () => {
+    if (!here) return;
+    makeAbort.current?.abort();
+    const ctl = new AbortController(), from = here.mine ? 'you' : here.label, [minKm, maxKm] = MAKE[filters.len];
+    makeAbort.current = ctl;
+    setFound([]);
+    setMaking({ tried: 0, found: 0, rejected: { paved: 0, length: 0, reuse: 0, 'no route': 0 }, done: false, from });
+    let n = 0;
+    findLoops({ lat: here.at[1], lon: here.at[0], minKm, maxKm }, l => {
+      n++;
+      const name = here.mine ? `New loop ${n} near you` : `New loop ${n} near ${here.label}`;
+      setFound(f => [...f, { ...l, id: `r-${recipeToParam(l.recipe)}`, region: name, ...startOf(l) }]);
+    }, ctl.signal, p => { if (!ctl.signal.aborted) setMaking({ ...p, from }); }).catch(() => { if (!ctl.signal.aborted) setMaking(m => m && { ...m, done: true }); });
+  };
+  const stopMaking = () => { makeAbort.current?.abort(); makeAbort.current = null; setMaking(null); setFound(f => f.filter(l => l.id === selectedId)); };
+
   const goTo = (h: Here) => {
+    stopMaking();
     setHere(h); select(null);
     const near = [...(data?.loops ?? [])].sort((a, b) => distanceKm(h.at, a.start) - distanceKm(h.at, b.start)).slice(0, 3);
     setFocus({ key: Date.now(), bounds: boxAround([h.at, ...near.map(l => l.start)]) });
@@ -131,19 +174,10 @@ export default function App() {
     }, e => setLocating(e.code === e.PERMISSION_DENIED ? 'denied' : 'failed'), { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
   };
 
-  const search = async (q: string) => {
-    const t = fold(q);
-    if (!t) return;
-    // a city or hill area we have needs no lookup
-    const area = data?.areas.find(a => fold(a.title) === t);
-    if (area) { setHere(null); select(null); setFocus({ bounds: area.bounds, key: Date.now() }); setSearching('idle'); return; }
-    setSearching('busy');
-    try {
-      const hit = await geocode(q.trim());
-      if (!hit) { setSearching('none'); return; }
-      setSearching('idle');
-      goTo({ ...hit, mine: false });
-    } catch { setSearching('failed'); }
+  const pickPlace = (p: Place) => {
+    if (isSheet()) setSheet('half'); // show the map and the nearest loops together
+    if (p.area) { setHere(null); select(null); setFocus({ bounds: p.area.bounds, key: Date.now() }); return; }
+    goTo({ at: p.at, label: p.label, mine: false });
   };
 
   if (error) return <main className="fatal"><h1>Too Flat</h1><p>The loops could not be loaded. Try again in a minute.</p></main>;
@@ -154,16 +188,18 @@ export default function App() {
         <a className="brand" href="/" aria-label="Too Flat, start again" onClick={e => { e.preventDefault(); select(null); setHere(null); }}>
           <Logo />
         </a>
+        <UnitToggle />
       </header>
-      {data && <MapView areas={data.areas} loops={data.loops} selected={selected} detail={detail} hovered={hovered}
+      {data && <MapView areas={data.areas} loops={allLoops} selected={selected} detail={detail} hovered={hovered}
         me={here?.at ?? null} focus={focus} sheet={sheet} onSelect={select} onHover={setHovered} onView={setView} />}
       <section ref={panelRef} className={`panel ${sheet}`} aria-label={selected ? title(selected) : 'Find a loop'}>
         <Grip sheet={sheet} onChange={setSheet} />
         <div className="scroll" ref={scroller}>
           {selected
             ? <Detail loop={selected} detail={detail} away={here ? distanceKm(here.at, selected.start) : null} onBack={() => select(null)} />
-            : <Finder data={data} list={list} mode={mode} here={here} locating={locating} searching={searching} filters={filters}
-                hovered={hovered} onLocate={locate} onSearch={search} onFilters={setFilters} onClear={() => setHere(null)}
+            : <Finder data={data} list={list} mode={mode} here={here} locating={locating} filters={filters} bias={view ? [(view[0] + view[2]) / 2, (view[1] + view[3]) / 2] : null}
+                hovered={hovered} onLocate={locate} onPlace={pickPlace} onSearchFocus={() => { if (isSheet()) setSheet('full'); }} onFilters={setFilters} onClear={() => { stopMaking(); setHere(null); }}
+                canMake={coverReady && !!here && covers(here.at[1], here.at[0])} making={making} found={found} onMake={make} onStopMaking={stopMaking} shared={shared}
                 onPick={select} onHover={setHovered} />}
         </div>
       </section>
@@ -171,83 +207,96 @@ export default function App() {
   );
 }
 
-function Finder({ data, list, mode, here, locating, searching, filters, hovered, onLocate, onSearch, onFilters, onClear, onPick, onHover }: {
+function Finder({ data, list, mode, here, locating, filters, bias, hovered, onLocate, onPlace, onSearchFocus, onFilters, onClear, onPick, onHover,
+  canMake, making, found, onMake, onStopMaking, shared }: {
   data: Index | null; list: { l: Loop; d: number | null }[]; mode: 'near' | 'view' | 'centre' | 'all'; here: Here | null;
-  locating: Locating; searching: Searching; filters: Filters; hovered: string | null;
-  onLocate: () => void; onSearch: (q: string) => void; onFilters: (f: Filters) => void; onClear: () => void;
+  locating: Locating; filters: Filters; bias: LngLat | null; hovered: string | null;
+  onLocate: () => void; onPlace: (p: Place) => void; onSearchFocus: () => void; onFilters: (f: Filters) => void; onClear: () => void;
   onPick: (id: string) => void; onHover: (id: string | null) => void;
+  canMake: boolean; making: (Progress & { from: string }) | null; found: FoundLoop[]; onMake: () => void; onStopMaking: () => void; shared: 'idle' | 'busy' | 'gone';
 }) {
-  const [q, setQ] = useState('');
+  const card = (l: Loop, d: number | null) => (
+    <li key={l.id}>
+      <button type="button" className={`card${hovered === l.id ? ' hot' : ''}`} onClick={() => onPick(l.id)}
+        onMouseEnter={() => onHover(l.id)} onMouseLeave={() => onHover(null)} onFocus={() => onHover(l.id)} onBlur={() => onHover(null)}>
+        <span className="pvbox"><Preview loop={l} relief={l.relief ? data?.reliefs[l.relief] : undefined} /><span className="tag">↑ {fmtUp(l.gain)}</span></span>
+        <span className="body">
+          <span className="name">{title(l)}</span>
+          <span className="meta"><StartIcon kind={l.kind} />{'startKm' in l ? `${l.name} · ${fmtAway((l as FoundLoop).startKm)}` : d !== null ? fmtAway(d) : l.name}</span>
+          <span className="nums"><b>{fmtDist(l.km)}</b><b>{fmtRate(l.gain_per_km)}</b></span>
+        </span>
+      </button>
+    </li>
+  );
+  const made = found.filter(l => l.region !== 'Shared loop');
+  const why = making && (making.rejected.paved >= Math.max(making.rejected.length, making.rejected.reuse) && making.rejected.paved > 0
+    ? 'No loop with under 10% tarmac from here. Try a spot nearer the hills.'
+    : making.rejected.length > making.rejected.reuse ? 'No loop of this length from here. Try another length.' : 'No loop from here. Try a spot nearer the hills.');
   // more than about an hour's drive to the nearest loop: offer to ask for the area up front
   const far = !!here && (list[0]?.d ?? Infinity) > FAR_KM;
-  // places we already have, suggested while typing (no lookup needed)
-  const places = useMemo(() => {
-    const names = new Map<string, string>();
-    for (const a of data?.areas ?? []) names.set(fold(a.title), a.title);
-    return [...names.values()];
-  }, [data]);
-  const sugg = q.trim().length >= 2 ? places.filter(p => fold(p).startsWith(fold(q)) && fold(p) !== fold(q)).slice(0, 4) : [];
   const head = mode === 'near' ? (here?.mine ? 'Nearest to you' : `Nearest to ${here?.label}`)
     : mode === 'view' ? `${list.length} on this map` : mode === 'centre' ? 'Nearest to this map' : 'Steepest loops';
   return (
     <>
       <h1>Let’s find a hilly hike near you</h1>
-      <div className="cta">
-        <button type="button" className="btn primary" onClick={onLocate} disabled={locating === 'asking'}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
-          {locating === 'asking' ? 'Finding you…' : here?.mine ? 'Update my location' : 'Use my location'}
+      {/* one control for where: type a place, or tap Near me */}
+      {data && <PlaceSearch areas={data.areas} loops={data.loops} bias={bias} onPick={onPlace} onFocus={onSearchFocus}>
+        <button type="button" className="near" onClick={onLocate} disabled={locating === 'asking'}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
+          {locating === 'asking' ? 'Finding…' : 'Near me'}
         </button>
-        <form className="find" role="search" onSubmit={e => { e.preventDefault(); onSearch(q); }}>
-          <label className="sr" htmlFor="place">Town, city or postcode</label>
-          <input id="place" type="search" placeholder="Or a town or city" value={q} onChange={e => setQ(e.target.value)}
-            autoComplete="off" enterKeyHint="search" />
-          <button type="submit" className="go" aria-label="Search" disabled={searching === 'busy'}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
-          </button>
-        </form>
-        {sugg.length > 0 && <div className="sugg">{sugg.map(p => (
-          <button key={p} type="button" className="chip" onClick={() => { setQ(p); onSearch(p); }}>{p}</button>))}</div>}
-      </div>
-      {locating === 'denied' && <p className="note" role="status">Location is blocked for this site. Search for a place instead, or allow location in your browser settings.</p>}
-      {locating === 'failed' && <p className="note" role="status">Your location could not be found. Search for a place instead.</p>}
-      {searching === 'none' && <p className="note" role="status">No place found for “{q}”.</p>}
-      {searching === 'failed' && <p className="note" role="status">Search is not working right now. Try again, or move the map.</p>}
+      </PlaceSearch>}
       <div className="filters">
         <label className="sr" htmlFor="f-len">Length</label>
         <select id="f-len" value={filters.len} onChange={e => onFilters({ ...filters, len: e.target.value as Filters['len'] })}>
-          <option value="">Any length</option><option value="short">Under 15 km</option><option value="mid">15–25 km</option><option value="long">Over 25 km</option>
+          <option value="">Length</option>
+          {/* only the lengths some loop has, so no choice leads to an empty list */}
+          {LENS.filter(k => data?.loops.some(l => l.km >= LEN[k][0] && l.km < LEN[k][1])).map(k => <option key={k} value={k}>{lenLabel(k)}</option>)}
         </select>
         <label className="sr" htmlFor="f-climb">Climbing</label>
         <select id="f-climb" value={filters.climb} onChange={e => onFilters({ ...filters, climb: e.target.value as Filters['climb'] })}>
-          <option value="">Any climbing</option><option value="30">30+ m per km</option><option value="40">40+ m per km</option>
+          <option value="">Climbing</option><option value="30">{fmtAtLeast(30)}</option><option value="40">{fmtAtLeast(40)}</option>
         </select>
       </div>
-      <h2 className="listhead">{head}{here && <button type="button" className="clear" onClick={() => { setQ(''); onClear(); }}>Clear</button>}</h2>
+      {locating === 'denied' && <p className="note" role="status">Location is blocked for this site. Search for a place instead, or allow location in your browser settings.</p>}
+      {locating === 'failed' && <p className="note" role="status">Your location could not be found. Search for a place instead.</p>}
+      {shared === 'busy' && <p className="note" role="status">Rebuilding the shared loop…</p>}
+      {shared === 'gone' && <p className="note" role="status">This shared loop can’t be rebuilt any more: the map data has been updated since.</p>}
+      {canMake && !making && <button type="button" className="btn wide make" onClick={onMake}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        New loops from {here?.mine ? 'here' : here?.label}</button>}
+      {making && <>
+        <h2 className="listhead making">{making.done ? `New from ${making.from === 'you' ? 'here' : making.from}` : `Making loops… ${making.found} so far`}
+          <button type="button" className="clear" onClick={onStopMaking}>{making.done ? 'Clear' : 'Stop'}</button></h2>
+        {making.done && !made?.length && <p className="note" role="status">{why}</p>}
+        {!!made?.length && <ol className="loops">{made.map(l => card(l, here ? distanceKm(here.at, l.start) : null))}</ol>}
+      </>}
+      <h2 className="listhead">{head}{here && <button type="button" className="clear" onClick={onClear}>Clear</button>}</h2>
       {far && <RequestArea me={here?.mine ? here.at : null} far />}
       {list.length === 0 && <p className="note" role="status">No loops match these filters.</p>}
-      <ol className="loops">
-        {list.map(({ l, d }) => (
-          <li key={l.id}>
-            <button type="button" className={`card${hovered === l.id ? ' hot' : ''}`} onClick={() => onPick(l.id)}
-              onMouseEnter={() => onHover(l.id)} onMouseLeave={() => onHover(null)} onFocus={() => onHover(l.id)} onBlur={() => onHover(null)}>
-              <span className="pvbox"><Preview loop={l} relief={l.relief ? data?.reliefs[l.relief] : undefined} /><span className="tag">↑ {l.gain} m</span></span>
-              <span className="body">
-                <span className="name">{title(l)}</span>
-                <span className="meta"><StartIcon kind={l.kind} />{d !== null ? fmtAway(d) : l.name}</span>
-                <span className="nums"><b>{fmtKm(l.km)}</b><b>{Math.round(l.gain_per_km)} m per km</b></span>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ol>
+      <ol className="loops">{list.map(({ l, d }) => card(l, d))}</ol>
       {!far && <RequestArea me={here?.mine ? here.at : null} far={false} />}
       <p className="fine">Elevation: Environment Agency LIDAR and OS Terrain 50 (© Crown copyright) for the search; Mapzen terrain tiles for the map. Paths © OpenStreetMap contributors. Place search: Photon, OpenStreetMap data.</p>
     </>
   );
 }
 
+function UnitToggle() {
+  const u = useUnits();
+  return (
+    <span className="units" role="group" aria-label="Units">
+      <button type="button" aria-pressed={u === 'metric'} onClick={() => setUnits('metric')}>km</button>
+      <button type="button" aria-pressed={u === 'imperial'} onClick={() => setUnits('imperial')}>mi</button>
+    </span>
+  );
+}
+
 function Detail({ loop, detail, away, onBack }: { loop: Loop; detail: LoopDetail | null; away: number | null; onBack: () => void }) {
   const [copied, setCopied] = useState(false);
+  // a loop made on this device has no file on the server: build it here
+  const gpx = useMemo(() => 'ele' in loop ? URL.createObjectURL(new Blob([toGpx(loop as FoundLoop)], { type: 'application/gpx+xml' }))
+    : loop.gpx ? `/${loop.gpx}` : null, [loop]);
+  useEffect(() => () => { if (gpx?.startsWith('blob:')) URL.revokeObjectURL(gpx); }, [gpx]);
   const share = async () => {
     const url = location.href;
     try {
@@ -258,16 +307,16 @@ function Detail({ loop, detail, away, onBack }: { loop: Loop; detail: LoopDetail
   return (
     <article className="detail">
       <button type="button" className="back" onClick={onBack}>← All loops</button>
-      <span className="tag">↑ {loop.gain} m of climbing</span>
+      <span className="tag">↑ {fmtUp(loop.gain)} of climbing</span>
       <h1>{title(loop)}</h1>
       <p className="lede start"><StartIcon kind={loop.kind} />{loop.name}{away !== null ? ` · ${fmtAway(away)}` : ''}</p>
       <dl className="stats">
-        <div><dt>Length</dt><dd>{fmtKm(loop.km)}</dd></div>
-        <div><dt>Climbing</dt><dd>{loop.gain} m</dd></div>
-        <div><dt>Per km</dt><dd>{Math.round(loop.gain_per_km)} m</dd></div>
+        <div><dt>Length</dt><dd>{fmtDist(loop.km)}</dd></div>
+        <div><dt>Climbing</dt><dd>{fmtUp(loop.gain)}</dd></div>
+        <div><dt>Steepness</dt><dd>{fmtRate(loop.gain_per_km)}</dd></div>
       </dl>
       <div className="actions">
-        {loop.gpx && <a className="btn primary wide" href={`/${loop.gpx}`} download>
+        {gpx && <a className="btn primary wide" href={gpx} download={'ele' in loop ? `too-flat-${Math.round(loop.km)}km.gpx` : true}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
           Download GPX</a>}
         <a className="btn" href={`https://www.google.com/maps/dir/?api=1&destination=${loop.start[1]},${loop.start[0]}`} target="_blank" rel="noopener">Directions to start</a>

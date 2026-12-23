@@ -1,13 +1,10 @@
 # Fills one region of the elevation store (hillhike/elevstore.py) from the national
 # services, checks it against the laser data (scripts/check_elevation.py), and uploads the
-# archive to the GitHub release "elevation-v1". Manual (Actions > Build elevation store), or
-# a push that changes the store code or the region list (builds gelderland, the test region).
+# archive to the GitHub release "elevation-v1". Manual only (Actions > Build elevation store):
+# a region takes about an hour of Actions minutes the first time.
 name: Build elevation store
 
 on:
-  push:
-    branches: [claude/project-thread-uls6oz]
-    paths: [hillhike/elevstore.py, elevation/regions.yaml, .github/workflows/elevation-store.yml]
   workflow_dispatch:
     inputs:
       region:
@@ -22,7 +19,7 @@ permissions:
   contents: write
 
 env:
-  REGION: ${{ inputs.region || 'gelderland' }}
+  REGION: ${{ inputs.region }}
 
 jobs:
   build:
@@ -49,7 +46,7 @@ jobs:
       - name: Check against the laser data
         run: python scripts/check_elevation.py ${{ env.REGION }} --cache cache_elev
       - name: Upload to the release
-        if: github.event_name == 'push' || inputs.publish
+        if: inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -80,7 +80,10 @@ All settings are in `config.yaml`, with a comment on each. The groups:
 5. **`surface_weights`**: how strongly the router prefers unpaved paths.
 6. **`search`**: how much effort goes into each area.
 7. **`selection`**: how the final list is picked from all loops found.
-8. **Map background** (environment, not `config.yaml`): set `HILLHIKE_MAPBOX_TOKEN` to a Mapbox public
+8. **`tiles`** (in `london.yaml`): the region, elevation source and Geofabrik extracts for the
+   network tiles that the search on the phone uses. `python -m hillhike tiles --config london.yaml`
+   writes them to `site/tiles/<name>/`; the "Build network tiles" workflow does it in CI.
+9. **Map background** (environment, not `config.yaml`): set `HILLHIKE_MAPBOX_TOKEN` to a Mapbox public
    (`pk.`) token when running `python -m hillhike run`. The overview page then uses Mapbox outdoors tiles
    everywhere, with the built-in relief as fallback. Without it, the page uses the built-in relief only.
    Keep the token out of the repository; a URL-restricted token is safer for a published site.
@@ -144,7 +147,7 @@ at the cost of a full first run.
 | `hillhike/cli.py` | commands, per-area pipeline, caching, start-point choice, export |
 | `hillhike/pbf.py` | reads paths, car parks, stations and places from the `.osm.pbf` extracts |
 | `hillhike/osm.py` | Overpass fallback when no extracts are configured |
-| `hillhike/dem.py` | elevation tiles from the AHN, NRW and EA WCS services, OS Terrain 50, GEDTM30 and our store |
+| `hillhike/dem.py` | elevation from the AHN, NRW and EA WCS services, OS Terrain 50, the worldwide terrain tiles, GEDTM30 and our store |
 | `hillhike/elevstore.py` | the elevation store: builds a region's PMTiles archive, reads it back (`store`) |
 | `hillhike/scan.py` | finds hilly areas from OS Terrain 50 and the railway stations, for `auto_hotspots` |
 | `hillhike/graph.py` | path network: surfaces, elevation profiles, spatial index |
@@ -156,6 +159,8 @@ at the cost of a full first run.
 | `scripts/build_site.py` | builds the hosted site: the map app and the offline area pages |
 | `scripts/export_web_data.py` | writes the map app's static data (`index.json`, one file per loop, GPX) |
 | `web/` | the map app on the home page: Vite, TypeScript, React, MapLibre GL |
+| `hillhike/tiles.py` | network tiles for the search on the phone (`python -m hillhike tiles`) |
+| `core/` | the search in Rust, run in the browser as WebAssembly by `web/src/search/` (`docs/mobile-search.md`) |
 
 How the search works, why it is built this way, and what was tried: `docs/design.md`.
 

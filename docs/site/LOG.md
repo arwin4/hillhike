@@ -144,3 +144,50 @@ Arwin: with more places coming, a row of city buttons won't do. The city buttons
 
 Scorecard F1 now includes a place search (the geocoder is answered locally in the check).
 Automated 70 of 80; no JS errors, no axe violations, no small targets.
+
+## 23 Dec 2026, round 4b: a normal place dropdown
+
+Arwin: the place search only showed it worked if you typed London. Now the search box is a combobox:
+a tap lists the places we have loops for, typing suggests any town or city (Photon, debounced, place
+results only, biased to the map), and each suggestion says how many loops start within 40 km or how
+far the nearest is. Picking a far place fits the map to it and its nearest loops. On phones the sheet
+goes full while typing and back to half after a pick. The map fit now waits for the sheet to settle
+(it was measured against a full sheet and did nothing). Clear is a real pill button. Automated 70/80,
+no JS errors, no axe violations.
+
+## 23 Dec 2026, round 4c: length filter ready for 5 km loops
+
+Arwin dropped the minimum loop length to 5 km. The length filter now has under 10, 10–15, 15–25 and
+over 25 km, and only lists lengths that some loop has, so today it shows 15–25 and over 25 and the
+short bands appear by themselves once short loops are published. Automated 70/80, no errors.
+
+## 23 Dec 2026, round 4d: units, and one step up on the finder
+
+Arwin: let people use other units with a small toggle, and keep reassessing whole screens so they
+don't become rows of buttons. Kilometres/metres or miles/feet now switch with a small km|mi pill
+beside the logo; the default follows the browser's region (US, LR, MM get miles) and a choice is
+remembered in localStorage. Every number goes through `web/src/units.ts` (cards, detail, profile,
+filters, dropdown). Looking at the whole finder: the big "Use my location" button and the search
+field were two rows, the filters two bordered pills, the units would have been a fourth row. Now
+"Near me" sits inside the search pill, the filters are quiet text with a caret right under it,
+and the unit switch lives on the map since it applies to every screen. The whole-screen look is a
+rule in BRIEF and a clutter line in the scorecard's Look. Automated 70/80, no JS errors, no axe
+violations, no small targets. Look 8 → 9: one control for where, two quiet ones for what.
+
+## 23 Dec 2026, round 5: new loops made on the phone
+
+The phone search module (web/src/search/, PR 23) is on main. Where a chosen place or the visitor's
+location has map data (south-east England for now), a dashed "New loops from Dorking" button sits
+above the list: one action, no new filters (the length filter maps to the search's lengths, 10–20 km
+with none). Loops stream in under "Making loops… n so far" with Stop; when none pass, one line says
+why (tarmac, length, or try nearer the hills). A made loop opens like any other, with a GPX built in
+the browser and a ?loop=r-… link that rebuilds the identical loop elsewhere. Dorking test: 5 loops
+in about 12 s in headless Chromium, download and shared link OK. Automated 70/80, no errors, no axe
+violations. Whole screen: one added control, shown only where it works.
+
+## 23 Dec 2026, round 5b: where a made loop starts
+
+The phone search now starts at car parks, stations or path junctions within 3 km of the chosen
+point (PRs 29, 30). Made-loop cards show the start like the precomputed ones, with the P or train
+sign and the distance from the chosen point in the visitor's units ("Car park · 1.2 mi away").
+Links from before the search's settings changed (s3) show the existing "can't be rebuilt" note.

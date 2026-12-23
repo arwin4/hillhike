@@ -211,11 +211,13 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
     (m.getSource('me') as GeoJSONSource).setData(me ? { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: me } } : empty);
   }), [me]);
 
-  useEffect(() => whenReady(m => {
+  // wait for the sheet to settle first: the padding is measured from it, and a full sheet leaves no room
+  useEffect(() => {
     if (!focus) return;
-    m.fitBounds(focus.bounds, { pitch: 0, bearing: 0, maxZoom: 11.5, padding: padding(),
-      duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1200 });
-  }), [focus]);
+    const t = setTimeout(() => whenReady(m => m.fitBounds(focus.bounds, { pitch: 0, bearing: 0, maxZoom: 11.5, padding: padding(),
+      duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1200 })), isSheet() ? 380 : 0);
+    return () => clearTimeout(t);
+  }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <div ref={box} className="map" role="region" aria-label="Map of hilly loops" />;
 }
