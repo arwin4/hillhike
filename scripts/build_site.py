@@ -96,6 +96,7 @@ PAGES = {
     "randstad": "Hilly loops near the Randstad",
     "paris": "Hilly loops near Paris",
     "newyork": "Hilly loops near New York",
+    "toronto": "Hilly loops near Toronto",
 }
 # the relief credit names the elevation data each city actually uses
 RELIEF = {
@@ -107,6 +108,7 @@ RELIEF = {
     "randstad": "AHN",
     "paris": "IGN RGE ALTI",
     "newyork": "USGS 3DEP",
+    "toronto": "NRCan HRDEM",
 }
 
 stats = {}

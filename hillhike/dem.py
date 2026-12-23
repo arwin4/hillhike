@@ -51,9 +51,10 @@ PROVIDERS = {
     # Canada: NRCan HRDEM mosaic (1-2 m laser DTM), open licence. Its WCS serves the
     # Canada-wide mosaic in the Canada Atlas Lambert projection.
     "hrdem": {
+        "kind": "wcs11",        # the wrapper speaks WCS 1.1.1 only
         "url": "https://datacube.services.geo.ca/wrapper/ogc/elevation-hrdem-mosaic",
+        "layer": "dtm",
         "epsg": 3979,
-        "coverage_hint": "dtm",
         "native_res": 1.0,
     },
     # Australia: Geoscience Australia's 5 m DEM from laser surveys (bare earth), CC BY.
@@ -106,7 +107,7 @@ def make_raster(name, cache_dir, res=5.0):
         r = Terrain50Raster(cache_dir)
     elif name == "terrarium":
         r = TerrariumRaster(cache_dir)
-    elif PROVIDERS[name].get("kind") in ("wms", "arcgis"):
+    elif PROVIDERS[name].get("kind") in ("wms", "arcgis", "wcs11"):
         r = MapRaster(name, cache_dir, res=res)
     else:
         r = WCSRaster(name, cache_dir, res=res)
@@ -316,9 +317,9 @@ class WCSRaster:
 
 
 class MapRaster(WCSRaster):
-    """Elevation from services that render a bounding box at a requested size rather than
-    serve WCS coverages: an OGC WMS returning GeoTIFF heights (IGN), or an ArcGIS image
-    service's exportImage (USGS). Tiling, caching and sampling are the WCS ones."""
+    """Elevation from services that take a bounding box and a size rather than WCS 2.0
+    subsets: an OGC WMS returning GeoTIFF heights (IGN), an ArcGIS image service's
+    exportImage (USGS), or WCS 1.1.1 (NRCan). Tiling, caching and sampling are the WCS ones."""
 
     def __init__(self, name, cache_dir, res=5.0, tile_m=2000.0):
         p = PROVIDERS[name]
@@ -335,11 +336,19 @@ class MapRaster(WCSRaster):
                       "LAYERS": self.layer, "STYLES": "", "CRS": f"EPSG:{self.epsg}",
                       "BBOX": f"{x0},{y0},{x1},{y1}", "WIDTH": self.n, "HEIGHT": self.n,
                       "FORMAT": "image/geotiff"}
+        elif self.kind == "wcs11":
+            crs = f"urn:ogc:def:crs:EPSG::{self.epsg}"
+            params = {"SERVICE": "WCS", "VERSION": "1.1.1", "REQUEST": "GetCoverage",
+                      "IDENTIFIER": self.layer, "BoundingBox": f"{x0},{y0},{x1},{y1},{crs}",
+                      "GridBaseCRS": crs, "GridOffsets": f"{self.res},-{self.res}",
+                      "FORMAT": "image/geotiff"}
         else:
             params = {"bbox": f"{x0},{y0},{x1},{y1}", "bboxSR": self.epsg, "imageSR": self.epsg,
                       "size": f"{self.n},{self.n}", "format": "tiff", "pixelType": "F32",
                       "interpolation": "RSP_BilinearInterpolation", "f": "image"}
         a = self._read(self._get(params, timeout=180))
+        if a is not None and a.shape[0] >= self.n and a.shape[1] >= self.n:
+            a = a[:self.n, :self.n]     # WCS 1.1 includes both edges: one extra row and column
         if a is None or a.shape != (self.n, self.n):
             return np.full((self.n, self.n), np.nan, np.float32)
         return a.astype(np.float32)
