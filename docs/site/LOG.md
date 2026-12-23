@@ -343,3 +343,14 @@ site_check 69/80, no faults; story_check 34 stories, 0 faults.
    below the fold: F2 dropped to 0 and is back).
 4. Checks: site_check 69/80 (unchanged; only the Mapterhorn credit link counts as small), 37 stories with 0
    faults, generate run 5 cards at the end and none during, keyboard and place-search runs clean.
+
+## 23 Dec 2026, round 10c: surface strip
+
+1. Opened loop: a thin strip under the profile, on the same distance axis, coloured path / gravel / tarmac,
+   with the distance of each; stretches without a surface tag in OpenStreetMap are hatched and the legend says
+   "guessed". Data: "surface": [[from_m, class, source], ...] in loops/<id>.json (PR 60) and on phone-made
+   loops (PR 61). Loops without it show no strip.
+2. Big map: the opened loop's tarmac stretches are drawn as dark dashes over the route.
+3. Phones: the small map in an opened loop is flatter (3:1, no room kept for a tag), so Download GPX stays
+   within one short scroll with the strip added (F5 had dropped to 4).
+4. Checks: site_check 69/80, 38 stories with 0 faults.

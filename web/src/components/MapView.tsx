@@ -7,7 +7,7 @@ import './MapView.css';
 import type { Sheet } from '../model';
 import { addSlopeProtocol } from './slope';
 import { SETS } from '../search';
-import { isSheet, nearestArea, type Area, type Loop, type LoopDetail, type LngLat } from '../data';
+import { isSheet, nearestArea, pavedStretches, type Area, type Loop, type LoopDetail, type LngLat } from '../data';
 
 declare const __MAPBOX_TOKEN__: string;
 setWorkerUrl(workerUrl);
@@ -163,6 +163,10 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
         paint: { 'line-color': '#FFFFFF', 'line-width': 9 } });
       map.addLayer({ id: 'picked', type: 'line', source: 'picked', layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: { 'line-color': '#E9A23B', 'line-width': 5 } });
+      // tarmac stretches of the opened loop: dark dashes over the route, so the few paved bits stand out
+      map.addSource('paved', { type: 'geojson', data: empty });
+      map.addLayer({ id: 'paved', type: 'line', source: 'paved', layout: { 'line-join': 'round', 'line-cap': 'butt' },
+        paint: { 'line-color': '#1E2B22', 'line-width': 5, 'line-dasharray': [1.4, 1] } });
       map.addImage('chevron', chevron(), { pixelRatio: 2 });
       map.addLayer({ id: 'picked-dir', type: 'symbol', source: 'picked', layout: {
         'symbol-placement': 'line', 'symbol-spacing': 110, 'icon-image': 'chevron', 'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.9, 14, 1.25],
@@ -246,6 +250,8 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
     const line = detail?.line ?? selected?.line;
     (m.getSource('picked') as GeoJSONSource).setData(line && selected
       ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } } : empty);
+    const paved = selected && detail?.id === selected.id ? pavedStretches(detail.line, detail.surface) : [];
+    (m.getSource('paved') as GeoJSONSource).setData({ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: paved } });
     (m.getSource('picked-start') as GeoJSONSource).setData(selected
       ? { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: selected.start } } : empty);
     // 3D terrain only for an opened loop: draped over terrain, the map's tiles render softer, so

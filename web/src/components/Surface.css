@@ -1,0 +1,12 @@
+.surface { margin: var(--s-2) 0 0; }
+.surface svg { display: block; width: 100%; height: 10px; border-radius: 3px; overflow: hidden; }
+.surface .earth { fill: #7A9A5A; }
+.surface .gravel { fill: #C9B48A; }
+.surface .paved { fill: var(--ink); }
+.surface figcaption { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: var(--t-fine); color: var(--ink2); font-variant-numeric: tabular-nums; }
+.surface figcaption span { display: inline-flex; align-items: center; gap: 5px; }
+.surface i { width: 10px; height: 10px; border-radius: 2px; }
+.surface i.earth { background: #7A9A5A; }
+.surface i.gravel { background: #C9B48A; }
+.surface i.paved { background: var(--ink); }
+.surface .guess i { background: repeating-linear-gradient(45deg, #7A9A5A 0 2px, #C5D3B6 2px 4px); }
