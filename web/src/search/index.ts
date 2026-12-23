@@ -33,6 +33,8 @@ export interface Recipe {
   v: string;
   /** search settings version */
   s: string;
+  /** from the exact point (snapped to the nearest path), not the starts near it */
+  exact?: boolean;
 }
 
 export interface FoundLoop extends Loop {
@@ -40,7 +42,7 @@ export interface FoundLoop extends Loop {
   recipe: Recipe;
   score: number;
   /** where the loop starts: a free car park, a station, or a path next to the place */
-  startKind: 'parking' | 'station' | 'path';
+  startKind: 'parking' | 'station' | 'path' | 'point';
   /** the car park's or station's name, '' if it has none */
   startName: string;
   /** straight-line km from the place that was searched to the start */
@@ -56,6 +58,8 @@ export interface Progress {
   /** loops thrown away, by the first rule they broke */
   rejected: { paved: number; length: number; reuse: number; 'no route': number };
   done: boolean;
+  /** an exact-point search found nothing there and went on with the starts nearby */
+  fellBack?: boolean;
 }
 
 interface TileSet {
@@ -126,7 +130,7 @@ const loadWasm = () => (wasmBytes ??= fetch(wasmUrl).then(r => r.arrayBuffer()))
 interface RawLoop {
   score: number; km: number; gain: number; paved_frac: number;
   track: [number, number, number][];
-  start_kind?: 'parking' | 'station' | 'path'; start_name?: string; start_m?: number;
+  start_kind?: 'parking' | 'station' | 'path' | 'point'; start_name?: string; start_m?: number;
 }
 
 // The hill-area relief images from index.json, for the card preview. Fetched once; without
@@ -192,9 +196,9 @@ async function startPool(lat: number, lon: number, minKm: number, maxKm: number,
   return { workers, set };
 }
 
-const runTrial = (w: Worker, seed: number) => new Promise<{ loop?: RawLoop; rejected?: string }>((ok, fail) => {
+const runTrial = (w: Worker, seed: number, exact = false) => new Promise<{ loop?: RawLoop; rejected?: string }>((ok, fail) => {
   w.onmessage = ({ data }) => data.type === 'trial' ? ok(data) : fail(new Error(data.message));
-  w.postMessage({ type: 'trial', seed });
+  w.postMessage({ type: 'trial', seed, exact });
 });
 
 /**
@@ -202,9 +206,14 @@ const runTrial = (w: Worker, seed: number) => new Promise<{ loop?: RawLoop; reje
  * `want` loops, `maxTries` seeds or `maxMs` (a dense city centre can take long and rarely
  * gives a loop), or when the signal aborts. Seeds are 1, 2, 3...: the
  * same point and lengths give the same loops on every device.
+ *
+ * With `exact`, the loops start at the point itself (snapped to the nearest path). If its
+ * first `exactTries` seeds give no loop, the search goes on by itself from the starts near
+ * the point, as without `exact`, and the progress says so (fellBack).
  */
 export async function findLoops(
-  q: { lat: number; lon: number; minKm: number; maxKm: number; want?: number; maxTries?: number; maxMs?: number },
+  q: { lat: number; lon: number; minKm: number; maxKm: number; want?: number; maxTries?: number; maxMs?: number;
+       exact?: boolean; exactTries?: number },
   onLoop: (l: FoundLoop) => void,
   signal?: AbortSignal,
   onProgress?: (p: Progress) => void,
@@ -216,23 +225,35 @@ export async function findLoops(
   const [pool, rs] = await Promise.all([startPool(q.lat, q.lon, q.minKm, q.maxKm, n, signal), loadReliefs()]);
   const stop = () => pool.workers.forEach(w => w.terminate());
   signal?.addEventListener('abort', stop, { once: true });
-  let next = 1;
   const base = { lat: q.lat, lon: q.lon, minKm: q.minKm, maxKm: q.maxKm, v: `${pool.set.name}@${pool.set.version}`, s: SETTINGS };
-  try {
+  const run = async (exact: boolean, tries: number) => {
+    let next = 1;
     await Promise.all(pool.workers.map(async w => {
-      while (!signal?.aborted && prog.found < want && next <= maxTries && performance.now() < until) {
+      while (!signal?.aborted && prog.found < want && next <= tries && performance.now() < until) {
         const seed = next++;
-        const r = await runTrial(w, seed);
+        const r = await runTrial(w, seed, exact);
         prog.tried++;
         if (r.loop) {
           prog.found++;
-          onLoop(toLoop(r.loop, { ...base, seed }, rs));
+          onLoop(toLoop(r.loop, exact ? { ...base, seed, exact } : { ...base, seed }, rs));
         } else if (r.rejected && r.rejected in prog.rejected) {
           prog.rejected[r.rejected as keyof Progress['rejected']]++;
         }
         onProgress?.({ ...prog });
       }
     }));
+  };
+  try {
+    if (q.exact) {
+      await run(true, Math.min(q.exactTries ?? 12, maxTries));
+      if (prog.found === 0 && !signal?.aborted && performance.now() < until) {
+        prog.fellBack = true;
+        onProgress?.({ ...prog });
+        await run(false, maxTries - prog.tried);
+      }
+    } else {
+      await run(false, maxTries);
+    }
   } catch (e) {
     if (!signal?.aborted) throw e;
   } finally {
@@ -250,7 +271,7 @@ export async function loopFromRecipe(r: Recipe, signal?: AbortSignal): Promise<F
   if (!set || `${set.name}@${set.version}` !== r.v || r.s !== SETTINGS) return null;
   const [pool, rs] = await Promise.all([startPool(r.lat, r.lon, r.minKm, r.maxKm, 1, signal), loadReliefs()]);
   try {
-    const t = await runTrial(pool.workers[0], r.seed);
+    const t = await runTrial(pool.workers[0], r.seed, !!r.exact);
     return t.loop ? toLoop(t.loop, r, rs) : null;
   } finally {
     pool.workers.forEach(w => w.terminate());
@@ -259,15 +280,18 @@ export async function loopFromRecipe(r: Recipe, signal?: AbortSignal): Promise<F
 
 /** Compact text for a URL parameter: lat_lon_min_max_seed_version_settings. */
 export function recipeToParam(r: Recipe): string {
-  return [r.lat.toFixed(5), r.lon.toFixed(5), r.minKm, r.maxKm, r.seed, r.v, r.s].join('_');
+  const f = [r.lat.toFixed(5), r.lon.toFixed(5), r.minKm, r.maxKm, r.seed, r.v, r.s];
+  return (r.exact ? [...f, 'e'] : f).join('_');
 }
 
 export function recipeFromParam(p: string): Recipe | null {
   const f = p.split('_');
-  if (f.length !== 7) return null;
+  if (f.length !== 7 && !(f.length === 8 && f[7] === 'e')) return null;
   const [lat, lon, minKm, maxKm, seed] = f.slice(0, 5).map(Number);
   if ([lat, lon, minKm, maxKm, seed].some(x => !Number.isFinite(x))) return null;
-  return { lat, lon, minKm, maxKm, seed, v: f[5], s: f[6] };
+  const r: Recipe = { lat, lon, minKm, maxKm, seed, v: f[5], s: f[6] };
+  if (f.length === 8) r.exact = true;
+  return r;
 }
 
 /** The ?loop= value for a found loop: r-<recipe>~<route copy>. */

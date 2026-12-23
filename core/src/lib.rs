@@ -357,26 +357,41 @@ mod wasm {
         }
     }
 
-    /// One loop from the assembled start point with `seed`. Returns 1 and the loop's JSON,
-    /// or 0 and {"rejected": reason}.
+    /// One loop with `seed` from one of the starts near the assembled point (seeds take
+    /// turns over them). Returns 1 and the loop's JSON, or 0 and {"rejected": reason}.
     #[no_mangle]
     pub extern "C" fn trial(seed: u32) -> i32 {
+        trial_from(seed, false)
+    }
+
+    /// One loop with `seed` from the exact assembled point, snapped to the nearest path
+    /// (start_kind "point").
+    #[no_mangle]
+    pub extern "C" fn trial_exact(seed: u32) -> i32 {
+        trial_from(seed, true)
+    }
+
+    fn trial_from(seed: u32, exact: bool) -> i32 {
         let g = GRAPH.with(|c| *c.borrow()).expect("assemble() first");
-        let (k, res) = SEARCHER.with(|cell| {
+        let (start, res) = SEARCHER.with(|cell| {
             let mut cell = cell.borrow_mut();
             let s = cell.get_or_insert_with(|| Searcher::new(g, PARAMS.with(|p| p.borrow().clone()), 0));
-            let k = s.start_index(seed as u64);
-            (k, s.trial(g.starts[k], seed as u64))
+            let start = if exact { g.nearest_usable(0.0, 0.0) } else { s.start_for(seed as u64) };
+            (start, s.trial(start, seed as u64))
         });
-        let start = g.starts[k];
         match res {
             Ok(f) => {
                 let j = found_json(g, start, std::slice::from_ref(&f), true);
                 let j = &j[1..j.len() - 2]; // without "}]": the start's details go on
-                let m = g.start_meta.get(k);
-                let extra = m.map_or(String::new(), |m| format!(
-                    ",\"start_kind\":\"{}\",\"start_name\":{},\"start_m\":{:.0}",
-                    m.kind, json_str(&m.name), m.dist_m));
+                let extra = if exact {
+                    format!(",\"start_kind\":\"point\",\"start_name\":\"\",\"start_m\":{:.0}",
+                            libm::hypot(g.nx[start as usize], g.ny[start as usize]))
+                } else {
+                    let k = g.starts.iter().position(|&u| u == start).unwrap_or(0);
+                    g.start_meta.get(k).map_or(String::new(), |m| format!(
+                        ",\"start_kind\":\"{}\",\"start_name\":{},\"start_m\":{:.0}",
+                        m.kind, json_str(&m.name), m.dist_m))
+                };
                 OUT.with(|o| *o.borrow_mut() = format!("{j}{extra}}}"));
                 1
             }
