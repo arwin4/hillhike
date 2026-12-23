@@ -1,6 +1,6 @@
 # Builds the network tiles for the search on the phone (hillhike/tiles.py) and commits them
 # to site/tiles/<name>/ on the branch it ran on, where the site build serves them.
-# Runs from the "Run workflow" button, or when the tile builder or path classes change. About 30-60 minutes
+# Runs only from the "Run workflow" button (Actions minutes are limited). About 30-60 minutes
 # for the London region (13 county extracts, terrain tiles for 16,000 km2).
 name: Build network tiles
 
@@ -10,10 +10,6 @@ on:
       config:
         description: "Profile with a tiles: section"
         default: london.yaml
-  push:
-    paths:
-      - hillhike/tiles.py
-      - hillhike/graph.py
 
 permissions:
   contents: write
