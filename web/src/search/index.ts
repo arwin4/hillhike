@@ -16,7 +16,7 @@ import type { LngLat, Loop } from '../data';
 const SETS = ['london'];
 /** Search settings on top of the Rust defaults; bump SETTINGS when they change. */
 const SETTINGS = 's2';
-const PARAMS = 'paved_penalty=8000,repair_iters=40,iters=80';
+const PARAMS = 'paved_penalty=8000,repair_iters=40,iters=80,max_stick_m=600,reuse_free_m=40';
 
 export interface Recipe {
   lat: number;

@@ -49,6 +49,10 @@ pub struct Params {
     /// extra moves, with the rule penalties five times heavier, for a loop that breaks a rule
     /// (0 = off, as in Python)
     pub repair_iters: usize,
+    /// longest out-and-back from the start to the loop that is cut off (0 = off, as in Python)
+    pub max_stick_m: f64,
+    /// edges this short may be walked twice, as part of a crossing (0 = never, as in Python)
+    pub reuse_free_m: f64,
     pub trials: usize,
     pub iters: usize,
 }
@@ -63,7 +67,7 @@ impl Default for Params {
             summit_radius_m: 150.0, parallel_radius_m: 100.0, climb_bonus: 40.0,
             corridor_factor: 4.0, corridor_exempt_m: 300.0, waypoint_radius_m: 450.0,
             grasp_prob: 0.5, grasp_paved_weight: 0.3, scenery_discount: 0.25,
-            paved_penalty: 2000.0, reuse_penalty: 300.0, length_penalty: 60.0, repair_iters: 0, trials: 10, iters: 80,
+            paved_penalty: 2000.0, reuse_penalty: 300.0, length_penalty: 60.0, repair_iters: 0, max_stick_m: 0.0, reuse_free_m: 0.0, trials: 10, iters: 80,
         }
     }
 }
@@ -85,6 +89,8 @@ impl Params {
                 "paved_penalty" => self.paved_penalty = v,
                 "repair_iters" => self.repair_iters = v as usize,
                 "reuse_penalty" => self.reuse_penalty = v,
+                "max_stick_m" => self.max_stick_m = v,
+                "reuse_free_m" => self.reuse_free_m = v,
                 "length_penalty" => self.length_penalty = v,
                 "trials" => self.trials = v as usize,
                 "iters" => self.iters = v as usize,

@@ -370,14 +370,16 @@ impl<'g> Searcher<'g> {
         let mut mt = route::metrics(&x, &y, &z, paved, &self.p);
         mt.scenic_km = eids.iter().map(|&e| g.elen[e as usize] * g.escen[e as usize]).sum::<f64>() / 1000.0;
         let m = self.next_mark();
-        let mut uniq = 0;
+        // an edge walked twice counts, unless it is a few metres where the loop crosses a
+        // road or track at an angle ("crossings are fine")
+        let mut reuse = 0;
         for &e in &eids {
             if self.mark[e as usize] != m {
                 self.mark[e as usize] = m;
-                uniq += 1;
+            } else if g.elen[e as usize] > self.p.reuse_free_m {
+                reuse += 1;
             }
         }
-        let reuse = eids.len() - uniq;
         let score = route::score(&mt, reuse, &self.p);
         self.gx = x;
         self.gy = y;
@@ -553,6 +555,24 @@ impl<'g> Searcher<'g> {
             r = self.improve(r, self.p.repair_iters, target);
             self.p = keep;
             ev = self.evaluate(&r);
+        }
+        if ev.reuse > 0 {
+            // a loop on a stick: out along the same path from the start and back along it at
+            // the end (a car park at the end of a lane). Start at the loop instead, if the
+            // stick is short; the walk to it is not part of the loop.
+            let mut t = r.clone();
+            let mut stick = 0.0;
+            while t.len() > 4 && t[1] == t[t.len() - 2] {
+                stick += self.g.elen[self.g.edge_between(t[0] as usize, t[1] as usize) as usize];
+                t.remove(0);
+                t.pop();
+            }
+            if stick > 0.0 && stick <= self.p.max_stick_m {
+                let ev2 = self.evaluate(&t);
+                if route::feasible(&ev2, &self.p) {
+                    return Ok(Found { nodes: t, eval: ev2 });
+                }
+            }
         }
         if route::feasible(&ev, &self.p) {
             Ok(Found { nodes: r, eval: ev })
