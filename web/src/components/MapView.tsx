@@ -150,7 +150,7 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
       map.addLayer({ id: 'coverage', type: 'fill', source: 'coverage', maxzoom: 10,
         paint: { 'fill-color': '#E8A33D', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 5, 0.3, 8, 0.2, 10, 0], 'fill-antialias': false } }, 'loops-case');
       Promise.all(SETS.map(n => fetch(`/tiles/${n}/index.json`).then(r => (r.ok ? r.json() : null), () => null))).then(all => {
-        const features = all.flatMap(j => !j ? [] : (j.tiles as number[][]).map(([i, k]) => {
+        const features = all.flatMap(j => !j ? [] : ((j.offer ?? j.tiles) as number[][]).map(([i, k]) => { // offered tiles, where a set lists them
           const s0 = i * j.tile_dlat, w0 = k * j.tile_dlon, s1 = s0 + j.tile_dlat, w1 = w0 + j.tile_dlon;
           return { type: 'Feature' as const, properties: {}, geometry: { type: 'Polygon' as const, coordinates: [[[w0, s0], [w1, s0], [w1, s1], [w0, s1], [w0, s0]]] } };
         }));

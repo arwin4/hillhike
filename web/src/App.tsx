@@ -51,12 +51,15 @@ export default function App() {
   const [coverReady, setCoverReady] = useState(false);
   const makeAbort = useRef<AbortController | null>(null);
   useEffect(() => { coverageReady.then(() => setCoverReady(true)); }, []);
-  // the outer box of the areas where new loops can be made, for "Show where"
-  const [coverBox, setCoverBox] = useState<[LngLat, LngLat] | null>(null);
+  // one box per region where new loops can be made (its offered tiles, else all of them);
+  // "Show where" goes to the one nearest the visitor's spot
+  const [coverBoxes, setCoverBoxes] = useState<[LngLat, LngLat][]>([]);
   useEffect(() => {
     Promise.all(SETS.map(n => fetch(`/tiles/${n}/index.json`).then(r => (r.ok ? r.json() : null), () => null))).then(all => {
-      const rs = all.filter(Boolean).map(j => j.region as number[]); // [s, w, n, e]
-      if (rs.length) setCoverBox([[Math.min(...rs.map(r => r[1])), Math.min(...rs.map(r => r[0]))], [Math.max(...rs.map(r => r[3])), Math.max(...rs.map(r => r[2]))]]);
+      setCoverBoxes(all.filter(Boolean).map(j => {
+        const t = (j.offer ?? j.tiles) as number[][];
+        return boxAround(t.flatMap(([i, k]) => [[k * j.tile_dlon, i * j.tile_dlat], [(k + 1) * j.tile_dlon, (i + 1) * j.tile_dlat]] as LngLat[]));
+      }));
     });
   }, []);
   const panelRef = useRef<HTMLElement>(null);
@@ -255,7 +258,12 @@ export default function App() {
             ? <MakeFlow pinLabel={pinLabel} origin={origin} makeState={makeState} spec={spec} onSpec={s => { if (s.exact && !spec.exact && isSheet()) setSheet('half'); setSpec(s); }} making={making} found={found} reliefs={data?.reliefs}
                 hovered={hovered} onPick={select} onHover={setHovered} onMake={make} onStop={() => { makeAbort.current?.abort(); makeAbort.current = null; setMaking(m => m && { ...m, done: true }); }}
                 onAgain={() => { stopMaking(); }} onBack={() => { stopMaking(); setFlow('find'); }}
-                onShowWhere={coverBox ? () => { setHere(null); if (isSheet()) setSheet('half'); setFocus({ bounds: coverBox, key: Date.now() }); } : undefined} />
+                onShowWhere={coverBoxes.length ? () => {
+                  const at = origin?.at ?? [0, 0];
+                  const mid = (b: [LngLat, LngLat]): LngLat => [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2];
+                  const box = [...coverBoxes].sort((a, b) => distanceKm(at, mid(a)) - distanceKm(at, mid(b)))[0];
+                  setHere(null); if (isSheet()) setSheet('half'); setFocus({ bounds: box, key: Date.now() });
+                } : undefined} />
             : <Finder data={data} list={list} mode={mode} here={here} locating={locating} filters={filters} bias={view ? [(view[0] + view[2]) / 2, (view[1] + view[3]) / 2] : null}
                 hovered={hovered} onLocate={locate} onPlace={pickPlace} onSearchFocus={() => { if (isSheet()) setSheet('full'); }} onFilters={setFilters} onClear={() => { stopMaking(); setHere(null); }}
                 onOpenMake={() => { setSpec(specFrom(filters)); setFlow('make'); scroller.current?.scrollTo({ top: 0 }); }} shared={shared}
