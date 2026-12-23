@@ -1,32 +1,15 @@
-Traceback (most recent call last):
-  File "/home/runner/work/hillhike/hillhike/probes/sample.py", line 23, in <module>
-    v = r.sample(lat, lon)
-        ^^^^^^^^^^^^^^^^^^
-  File "/home/runner/work/hillhike/hillhike/hillhike/dem.py", line 302, in sample
-    a = self._tile(i, j)
-        ^^^^^^^^^^^^^^^^
-  File "/home/runner/work/hillhike/hillhike/hillhike/dem.py", line 271, in _tile
-    a = self._fetch_tile(i, j)
-        ^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/runner/work/hillhike/hillhike/hillhike/dem.py", line 204, in _fetch_tile
-    self._discover()
-RuntimeError: hrdem: no coverages in capabilities
-/home/runner/work/hillhike/hillhike/probes/sample.py:27: RuntimeWarning: All-NaN slice encountered
-  print(f"   tile shape {a.shape} min {np.nanmin(a):.1f} max {np.nanmax(a):.1f} nan {np.isnan(a).mean():.2f}")
-ign: [83.0, 114.6, 106.6, 157.0, 170.9, 78.3]
-   terrarium [90.1, 125.6, 107.1, 154.5, 171.6, 79.7]
-   tile shape (400, 400) min 98.2 max 177.6 nan 0.00
-usgs18: [52.1, 25.7, 114.8, 226.2, 259.1, 98.5]
-   terrarium [52.7, 8.2, 114.0, 224.1, 266.2, 111.4]
-   tile shape (400, 400) min 89.5 max 396.3 nan 0.00
-hrdem: FAILED
-  [ga5m] coverage Coverage1, axes ('x', 'y')
-ga5m: [nan, nan, nan, nan, nan, nan]
-   terrarium [419.0, 484.0, 484.0, 195.0, 349.0, 576.0]
-   tile shape (400, 400) min nan max nan nan 1.00
-hrdem caps: 200 application/xml <Capabilities xmlns="http://www.opengis.net/wcs/1.1.1" xmlns:ows="http://www.opengis.net/ows/1.1" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1.1">
-    <ows:ServiceIdentification>
-        <ows:Title>WCS</ows:Title>
-        <ows:Abstract>Natural Resources Canada OGC Web Coverage Service (WC
-  ids: ['dsm', '\n        ', 'dtm', '\n        ']
+ga plain: 400 text/html;charset=utf-8 992B
+   <html><head><meta http-equiv="Content-Security-Policy" content="script-src 'none'; "><title>ArcGIS Server Error</title><style><!--H1 {font-family:Tahoma,Arial,sans-serif;color:white;background-color:#525D76;font-size:22px;} H2 {font-family:Tahoma,Arial,sans-serif;color:white;background-color:#525D76;font-size:16px;} H3 {font-family:Tahoma,Arial,sans-serif;color:white;background-color:#525D76;font-
+ga scale: 400 text/html;charset=utf-8 992B
+   <html><head><meta http-equiv="Content-Security-Policy" content="script-src 'none'; "><title>ArcGIS Server Error</title><style><!--H1 {font-family:Tahoma,Arial,sans-serif;color:white;background-color:#525D76;font-size:22px;} H2 {font-family:Tahoma,Arial,sans-serif;color:white;background-color:#525D76;font-size:16px;} H3 {font-family:Tahoma,Arial,sans-serif;color:white;background-color:#525D76;font-
+ga lat/long: 200 application/vnd.ogc.se_xml 413B
+   <?xml version="1.0" encoding="UTF-8" ?> <ows:ExceptionReport version="2.0.0" xmlns:ows="http://www.opengis.net/ows/2.0" xmlns="http://www.opengis.net/ows/2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengis.net/ows/2.0 http://schemas.opengis.net/ows/2.0/owsExceptionReport.xsd">   <ows:Exception exceptionCode="InvalidAxisLabel" locator="Lat"/> </ows:Exce
+ga wcs1: 200 image/tiff 810B
+   shape (400, 400) min 0.0 max 0.0
+hrdem wcs1.1.1: 200 image/tiff 1048998B
+   shape (401, 401) min 226.29110717773438 max 257.5393371582031
+hrdem wcs1.0: 400  243B
+   Bad Request for GetCoverage 1 validation error for OGCGetCov identifier   Input should be a valid string [type=string_type, input_value=None, input_type=NoneType]     For further information visit https://errors.pydantic.dev/2.14/v/string_type
+hrdem wms: 400 text/plain; charset=UTF-8 32B
+   Unsupported format: 'image/tiff'
 geofabrik ile-de-france 301
