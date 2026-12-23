@@ -405,12 +405,17 @@ pub fn assemble(tiles: &[&[u8]], lat0: f64, lon0: f64, snap_m: f64) -> Result<Gr
 /// How far from the chosen place starts are looked for: a place is an area (a town), and a
 /// loop from its car park or station by the hills beats a walk out from its centre.
 pub const START_AREA_M: f64 = 3000.0;
+/// Where a place has fewer good starts than MAX_STARTS within START_AREA_M (a town whose own
+/// paths are cut up by roads, Henley), the rest come from up to this far. The tiles around the
+/// place are not widened for them: a loop from there may lose some paths at the far edge.
+pub const OUTER_AREA_M: f64 = 6000.0;
 const MAX_STARTS: usize = 8;
 
 /// Starts for a chosen place, best first (search::Searcher::start_for spreads the seeds over
 /// them): free car parks and stations within START_AREA_M, and the path junction nearest to
 /// the place, each snapped to the network, ranked by the relief within 1.5 km as cli.py
-/// ranks start points (stations +5 m), at least 1.2 km apart.
+/// ranks start points (stations +5 m), at least 1.2 km apart; then, for any slots left, car
+/// parks and stations up to OUTER_AREA_M, ranked the same way.
 fn choose_starts(g: &Graph, named: &[RawStart], lat0: f64, lon0: f64, kx: f64, ky: f64, snap_m: f64)
                  -> Result<(Vec<u32>, Vec<StartMeta>), String> {
     let unpaved = |u: u32| g.neighbours(u as usize).iter().any(|&(_, e)| !g.epaved[e as usize]);
@@ -437,7 +442,7 @@ fn choose_starts(g: &Graph, named: &[RawStart], lat0: f64, lon0: f64, kx: f64, k
     }
     for st in named {
         let (x, y) = ((st.lon - lon0) * kx, (st.lat - lat0) * ky);
-        if libm::hypot(x, y) > START_AREA_M {
+        if libm::hypot(x, y) > OUTER_AREA_M {
             continue;
         }
         let u = g.nearest_usable(x, y);
@@ -451,8 +456,10 @@ fn choose_starts(g: &Graph, named: &[RawStart], lat0: f64, lon0: f64, kx: f64, k
     if cand.is_empty() {
         return Err(format!("no usable path within {snap_m:.0} m"));
     }
-    // stable order: relief, then closer to the place, then node id
-    cand.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.2.dist_m.total_cmp(&b.2.dist_m)).then(a.1.cmp(&b.1)));
+    // stable order: the near ones first, then relief, then closer to the place, then node id
+    let outer = |m: &StartMeta| m.dist_m > START_AREA_M;
+    cand.sort_by(|a, b| outer(&a.2).cmp(&outer(&b.2)).then(b.0.total_cmp(&a.0))
+        .then(a.2.dist_m.total_cmp(&b.2.dist_m)).then(a.1.cmp(&b.1)));
     let mut starts: Vec<u32> = Vec::new();
     let mut meta = Vec::new();
     for (_, u, m) in cand {

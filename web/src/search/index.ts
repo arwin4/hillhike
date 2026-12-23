@@ -15,7 +15,7 @@ import { loadIndex, type LngLat, type Loop, type Relief } from '../data';
 /** Tile sets the site serves. Add a name here once its tiles are in site/tiles/<name>/. */
 const SETS = ['london'];
 /** Search settings on top of the Rust defaults; bump SETTINGS when they change. */
-const SETTINGS = 's3';
+const SETTINGS = 's4';
 const PARAMS = 'paved_penalty=8000,repair_iters=40,iters=80,max_stick_m=600,reuse_free_m=40';
 
 export interface Recipe {
