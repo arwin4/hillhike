@@ -42,3 +42,10 @@ h1 { margin: 0; font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.5rem); line-height: 1
 :where(button, a[href], select, summary, label:has(> input[type=radio], > input[type=checkbox]), [role=option]) { cursor: pointer; }
 :where(button, select, input):disabled { cursor: not-allowed; }
 .panel, .bar { cursor: auto; }
+
+/* a list heading with an optional small action on its right (Finder, MakeFlow) */
+.listhead { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.clear { flex: none; min-height: var(--target); margin: -6px 0; /* a full-size target in a compact row */ padding: 0 16px; border: var(--border) solid var(--line); border-radius: var(--pill); background: var(--surface);
+  font: inherit; font-size: var(--t-small); font-weight: 650; letter-spacing: 0; text-transform: none; color: var(--ink); cursor: pointer; }
+.clear:hover { border-color: var(--ink); }
+.listhead { min-height: 32px; margin: 10px 0 8px; font-size: var(--t-label); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }

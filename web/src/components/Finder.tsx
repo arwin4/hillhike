@@ -1,6 +1,6 @@
 import PlaceSearch, { type Place } from './PlaceSearch';
 import LoopCard from './LoopCard';
-import { Hint } from './Note';
+import { Hint, Warning } from './Note';
 import { RequestArea } from './Feedback';
 import { fmtAtLeast } from '../units';
 import { FAR_KM, LEN, LENS, lenLabel, type Filters, type Here, type Locating } from '../model';
@@ -42,10 +42,10 @@ export default function Finder({ data, list, mode, here, locating, filters, bias
           <option value="">Climbing</option><option value="30">{fmtAtLeast(30)}</option><option value="40">{fmtAtLeast(40)}</option>
         </select>
       </div>
-      {locating === 'denied' && <p className="note" role="status">Location is blocked for this site. Search for a place instead, or allow location in your browser settings.</p>}
-      {locating === 'failed' && <p className="note" role="status">Your location could not be found. Search for a place instead.</p>}
+      {locating === 'denied' && <Warning>Location is blocked for this site. Search for a place instead, or allow location in your browser settings.</Warning>}
+      {locating === 'failed' && <Warning>Your location could not be found. Search for a place instead.</Warning>}
       {shared === 'busy' && <Hint live>Rebuilding the shared loop…</Hint>}
-      {shared === 'gone' && <p className="note" role="status">This shared loop can’t be rebuilt any more: the map data has been updated since.</p>}
+      {shared === 'gone' && <Warning>This shared loop can’t be rebuilt any more: the map data has been updated since.</Warning>}
       {/* making new loops is its own short flow; this opens it */}
       <button type="button" className="btn wide make" onClick={onOpenMake}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>

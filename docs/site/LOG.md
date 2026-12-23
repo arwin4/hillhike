@@ -276,3 +276,14 @@ Arwin's asks, in one pass:
 6. Map credits wrap instead of running off a narrow screen.
 New cities (#36) checked here: New York 11, Paris 24, Birmingham 18 loops show on the map and list.
 site_check 70/80, nothing clipped, no axe issues, no cursor faults.
+
+## 23 Dec 2026, round 9a: Storybook
+
+1. Storybook 11 in web/ with 33 stories: Note (hint vs warning), Choice, LoopCard, Basics (bar,
+   start signs, profile, buttons), LayerSwitch, Detail, MakeFlow (every step), Finder. Fixtures
+   are real loops (London, New York) with their relief previews.
+2. scripts/story_check.js runs axe, the cut-off check and the cursor check on every story at 390
+   and 1440 px: 0 faults. It found the list-heading styles living in Finder.css while MakeFlow
+   used them too; they moved to base.css.
+3. The remaining warnings (location blocked or failed, shared loop gone, nothing found) use Warning.
+4. Per-component plain CSS files instead of CSS modules, because site_check selects on class names.

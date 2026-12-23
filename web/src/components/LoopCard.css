@@ -22,3 +22,5 @@
 .sicon { flex: none; display: block; }
 .nums { display: flex; flex-wrap: wrap; gap: var(--s-1) 14px; margin-top: 6px; font-size: var(--t-ui); font-variant-numeric: tabular-nums; }
 .nums b { font-weight: 650; }
+/* the list the cards sit in */
+.loops { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }

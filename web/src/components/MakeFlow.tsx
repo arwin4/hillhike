@@ -1,5 +1,5 @@
 import LoopCard from './LoopCard';
-import { Hint } from './Note';
+import { Hint, Warning } from './Note';
 import Choice from './Choice';
 import { fmtAtLeast, roundDist, unitDist, useUnits } from '../units';
 import { SPEC_KM, type Here, type Spec } from '../model';
@@ -41,7 +41,7 @@ export default function MakeFlow({ origin, makeState, spec, onSpec, making, foun
         <h2 className="listhead making" aria-live="polite">{making.done ? `${made.length} new loop${made.length === 1 ? '' : 's'}` : `Making loops… ${made.length} so far`}
           {making.done ? <button type="button" className="clear" onClick={onAgain}>Change</button> : <button type="button" className="clear" onClick={onStop}>Stop</button>}</h2>
         {making.fellBack && <Hint live>Nothing from that exact spot. These start nearby.</Hint>}
-        {making.done && !made.length && <p className="note" role="status">{why}</p>}
+        {making.done && !made.length && <Warning>{why}</Warning>}
         {!!made.length && <ol className="loops">{made.map(l => <LoopCard key={l.id} l={l} d={null} relief={l.relief ? reliefs?.[l.relief] : undefined} hot={hovered === l.id} onPick={onPick} onHover={onHover} />)}</ol>}
       </>}
     </article>
