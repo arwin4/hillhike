@@ -1,0 +1,47 @@
+name: Check car park starts
+
+# Lists published loops whose car park start a car can only reach from a motorway
+# (hillhike/caraccess.py). Run by hand; the report is uploaded as an artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      cities:
+        description: 'JSON list of cities (profile names; arnhem = config.yaml)'
+        default: '["london","birmingham","randstad","cologne","ruhr","paris","newyork","washington","boston","philadelphia","brussels","montreal"]'
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        city: ${{ fromJSON(github.event.inputs.cities) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Profile path
+        id: prof
+        run: |
+          f=${{ matrix.city }}.yaml; [ "${{ matrix.city }}" = arnhem ] && f=config.yaml
+          echo "file=$f" >> "$GITHUB_OUTPUT"
+      - name: Extracts downloaded this week, if any
+        uses: actions/cache/restore@v4
+        with:
+          path: data
+          key: osm-${{ matrix.city }}-${{ hashFiles(steps.prof.outputs.file) }}-none
+          restore-keys: |
+            osm-${{ matrix.city }}-${{ hashFiles(steps.prof.outputs.file) }}-
+      - name: Check
+        run: |
+          python -m pip install -q -r requirements.txt
+          python -m hillhike fetch --config ${{ steps.prof.outputs.file }}
+          python scripts/check_starts.py ${{ steps.prof.outputs.file }} | tee report.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: starts-${{ matrix.city }}
+          path: |
+            report.txt
+            out/starts_check_*.json

@@ -10,6 +10,7 @@ from pathlib import Path
 import osmium
 import requests
 
+from .caraccess import VERSION as ACCESS_VERSION, CarAccess
 from .osm import USER_AGENT, WALK_HIGHWAYS
 
 GEOFABRIK = "https://download.geofabrik.de/"
@@ -58,6 +59,8 @@ def extract(pbf_files, boxes, out_dir):
     ways = {k: {} for k in boxes}
     starts = {k: {} for k in boxes}
     places = {k: [] for k in boxes}
+    # car roads 15 km around each start box: enough network to tell a town road from a rest area
+    car = CarAccess([(sb[0] - .15, sb[1] - .2, sb[2] + .15, sb[3] + .2) for _, sb in boxes.values()])
     for path in pbf_files:
         fp = (osmium.FileProcessor(str(path))
               .with_locations()
@@ -65,6 +68,7 @@ def extract(pbf_files, boxes, out_dir):
         for o in fp:
             tags = dict(o.tags)
             if o.is_node():
+                car.add_node(tags, o.location.lat, o.location.lon)
                 if tags.get("place") in PLACES and "name" in tags:
                     lat, lon = o.location.lat, o.location.lon
                     for k, (_, sb) in boxes.items():
@@ -85,6 +89,7 @@ def extract(pbf_files, boxes, out_dir):
                 coords = [(n.ref, n.lat, n.lon) for n in o.nodes if n.location.valid()]
             if len(coords) < 2:
                 continue
+            car.add_way(tags, coords)
             if tags.get("highway") in WALK:
                 for k, (wb, _) in boxes.items():
                     if any(_in(wb, la, lo) for _, la, lo in coords):
@@ -101,8 +106,12 @@ def extract(pbf_files, boxes, out_dir):
                         starts[k][f"way/{o.id}"] = _start(tags, lat, lon, f"way/{o.id}")
     out_dir = Path(out_dir)
     for k in boxes:
+        kept, dropped = car.filter(list(starts[k].values()))
+        for d in dropped:
+            print(f"    {k}: dropped car park {d['osm']} ({d['why']})")
         (out_dir / f"ways_{k}.json").write_text(json.dumps({"elements": list(ways[k].values())}))
-        (out_dir / f"starts_{k}.json").write_text(json.dumps(list(starts[k].values())))
+        (out_dir / f"starts_{k}.json").write_text(json.dumps(kept))
+        (out_dir / f"access_{k}.v{ACCESS_VERSION}").write_text("")
         (out_dir / f"places_{k}.json").write_text(json.dumps(places[k]))
 
 

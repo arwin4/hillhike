@@ -16,7 +16,7 @@ import numpy as np
 import requests
 import yaml
 
-from . import osm
+from . import caraccess, osm
 from .dem import DEM, make_raster
 from .geo import LocalProj, haversine, resample
 from .graph import CLASSIFY_VERSION, Net
@@ -83,7 +83,7 @@ def area_key(h, cfg):
 def net_path(h, cfg, cache_dir):
     parts = [area_key(h, cfg), cfg["surface_weights"], cfg["dem_resolution_m"], h["dem"],
              h.get("max_drive_min", cfg["max_drive_min"]), cfg["home"],
-             cfg["search"]["starts_per_hotspot"], scenery.SCENERY_VERSION, CLASSIFY_VERSION]
+             cfg["search"]["starts_per_hotspot"], scenery.SCENERY_VERSION, CLASSIFY_VERSION, ("access", caraccess.VERSION)]
     if not cfg.get("drive_times", True):   # only when off, so existing caches keep their keys
         parts.append(False)
     k = _h(parts)
@@ -288,7 +288,8 @@ def extract_pbf(cfg, base, cache_dir):
         return
     todo = {area_key(h, cfg): (bbox_around(h["lat"], h["lon"], h["r_km"] + margin_km(cfg)),
                                bbox_around(h["lat"], h["lon"], h["r_km"]))
-            for h in cfg["hotspots"] if not (cache_dir / f"ways_{area_key(h, cfg)}.json").exists()}
+            for h in cfg["hotspots"] if not (cache_dir / f"ways_{area_key(h, cfg)}.json").exists()
+            or not (cache_dir / f"access_{area_key(h, cfg)}.v{caraccess.VERSION}").exists()}
     # areas cached before scenery was added get their scenery pass on their own
     scenic_todo = {area_key(h, cfg): bbox_around(h["lat"], h["lon"], h["r_km"] + margin_km(cfg))
                    for h in cfg["hotspots"]
