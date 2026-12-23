@@ -600,6 +600,9 @@ def main():
     tl = sub.add_parser("tiles", help="write the network tiles for the search on the phone")
     tl.add_argument("--config", default="london.yaml")
     tl.add_argument("--out", help="output folder (default: site/tiles/<tiles.name>)")
+    su = sub.add_parser("surface", help="add the surface per stretch to each loop in routes.js")
+    su.add_argument("--config", default="config.yaml")
+    su.add_argument("--routes", help="routes.js to annotate (default: out_dir/routes.js)")
     sc = sub.add_parser("score")
     sc.add_argument("gpx")
     sc.add_argument("--config", default="config.yaml")
@@ -619,6 +622,18 @@ def main():
         tiles.build(cfg, cache_dir, a.out or base / "site" / "tiles" / cfg["tiles"]["name"])
     elif a.cmd == "scan":
         scan_areas(a.config)
+    elif a.cmd == "surface":
+        from .surface import annotate_file, paved_share
+        cfg = load_cfg(a.config)
+        base = Path(a.config).resolve().parent
+        files = [base / f for f in cfg["pbf_files"] if (base / f).exists()]
+        routes = annotate_file(a.routes or base / cfg["out_dir"] / "routes.js", files, cfg["surface_weights"])
+        for r in routes:
+            if r.get("surface"):
+                print(f"  {r['file']}: paved {r['paved_frac']:.0%} in the search, "
+                      f"{paved_share(r):.0%} from the runs, {len(r['surface'])} runs")
+            else:
+                print(f"  {r['file']}: no surface (the loop leaves the extracts read)")
     else:
         score_gpx(a.config, a.gpx)
 

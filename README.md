@@ -38,6 +38,7 @@ Other commands:
 ```
 .venv/bin/python -m hillhike run --only Posbank      # just the areas whose name contains "Posbank"
 .venv/bin/python -m hillhike score some-route.gpx    # rate any GPX with the same metrics
+.venv/bin/python -m hillhike surface                 # add the surface per stretch (paved, gravel, earth; recorded or guessed) to out/routes.js
 .venv/bin/python -m pytest tests                     # quick checks of the metrics
 ```
 
@@ -163,6 +164,7 @@ at the cost of a full first run.
 | `hillhike/dem.py` | elevation: AHN, NRW, EA, IGN, USGS and NRCan services, OS Terrain 50, the worldwide terrain tiles, GEDTM30 and our store |
 | `hillhike/elevstore.py` | the elevation store: builds a region's PMTiles archive, reads it back (`store`) |
 | `hillhike/scan.py` | finds hilly areas from OS Terrain 50 or the terrain tiles and the railway stations, for `auto_hotspots` |
+| `hillhike/surface.py` | matches each finished loop to the OSM ways and stores its surface per stretch (recorded or guessed) |
 | `hillhike/graph.py` | path network: surfaces, elevation profiles, spatial index |
 | `hillhike/search.py` | loop construction and improvement, including the GRASP detour move |
 | `hillhike/route.py` | metrics (climbing, paved share, revisits, parallel paths, scenery, repeated summits) and score |

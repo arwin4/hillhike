@@ -77,6 +77,9 @@ jobs:
       - name: Search and export the loops
         run: python -m hillhike run --config ${{ steps.prof.outputs.file }}
 
+      - name: Surface per stretch
+        run: python -m hillhike surface --config ${{ steps.prof.outputs.file }}
+
       - name: Copy the token-free inputs
         run: |
           mkdir -p pack/site/${{ matrix.city }}-src/basemap pack/site/${{ matrix.city }}-src/gpx
