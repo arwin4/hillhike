@@ -501,3 +501,10 @@ The favicon (an F mark) is unchanged.
 3. `?loop=<id>` for a published hike that no longer exists: the list shows "That hike is no longer listed. These are the hikes nearby." and the map moves to its area (`?area=`).
 4. modern-web-guidance: searched for error pages and SVG line drawing; no guide covers them. Motion follows the existing reduced-motion rule.
 5. site_check 70/80, no faults; pytest 31 passed.
+
+## 23 Dec 2026, round 13f: one type family, quieter labels, 404 tweaks
+
+1. Logo redrawn from Outfit ExtraBold (800) outlines, same fallen-over perspective; "Flat" 130% wide (Outfit is wider than Anybody, so less stretch). Anybody and Bricolage Grotesque are gone: the offline area pages embed Outfit (OFL) instead. Only Outfit and Switzer remain. Favicon is a drawn F, unchanged.
+2. Small-caps labels (list count, Length/Climbing/Steepness, choice labels): weight 400, tracking `--caps-track` = .016em (about 0.21 px at 13 px), one token.
+3. 404: heading "Sorry, this path leads nowhere" in Outfit, the line under it removed, the new logo.
+4. site_check 70/80, no faults; pytest 34 passed.

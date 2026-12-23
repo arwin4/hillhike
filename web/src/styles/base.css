@@ -6,7 +6,7 @@ a { color: inherit; }
 :where(a, button, [tabindex]):focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* small headings in capitals: list heads, field legends, stat labels */
-.label { font-size: var(--t-label); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }
+.label { font-size: var(--t-label); font-weight: 400; letter-spacing: var(--caps-track); text-transform: uppercase; color: var(--mute); }
 
 h1 { margin: 0; font-family: var(--font-head); font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.5rem); line-height: 1.05; font-weight: 600; letter-spacing: -.02em; text-wrap: balance; }
 .lede { margin: 10px 0 0; color: var(--ink2); font-size: var(--t-body); line-height: 1.45; font-weight: 300; text-wrap: pretty; } /* Light only for running text at body size */
@@ -46,6 +46,6 @@ h1 { margin: 0; font-family: var(--font-head); font-size: clamp(1.9rem, 1.4rem +
 .clear { flex: none; min-height: var(--target); margin: -6px 0; /* a full-size target in a compact row */ padding: 0 16px; border: var(--border) solid var(--line); border-radius: var(--pill); background: var(--surface);
   font: inherit; font-size: var(--t-small); font-weight: 650; letter-spacing: 0; text-transform: none; color: var(--ink); cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .clear:hover { border-color: var(--ink); } }
-.listhead { min-height: 32px; margin: 10px 0 8px; font-size: var(--t-label); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }
+.listhead { min-height: 32px; margin: 10px 0 8px; font-size: var(--t-label); font-weight: 400; letter-spacing: var(--caps-track); text-transform: uppercase; color: var(--mute); }
 .listhead h2 { flex: 1; min-width: 0; margin: 0; font: inherit; }
 .listhead .clear { margin-left: auto; }

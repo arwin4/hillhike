@@ -11,6 +11,7 @@
   /* space: one scale for gaps, padding and margins */
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 18px; --s-6: 24px;
   /* type: sizes by role */
+  --caps-track: .016em; /* small capitals: about 0.21 px at label size (Arwin, 23 Dec) */
   --t-micro: 11px; --t-fine: 12px; --t-label: 13px; --t-small: 14px; --t-ui: 15px; --t-body: 16px; --t-title: 19px; --t-stat: 22px;
   /* Outfit Semi Bold for headings, Switzer for text (Arwin's pairing, 23 Dec) */
   --font: "Switzer", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;

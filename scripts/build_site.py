@@ -28,7 +28,7 @@ __FONT_CSS__
 /* Too Flat, "Ink and sun" (docs/site/BRIEF.md) */
 :root{color-scheme:light;--bg:#F7F8FA;--surface:#FFFFFF;--line:#DFE2E6;--edge:#C8CCD2;--ink:#1E2B22;--ink2:#44484F;--mute:#5E6268;--sun:#E9A23B;--sunink:#93520F;--suntint:#FCEFD9}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/23px "Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100dvh;display:flex;flex-direction:column}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/23px "Outfit",system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100dvh;display:flex;flex-direction:column}
 .top{display:flex;align-items:center;height:56px;padding:0 20px;background:var(--surface);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:8px;min-height:44px;font-size:18px;font-weight:700;letter-spacing:-.01em;color:var(--ink);text-decoration:none}
 .hero{background:var(--surface);border-bottom:1px solid var(--line);overflow:hidden}
@@ -197,9 +197,10 @@ def write_404(site):
     no catch-all rewrite, which would turn every miss into a 200). Plain HTML, the site's look,
     one way back. The logo comes from the app's own component, so it never goes stale."""
     import re
-    m = re.search(r"const D = '([^']+)'", (ROOT / "web" / "src" / "components" / "Logo.tsx").read_text())
-    logo = (f'<svg viewBox="0.8 -20.2 155.8 20.4" height="24" aria-hidden="true">'
-            f'<path fill="#1E2B22" d="{m.group(1)}"/></svg>') if m else "Too Flat"
+    src = (ROOT / "web" / "src" / "components" / "Logo.tsx").read_text()
+    m, vb = re.search(r"const D = '([^']+)'", src), re.search(r'viewBox="([^"]+)"', src)
+    logo = (f'<svg viewBox="{vb.group(1)}" height="24" aria-hidden="true">'
+            f'<path fill="#1E2B22" d="{m.group(1)}"/></svg>') if m and vb else "Too Flat"
     # "404" drawn as a hike on the map (Arwin, 23 Dec: something with the loop motif): the 0 is a
     # loop that never closes, from the orange start round to a clear gap; the 4s are plain
     # numerals. Lines in the map's style (dark with a light halo) over faint contour lines; they
@@ -218,6 +219,9 @@ def write_404(site):
   </g>
   <circle class="start" cx="150" cy="124" r="7" fill="#E9A23B" stroke="#1E2B22" stroke-width="3"/>
 </svg>"""
+    # the heading face, from the copy the offline pages embed (OFL), so the 404 page needs no app build
+    (site / "fonts").mkdir(exist_ok=True)
+    shutil.copyfile(ROOT / "hillhike" / "static" / "fonts" / "outfit-latin.woff2", site / "fonts" / "outfit-latin.woff2")
     (site / "404.html").write_text(f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -230,8 +234,8 @@ body {{ margin: 0; min-height: 100dvh; display: grid; place-items: center; backg
 main {{ width: min(34rem, 100%); box-sizing: border-box; padding: 28px 24px 40px; text-align: center; }}
 .home {{ display: inline-block; }}
 .art {{ display: block; width: 100%; height: auto; margin: 28px 0 8px; }}
-h1 {{ margin: 0 0 6px; font-size: clamp(1.7rem, 1.3rem + 1.6vw, 2.2rem); line-height: 1.05; font-weight: 600; letter-spacing: -.02em; }}
-p {{ margin: 0 0 24px; color: #46524A; }}
+@font-face {{ font-family: "Outfit"; font-weight: 100 900; font-display: swap; src: url(/fonts/outfit-latin.woff2) format("woff2"); }}
+h1 {{ margin: 0 0 24px; font-family: "Outfit", ui-sans-serif, system-ui, sans-serif; font-size: clamp(1.7rem, 1.3rem + 1.6vw, 2.2rem); line-height: 1.05; font-weight: 600; letter-spacing: -.02em; }}
 a.btn {{ display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 22px; border: 2px solid #1E2B22;
   border-radius: 999px; background: #E9A23B; color: #1E2B22; font-weight: 600; text-decoration: none;
   transition: box-shadow 150ms ease-out, translate 150ms ease-out; }}
@@ -249,8 +253,7 @@ a:focus-visible {{ outline: 3px solid #1E2B22; outline-offset: 3px; border-radiu
 <body><main>
 <a class="home" href="/" aria-label="Too Flat, the map">{logo}</a>
 {art}
-<h1>This path leads nowhere</h1>
-<p>Nothing lives at this address.</p>
+<h1>Sorry, this path leads nowhere</h1>
 <a class="btn" href="/">Back to the map</a>
 </main></body></html>
 """)
