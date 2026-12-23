@@ -40,8 +40,9 @@ after every round. Items that need Arwin are marked **ask** and are skipped unti
    in a long list, a split index past about 200 KB; dim other hikes while generated ones show.
 3. Card previews: some reliefs end short of the hike's box and leave a flat green strip beside
    the picture (Dorking, Haslemere); export a wider relief or crop the preview to it.
-4. Where the climbs are (M4, M5): colour the profile by gradient, mark the steep stretches on the
-   map in the same colours, and link the two (dragging along the profile moves a marker).
+4. Where the climbs are (M4, M5): colour the profile by gradient (the profile only: the route on
+   the map stays one plain line, Arwin 23 Dec), and link them: pointing at the profile shows a
+   dot at that spot on the map.
 5. Installable web app: manifest, icons from the logo, offline cache of the index and opened
    hikes.
 6. Short loops (5–15 km): check the cards and profile read well at 5 km once they are live.
