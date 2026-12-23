@@ -145,6 +145,9 @@ def build(name, out_path=None, cache_dir="cache_elev", fmt="png", regions=None):
             "max_lon_e7": int(e * 1e7), "max_lat_e7": int(n * 1e7),
             "center_zoom": ZOOM, "center_lon_e7": int((wst + e) / 2 * 1e7),
             "center_lat_e7": int((s + n) / 2 * 1e7)}, meta)
+    # tiles read back from an earlier build of the store would be stale now
+    import shutil
+    shutil.rmtree(cache_dir / "dem_store", ignore_errors=True)
     total = sum(used.values()) or 1
     stats = {"region": name, "tiles": written, "mb": round(out_path.stat().st_size / 2**20, 1),
              "km2": round(_bbox_km2(region["bbox"])), "fetch_min": round(t_fetch / 60, 1),

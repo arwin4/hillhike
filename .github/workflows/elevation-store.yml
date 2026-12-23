@@ -49,7 +49,7 @@ jobs:
       - name: Check against the laser data
         run: python scripts/check_elevation.py ${{ env.REGION }} --cache cache_elev
       - name: Upload to the release
-        if: inputs.publish != false
+        if: github.event_name == 'push' || inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

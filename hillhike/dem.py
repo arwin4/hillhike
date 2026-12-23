@@ -364,7 +364,7 @@ class COGRaster:
 
     def __init__(self, name, cache_dir):
         self.name = name
-        self.dir = Path(cache_dir) / f"dem_{name}"
+        self.dir = Path(cache_dir) / f"dem_{name}_v2"
         self.dir.mkdir(parents=True, exist_ok=True)
         self.patches = []           # (array, west, north, dlon, dlat)
 
@@ -393,7 +393,11 @@ class COGRaster:
                     win = from_bounds(max(w, l), max(s, b), min(e, r), min(n, t), ds.transform)
                     win = win.round_offsets().round_lengths()
                     a = ds.read(1, window=win, masked=True).astype(np.float32)
+                    # GEDTM30 tags its float metres with scale 0.1, which would make them
+                    # decimetres; only integer data is really scaled.
                     scale, offset = ds.scales[0] or 1.0, ds.offsets[0] or 0.0
+                    if not np.issubdtype(np.dtype(ds.dtypes[0]), np.integer):
+                        scale, offset = 1.0, 0.0
                     a = (a * scale + offset).filled(np.nan)
                     tr = ds.window_transform(win)
                     print(f"  [{self.name}] window {a.shape}, scale {scale}, "

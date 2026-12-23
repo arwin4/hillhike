@@ -62,7 +62,8 @@ def main():
             print(f"{name:26} {ref:16} failed: {ex}")
             continue
         g0 = climb(base)
-        print(f"{name:26} {ref + ' (ref)':16} {'':>7} {'':>6} {g0:6.0f}")
+        gap = 1 - np.isfinite(np.concatenate(base)).mean()
+        print(f"{name:26} {ref + ' (ref)':16} {'':>7} {'':>6} {g0:6.0f}   no data {gap:.1%}")
         for src in (f"store:{a.region}", "gedtm30", "glo30"):
             try:
                 d = DEM([make_raster(src, cache)])
@@ -73,7 +74,8 @@ def main():
                 continue
             x, y = np.concatenate(base), np.concatenate(prof)
             ok = np.isfinite(x) & np.isfinite(y)
-            g = climb(prof)
+            # climbing only where the reference has data, so filled gaps don't count
+            g = climb([np.where(np.isfinite(b), p, np.nan) for b, p in zip(base, prof)])
             print(f"{'':26} {src:16} {np.mean(y[ok] - x[ok]):7.2f} {np.mean(np.abs(y[ok] - x[ok])):6.2f} "
                   f"{g:6.0f} {(g / max(g0, 1) - 1) * 100:+6.0f}%")
     sizes(cache / "elevation" / f"elevation-{a.region}.pmtiles")
