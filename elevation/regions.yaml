@@ -1,0 +1,14 @@
+# Regions of the elevation store (hillhike/elevstore.py, docs/elevation-store.md).
+# bbox is south, west, north, east. Sources are tried in order per pixel: national laser
+# data first, the worldwide bare-earth model last. A source's own bbox limits where it is
+# asked (saves requests to services that only cover one country).
+# release: the GitHub release tag that holds elevation-<region>.pmtiles (set once uploaded).
+
+gelderland:
+  bbox: [51.70, 5.40, 52.30, 6.25]
+  sources:
+    - {name: ahn}
+    - {name: nrw, bbox: [51.70, 5.85, 52.30, 6.25]}
+    - {name: gedtm30}
+  release: elevation-v1
+  credits: "AHN (CC0), Geobasis NRW (dl-de/zero-2.0), GEDTM30 (CC BY 4.0)"
