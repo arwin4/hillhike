@@ -51,7 +51,7 @@ a.card:hover{border-color:var(--sun)}
 :focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 @media(max-width:480px){h1{font-size:30px;line-height:36px}.hero div{padding-top:28px}.card{padding:16px}}
 </style></head><body>
-<header class="top"><a class="brand" href="./">__LOGO__</a></header>
+<header class="top"><a class="brand" href="./" aria-label="Too Flat">__LOGO__</a></header>
 <section class="hero"><div>
 <h1>The hilliest day hikes, found for you</h1>
 <p>Too Flat searches every footpath around a city for the walks with the most climbing, then keeps only the good ones.</p>
