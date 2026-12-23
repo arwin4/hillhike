@@ -28,6 +28,11 @@ const lenLabel = (k: Exclude<Filters['len'], ''>) => { const [lo, hi] = LEN[k], 
   return lo === 0 ? `Under ${roundDist(hi)} ${u}` : hi > 1e8 ? `Over ${roundDist(lo)} ${u}` : `${roundDist(lo)}–${roundDist(hi)} ${u}`; };
 const LENS = ['u10', '10-15', '15-25', 'o25'] as const;
 // lengths for a search on the device: the filter's band, or 10–20 km (fast and reliable) with none
+// where a made loop starts, in the words and signs of the precomputed loops
+const startOf = (l: FoundLoop) => ({
+  kind: l.startKind === 'parking' ? 'car park' : l.startKind === 'station' ? 'station' : '',
+  name: l.startName || (l.startKind === 'parking' ? 'Car park' : l.startKind === 'station' ? 'Station' : 'Path junction'),
+});
 const MAKE: Record<Filters['len'], [number, number]> = { '': [10, 20], u10: [5, 10], '10-15': [10, 15], '15-25': [15, 25], o25: [25, 30] };
 
 const boxAround = (pts: LngLat[]): [LngLat, LngLat] => [
@@ -84,7 +89,7 @@ export default function App() {
     setShared('busy');
     loopFromRecipe(r).then(l => {
       if (!l) { setShared('gone'); return; }
-      setFound(f => [...f, { ...l, id, region: 'Shared loop', name: 'Shared loop' }]);
+      setFound(f => [...f, { ...l, id, region: 'Shared loop', ...startOf(l) }]);
       setShared('idle');
     }, () => setShared('gone'));
   }, []);
@@ -147,7 +152,7 @@ export default function App() {
     findLoops({ lat: here.at[1], lon: here.at[0], minKm, maxKm }, l => {
       n++;
       const name = here.mine ? `New loop ${n} near you` : `New loop ${n} near ${here.label}`;
-      setFound(f => [...f, { ...l, id: `r-${recipeToParam(l.recipe)}`, region: name, name }]);
+      setFound(f => [...f, { ...l, id: `r-${recipeToParam(l.recipe)}`, region: name, ...startOf(l) }]);
     }, ctl.signal, p => { if (!ctl.signal.aborted) setMaking({ ...p, from }); }).catch(() => { if (!ctl.signal.aborted) setMaking(m => m && { ...m, done: true }); });
   };
   const stopMaking = () => { makeAbort.current?.abort(); makeAbort.current = null; setMaking(null); setFound(f => f.filter(l => l.id === selectedId)); };
@@ -217,7 +222,7 @@ function Finder({ data, list, mode, here, locating, filters, bias, hovered, onLo
         <span className="pvbox"><Preview loop={l} relief={l.relief ? data?.reliefs[l.relief] : undefined} /><span className="tag">↑ {fmtUp(l.gain)}</span></span>
         <span className="body">
           <span className="name">{title(l)}</span>
-          <span className="meta"><StartIcon kind={l.kind} />{d !== null ? fmtAway(d) : l.name}</span>
+          <span className="meta"><StartIcon kind={l.kind} />{'startKm' in l ? `${l.name} · ${fmtAway((l as FoundLoop).startKm)}` : d !== null ? fmtAway(d) : l.name}</span>
           <span className="nums"><b>{fmtDist(l.km)}</b><b>{fmtRate(l.gain_per_km)}</b></span>
         </span>
       </button>

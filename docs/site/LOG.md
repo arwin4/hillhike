@@ -184,3 +184,10 @@ why (tarmac, length, or try nearer the hills). A made loop opens like any other,
 the browser and a ?loop=r-… link that rebuilds the identical loop elsewhere. Dorking test: 5 loops
 in about 12 s in headless Chromium, download and shared link OK. Automated 70/80, no errors, no axe
 violations. Whole screen: one added control, shown only where it works.
+
+## 23 Dec 2026, round 5b: where a made loop starts
+
+The phone search now starts at car parks, stations or path junctions within 3 km of the chosen
+point (PRs 29, 30). Made-loop cards show the start like the precomputed ones, with the P or train
+sign and the distance from the chosen point in the visitor's units ("Car park · 1.2 mi away").
+Links from before the search's settings changed (s3) show the existing "can't be rebuilt" note.
