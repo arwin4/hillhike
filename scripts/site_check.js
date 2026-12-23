@@ -22,6 +22,8 @@ async function axe(page) {
 async function smallTargets(page) {
   return page.evaluate(() => [...document.querySelectorAll('button, a[href], input, summary, select, [role=button], [tabindex="0"]')]
     .filter(e => { const b = e.getBoundingClientRect(), s = getComputedStyle(e);
+      // map credits are inline text links, which WCAG 2.5.8 exempts from the target size
+      if (e.closest('.maplibregl-ctrl-attrib-inner')) return false;
       return b.width > 0 && b.height > 0 && b.bottom > 0 && b.top < innerHeight && s.visibility !== 'hidden' && (b.height < 44 || b.width < 44); })
     .map(e => `${e.tagName.toLowerCase()}${e.className && typeof e.className === 'string' ? '.' + e.className.split(' ')[0] : ''} "${(e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 24)}" ${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`));
 }
@@ -190,7 +192,8 @@ if (require.main === module) (async () => {
     await page.screenshot({ path: path.join(out, `${name}-dropdown.png`) });
     await box.press('Enter');
     await page.waitForTimeout(2500);
-    const firstAway = await page.locator('.card .meta').first().innerText().catch(() => '');
+    const firstAway = await page.locator('.card:not(.top) .meta').first()  // the top pick leads by quality, not distance
+     .innerText().catch(() => '');
     r.place_search = await page.getByText('Nearest to Dorking').isVisible() && parseFloat(firstAway) < 15;
     await page.screenshot({ path: path.join(out, `${name}-place.png`) });
     r.place_clipped = await clipped(page);

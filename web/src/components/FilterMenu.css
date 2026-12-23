@@ -1,8 +1,32 @@
+.filter { flex: none; display: contents; }
 .filter-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: var(--target); margin: -6px -10px -6px 0; padding: 0 12px;
-  border: 0; border-radius: var(--pill); background: none; font: inherit; font-size: var(--t-small); font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ink); cursor: pointer; }
-.filter-btn[data-hovered] { background: var(--subtle); }
-.filter-btn[data-focus-visible] { outline: 3px solid var(--sun); outline-offset: 0; }
-.filter-btn .count { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: var(--pill); background: var(--sun); font-size: var(--t-fine); }
-.filter-pop { width: min(340px, calc(100vw - 24px)); padding: 14px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--lift), 0 0 0 1px var(--line); font-family: var(--font); color: var(--ink); }
-.filter-dlg { display: grid; gap: var(--s-3); outline: none; }
-.filter-dlg .clear { justify-self: start; margin: 0; }
+  border: 0; border-radius: var(--pill); background: none; font: inherit; font-size: var(--t-small); font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ink); cursor: pointer;
+  anchor-name: --filter; transition: background-color 150ms ease-out, color 150ms ease-out; }
+@media (hover: hover) and (pointer: fine) { .filter-btn:hover { background: var(--subtle); } }
+.filter-btn:focus-visible { outline: 3px solid var(--sun); outline-offset: 0; }
+.filter-btn .count { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: var(--pill); background: var(--sun); color: var(--ink); font-size: var(--t-fine); }
+/* open: the button turns ink and the panel hangs from it */
+.filter:has(.filter-pop:popover-open) .filter-btn { background: var(--ink); color: var(--surface); }
+
+/* the panel. Browsers without anchor positioning (Firefox before 147, older Safari and Chrome) keep
+   the browser's centred popover */
+.filter-pop { width: min(340px, calc(100vw - 24px)); padding: 14px; border: 0; border-radius: var(--radius); background: var(--surface);
+  box-shadow: var(--lift), 0 0 0 1px var(--line); font-family: var(--font); color: var(--ink); overflow: visible; }
+.filter-pop:popover-open { display: grid; gap: var(--s-3); }
+.filter-pop .clear { justify-self: start; margin: 0; }
+@supports (position-area: block-end) {
+  .filter-pop { position-anchor: --filter; inset: auto; margin: 6px 0; position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block; transform-origin: top right; }
+}
+
+/* grows out of the button and fades; closes the same way where the browser can animate display */
+.filter-pop { opacity: 0; transition-property: opacity, transform, display, overlay; transition-duration: 160ms; transition-timing-function: cubic-bezier(.2, .8, .3, 1);
+  transition-behavior: allow-discrete; }
+.filter-pop:popover-open { opacity: 1;
+  @starting-style { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .filter-pop { transform: translateY(-4px) scale(.96); }
+  .filter-pop:popover-open { transform: none;
+    @starting-style { transform: translateY(-4px) scale(.96); } }
+}
+@media (prefers-reduced-motion: reduce) { .filter-pop { transition-duration: 80ms; } }

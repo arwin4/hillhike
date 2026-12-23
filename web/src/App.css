@@ -37,7 +37,7 @@
 /* wide screens: the panel slides away for the whole map; the bar's button (or P) brings it back */
 .side-toggle { pointer-events: auto; display: inline-grid; place-items: center; width: var(--target); height: var(--target); padding: 0; border: 0;
   border-radius: var(--pill); background: var(--surface); color: var(--ink); box-shadow: var(--shadow), 0 0 0 1px var(--line); cursor: pointer; }
-.side-toggle:hover { background: var(--subtle); }
+@media (hover: hover) and (pointer: fine) { .side-toggle:hover { background: var(--subtle); } }
 .panel.aside { translate: calc(-100% - 24px) 0; opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .panel { transition: none; } }
 @media (max-width: 759px), (pointer: coarse) and (orientation: portrait) {

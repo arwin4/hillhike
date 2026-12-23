@@ -423,3 +423,27 @@ Checks: site_check 69/80, 40 stories with 0 faults, generate run clean.
 
 1. The glass rules sat inside `@media (prefers-reduced-transparency: no-preference)`. Browsers that don't know that feature (Firefox, Samsung Internet and others) treat it as false, so the trial looked exactly like before. The rules now apply whenever backdrop-filter works; `reduce` switches back to solid.
 2. Made clearly see-through: 60% fill, 10 px blur with a little extra saturation and brightness.
+
+## 23 Dec 2026, round 12: Top pick for all, honest counts, native filter panel, touch hover
+
+1. Top pick is on for every visitor (Arwin, 16:35 UTC); `?toppick=0` still turns it off.
+2. Place search: an area's count is now the hikes in its bounds that pass the current filters, so
+   "Arnhem 13 loops" leads to "13 on this map". React Aria cached each option's text by object, so
+   options are rebuilt fresh on every change.
+3. Filter panel: a native `popover` anchored to its button with CSS anchor positioning
+   (`position-area`, flips above when there is no room), fading and scaling from the button with
+   `@starting-style` and `transition-behavior: allow-discrete`. No JavaScript positions it. Browsers
+   without anchor positioning get the browser's centred popover. React Aria stays for the controls
+   inside.
+4. Touch: hover looks only for a real mouse (`@media (hover: hover) and (pointer: fine)`); cards
+   highlight from `pointerType === 'mouse'` or keyboard focus only, so one card at most and nothing
+   left stuck after a scroll; a short pressed look on tap.
+5. Glass preview (`?glass=1`, still a preview): the layer menu and filter panel join the glass
+   family, fuller (84 %) so their text stays readable over satellite. Neither sits inside another
+   blurred element.
+6. site_check: the place-search check skips the top pick (it leads by quality, not distance); map
+   credit links are inline text and exempt from the target size. 70/80, 41 stories, 0 faults.
+
+Modern web guidance used: `viewport-aware-dropdowns` and `animate-to-from-top-layer` (filter
+panel), `natural-interactions` (hover only for fine pointers, pressed state on touch). No guide
+covers glass or backdrop-filter; checked with a search and the full list.

@@ -21,7 +21,7 @@ export async function placeNear(at: LngLat, signal?: AbortSignal): Promise<strin
 // what is typed is sent, after a pause, biased towards the map's centre.
 
 export type Place = { at: LngLat; label: string; area?: Area; /** no loops near it, but new ones can be made there */ make?: boolean };
-type Option = Place & { id: string; sub: string; yours?: number };
+type Option = Place & { id: string; sub: string; yours?: number; off?: { text: string; kind: 'has' | 'make' | 'none' | 'mine' } };
 
 const NEAR_KM = 30;
 const fold = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -86,7 +86,10 @@ export default function PlaceSearch({ areas, loops, mine = [], bias, canMake, on
   // (Arwin, 23 Dec: no "nearest 80 km"; it hid that loops can be made in many places)
   const offer = (o: Option): { text: string; kind: 'has' | 'make' | 'none' | 'mine' } => {
     if (o.yours) return { text: `Your ${o.yours === 1 ? 'hike' : `${o.yours} hikes`}`, kind: 'mine' };
-    const n = o.area ? o.area.loops : loops.reduce((c, l) => c + (distanceKm(o.at, l.start) <= NEAR_KM ? 1 : 0), 0);
+    // counted from the loops the list would show (filters applied), so picking a place shows that number
+    const b = o.area?.bounds;
+    const n = b ? loops.reduce((c, l) => c + (l.start[0] >= b[0][0] && l.start[0] <= b[1][0] && l.start[1] >= b[0][1] && l.start[1] <= b[1][1] ? 1 : 0), 0)
+      : loops.reduce((c, l) => c + (distanceKm(o.at, l.start) <= NEAR_KM ? 1 : 0), 0);
     if (n) return { text: `${n} loop${n === 1 ? '' : 's'}`, kind: 'has' };
     return canMake?.(o.at) ? { text: 'Generate hikes here', kind: 'make' } : { text: 'No loops yet', kind: 'none' };
   };
@@ -100,7 +103,9 @@ export default function PlaceSearch({ areas, loops, mine = [], bias, canMake, on
     // your hikes lead the list before anything is typed: one way back to them from anywhere
     const yours: Option[] = t ? [] : mine.slice(0, 3).map((m, i) => ({ id: `m${i}`, at: m.at, label: m.label, sub: '', yours: m.n }));
     const all = [...yours, ...local, ...rest], rank = (o: Option) => (offer(o).kind === 'none' ? 1 : 0);
-    return all.map((o, i) => [o, i] as const).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([o]) => o).slice(0, 8);
+    // a fresh object per render of the list: React Aria keeps an option's drawn content while the
+    // object stays the same, which left an old count showing after the filters changed
+    return all.map((o, i) => [o, i] as const).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([o]) => ({ ...o, off: offer(o) })).slice(0, 8);
   }, [q, ours, remote, loops, canMake, mine]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const input = useRef<HTMLInputElement>(null), picked = useRef(0);
@@ -137,9 +142,9 @@ export default function PlaceSearch({ areas, loops, mine = [], bias, canMake, on
         <Popover className="drop" triggerRef={pill} placement="bottom start" offset={0} isNonModal shouldFlip={false} style={{ width: wide || undefined }} UNSTABLE_portalContainer={host ?? undefined}>
           <ListBox<Option> aria-label="Places" className="drop-list" renderEmptyState={() => null}>
             {o => (
-              <ListBoxItem id={o.id} textValue={o.label} className={`react-aria-ListBoxItem ${offer(o).kind}`}>
+              <ListBoxItem id={o.id} textValue={o.label} className={`react-aria-ListBoxItem ${o.off!.kind}`}>
                 <span className="pl"><b>{o.label}</b>{o.sub && <small>{o.sub}</small>}</span>
-                <span className={`st ${offer(o).kind}`}>{offer(o).text}</span>
+                <span className={`st ${o.off!.kind}`}>{o.off!.text}</span>
               </ListBoxItem>
             )}
           </ListBox>

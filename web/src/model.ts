@@ -50,14 +50,16 @@ export const boxAround = (pts: LngLat[]): [LngLat, LngLat] => [
 // class's runner-up by at least the margin, and the one furthest ahead gets the label.
 /** A trial switched on by a link (?name=1, remembered in this browser; ?name=0 turns it off), so
  *  Arwin can compare it on a phone before visitors see it. */
-export function flag(name: string): boolean {
+export function flag(name: string, dflt = false): boolean {
   try {
     const q = new URLSearchParams(location.search).get(name);
     if (q !== null) localStorage.setItem(`tf-${name}`, q === '0' ? '0' : '1');
-    return localStorage.getItem(`tf-${name}`) === '1';
-  } catch { return false; }
+    const v = localStorage.getItem(`tf-${name}`);
+    return v === null ? dflt : v === '1';
+  } catch { return dflt; }
 }
-export const topPickOn = flag('toppick');
+// on for everyone since 23 Dec (Arwin); ?toppick=0 still turns it off in one browser
+export const topPickOn = flag('toppick', true);
 /** trial: a light glass look on what floats over the map, and no zoom buttons on wide screens */
 export const glassOn = flag('glass');
 const lenClass = (km: number) => (km < 12 ? 0 : km < 20 ? 1 : 2);

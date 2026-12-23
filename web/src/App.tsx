@@ -343,7 +343,7 @@ export default function App() {
                   onFocus={() => { if (isSheet()) setSheet('full'); }} onPick={p => { goTo({ at: p.at, label: p.label, mine: false }); if (isSheet()) setSheet('half'); }} />} />
             : <Finder data={data} list={list} mode={mode} here={here} locating={locating} filters={filters} bias={view ? [(view[0] + view[2]) / 2, (view[1] + view[3]) / 2] : null}
                 hovered={hovered} onLocate={locate} onPlace={pickPlace} onSearchFocus={() => { if (isSheet()) setSheet('full'); }} onFilters={setFilters} onClear={() => { stopMaking(); setHere(null); }}
-                onOpenMake={openMake} gen={gen} hasHikes={hasHikes} shared={shared} pick={pick} mine={minePlaces(mine)}
+                onOpenMake={openMake} gen={gen} hasHikes={hasHikes} shared={shared} pick={pick} counted={matching} mine={minePlaces(mine)}
                 canMake={coverReady ? at => covers(at[1], at[0]) : undefined}
                 onPick={select} onHover={setHovered} />}
         </div>
