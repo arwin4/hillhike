@@ -160,3 +160,16 @@ no JS errors, no axe violations.
 Arwin dropped the minimum loop length to 5 km. The length filter now has under 10, 10–15, 15–25 and
 over 25 km, and only lists lengths that some loop has, so today it shows 15–25 and over 25 and the
 short bands appear by themselves once short loops are published. Automated 70/80, no errors.
+
+## 23 Dec 2026, round 4d: units, and one step up on the finder
+
+Arwin: let people use other units with a small toggle, and keep reassessing whole screens so they
+don't become rows of buttons. Kilometres/metres or miles/feet now switch with a small km|mi pill
+beside the logo; the default follows the browser's region (US, LR, MM get miles) and a choice is
+remembered in localStorage. Every number goes through `web/src/units.ts` (cards, detail, profile,
+filters, dropdown). Looking at the whole finder: the big "Use my location" button and the search
+field were two rows, the filters two bordered pills, the units would have been a fourth row. Now
+"Near me" sits inside the search pill, the filters are quiet text with a caret right under it,
+and the unit switch lives on the map since it applies to every screen. The whole-screen look is a
+rule in BRIEF and a clutter line in the scorecard's Look. Automated 70/80, no JS errors, no axe
+violations, no small targets. Look 8 → 9: one control for where, two quiet ones for what.

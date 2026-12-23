@@ -3,10 +3,11 @@ import MapView from './MapView';
 import Profile from './Profile';
 import Preview from './Preview';
 import Logo from './Logo';
+import { fmtAway, fmtDist, fmtRate, fmtUp, roundDist, fmtAtLeast, setUnits, useUnits } from './units';
 import PlaceSearch, { type Place } from './PlaceSearch';
 import StartIcon from './StartIcon';
 import { ReportLoop, RequestArea } from './Feedback';
-import { distanceKm, isSheet, fmtAway, fmtKm, loadIndex, loadLoop, type Index, type Loop, type LoopDetail, type LngLat } from './data';
+import { distanceKm, isSheet, loadIndex, loadLoop, type Index, type Loop, type LoopDetail, type LngLat } from './data';
 
 type Locating = 'idle' | 'asking' | 'denied' | 'failed';
 // where the list measures from: the visitor's own position, or a place they searched for
@@ -22,13 +23,16 @@ const areaFromUrl = () => new URLSearchParams(location.search).get('area');
 const title = (l: Loop) => l.region;
 const FAR_KM = 80;
 const LEN: Record<Filters['len'], [number, number]> = { '': [0, 1e9], u10: [0, 10], '10-15': [10, 15], '15-25': [15, 25], o25: [25, 1e9] };
-const LEN_LABEL: [Exclude<Filters['len'], ''>, string][] = [['u10', 'Under 10 km'], ['10-15', '10–15 km'], ['15-25', '15–25 km'], ['o25', 'Over 25 km']];
+const lenLabel = (k: Exclude<Filters['len'], ''>) => { const [lo, hi] = LEN[k], u = fmtDist(1).split(' ')[1];
+  return lo === 0 ? `Under ${roundDist(hi)} ${u}` : hi > 1e8 ? `Over ${roundDist(lo)} ${u}` : `${roundDist(lo)}–${roundDist(hi)} ${u}`; };
+const LENS = ['u10', '10-15', '15-25', 'o25'] as const;
 
 const boxAround = (pts: LngLat[]): [LngLat, LngLat] => [
   [Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1]))],
   [Math.max(...pts.map(p => p[0])), Math.max(...pts.map(p => p[1]))]];
 
 export default function App() {
+  useUnits(); // a unit switch redraws every number
   const [data, setData] = useState<Index | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(loopFromUrl);
@@ -71,7 +75,7 @@ export default function App() {
     if (!selected) return;
     let live = true;
     loadLoop(selected.id).then(d => { if (live) setDetail(d); }, () => {});
-    document.title = `${title(selected)}, ${fmtKm(selected.km)} loop · Too Flat`;
+    document.title = `${title(selected)}, ${fmtDist(selected.km)} loop · Too Flat`;
     return () => { live = false; };
   }, [selected]);
   useEffect(() => { if (!selected) document.title = 'Too Flat · find a hilly hike near you'; }, [selected]);
@@ -133,6 +137,7 @@ export default function App() {
         <a className="brand" href="/" aria-label="Too Flat, start again" onClick={e => { e.preventDefault(); select(null); setHere(null); }}>
           <Logo />
         </a>
+        <UnitToggle />
       </header>
       {data && <MapView areas={data.areas} loops={data.loops} selected={selected} detail={detail} hovered={hovered}
         me={here?.at ?? null} focus={focus} sheet={sheet} onSelect={select} onHover={setHovered} onView={setView} />}
@@ -163,27 +168,27 @@ function Finder({ data, list, mode, here, locating, filters, bias, hovered, onLo
   return (
     <>
       <h1>Let’s find a hilly hike near you</h1>
-      <div className="cta">
-        <button type="button" className="btn primary" onClick={onLocate} disabled={locating === 'asking'}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
-          {locating === 'asking' ? 'Finding you…' : here?.mine ? 'Update my location' : 'Use my location'}
+      {/* one control for where: type a place, or tap Near me */}
+      {data && <PlaceSearch areas={data.areas} loops={data.loops} bias={bias} onPick={onPlace} onFocus={onSearchFocus}>
+        <button type="button" className="near" onClick={onLocate} disabled={locating === 'asking'}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
+          {locating === 'asking' ? 'Finding…' : 'Near me'}
         </button>
-        {data && <PlaceSearch areas={data.areas} loops={data.loops} bias={bias} onPick={onPlace} onFocus={onSearchFocus} />}
-      </div>
-      {locating === 'denied' && <p className="note" role="status">Location is blocked for this site. Search for a place instead, or allow location in your browser settings.</p>}
-      {locating === 'failed' && <p className="note" role="status">Your location could not be found. Search for a place instead.</p>}
+      </PlaceSearch>}
       <div className="filters">
         <label className="sr" htmlFor="f-len">Length</label>
         <select id="f-len" value={filters.len} onChange={e => onFilters({ ...filters, len: e.target.value as Filters['len'] })}>
-          <option value="">Any length</option>
+          <option value="">Length</option>
           {/* only the lengths some loop has, so no choice leads to an empty list */}
-          {LEN_LABEL.filter(([k]) => data?.loops.some(l => l.km >= LEN[k][0] && l.km < LEN[k][1])).map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+          {LENS.filter(k => data?.loops.some(l => l.km >= LEN[k][0] && l.km < LEN[k][1])).map(k => <option key={k} value={k}>{lenLabel(k)}</option>)}
         </select>
         <label className="sr" htmlFor="f-climb">Climbing</label>
         <select id="f-climb" value={filters.climb} onChange={e => onFilters({ ...filters, climb: e.target.value as Filters['climb'] })}>
-          <option value="">Any climbing</option><option value="30">30+ m per km</option><option value="40">40+ m per km</option>
+          <option value="">Climbing</option><option value="30">{fmtAtLeast(30)}</option><option value="40">{fmtAtLeast(40)}</option>
         </select>
       </div>
+      {locating === 'denied' && <p className="note" role="status">Location is blocked for this site. Search for a place instead, or allow location in your browser settings.</p>}
+      {locating === 'failed' && <p className="note" role="status">Your location could not be found. Search for a place instead.</p>}
       <h2 className="listhead">{head}{here && <button type="button" className="clear" onClick={onClear}>Clear</button>}</h2>
       {far && <RequestArea me={here?.mine ? here.at : null} far />}
       {list.length === 0 && <p className="note" role="status">No loops match these filters.</p>}
@@ -192,11 +197,11 @@ function Finder({ data, list, mode, here, locating, filters, bias, hovered, onLo
           <li key={l.id}>
             <button type="button" className={`card${hovered === l.id ? ' hot' : ''}`} onClick={() => onPick(l.id)}
               onMouseEnter={() => onHover(l.id)} onMouseLeave={() => onHover(null)} onFocus={() => onHover(l.id)} onBlur={() => onHover(null)}>
-              <span className="pvbox"><Preview loop={l} relief={l.relief ? data?.reliefs[l.relief] : undefined} /><span className="tag">↑ {l.gain} m</span></span>
+              <span className="pvbox"><Preview loop={l} relief={l.relief ? data?.reliefs[l.relief] : undefined} /><span className="tag">↑ {fmtUp(l.gain)}</span></span>
               <span className="body">
                 <span className="name">{title(l)}</span>
                 <span className="meta"><StartIcon kind={l.kind} />{d !== null ? fmtAway(d) : l.name}</span>
-                <span className="nums"><b>{fmtKm(l.km)}</b><b>{Math.round(l.gain_per_km)} m per km</b></span>
+                <span className="nums"><b>{fmtDist(l.km)}</b><b>{fmtRate(l.gain_per_km)}</b></span>
               </span>
             </button>
           </li>
@@ -205,6 +210,16 @@ function Finder({ data, list, mode, here, locating, filters, bias, hovered, onLo
       {!far && <RequestArea me={here?.mine ? here.at : null} far={false} />}
       <p className="fine">Elevation: Environment Agency LIDAR and OS Terrain 50 (© Crown copyright) for the search; Mapzen terrain tiles for the map. Paths © OpenStreetMap contributors. Place search: Photon, OpenStreetMap data.</p>
     </>
+  );
+}
+
+function UnitToggle() {
+  const u = useUnits();
+  return (
+    <span className="units" role="group" aria-label="Units">
+      <button type="button" aria-pressed={u === 'metric'} onClick={() => setUnits('metric')}>km</button>
+      <button type="button" aria-pressed={u === 'imperial'} onClick={() => setUnits('imperial')}>mi</button>
+    </span>
   );
 }
 
@@ -220,13 +235,13 @@ function Detail({ loop, detail, away, onBack }: { loop: Loop; detail: LoopDetail
   return (
     <article className="detail">
       <button type="button" className="back" onClick={onBack}>← All loops</button>
-      <span className="tag">↑ {loop.gain} m of climbing</span>
+      <span className="tag">↑ {fmtUp(loop.gain)} of climbing</span>
       <h1>{title(loop)}</h1>
       <p className="lede start"><StartIcon kind={loop.kind} />{loop.name}{away !== null ? ` · ${fmtAway(away)}` : ''}</p>
       <dl className="stats">
-        <div><dt>Length</dt><dd>{fmtKm(loop.km)}</dd></div>
-        <div><dt>Climbing</dt><dd>{loop.gain} m</dd></div>
-        <div><dt>Per km</dt><dd>{Math.round(loop.gain_per_km)} m</dd></div>
+        <div><dt>Length</dt><dd>{fmtDist(loop.km)}</dd></div>
+        <div><dt>Climbing</dt><dd>{fmtUp(loop.gain)}</dd></div>
+        <div><dt>Steepness</dt><dd>{fmtRate(loop.gain_per_km)}</dd></div>
       </dl>
       <div className="actions">
         {loop.gpx && <a className="btn primary wide" href={`/${loop.gpx}`} download>

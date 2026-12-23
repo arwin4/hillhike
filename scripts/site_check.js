@@ -121,7 +121,7 @@ function score(R) {
     await page.getByRole('button', { name: 'Clear' }).click();
     await page.waitForTimeout(800);
 
-    const cta = page.getByRole('button', { name: /use my location/i });
+    const cta = page.getByRole('button', { name: /near me|use my location/i });
     const cb = await cta.boundingBox();
     r.locate_on_screen = !!cb && cb.y + cb.height <= vh;
     await cta.click();
