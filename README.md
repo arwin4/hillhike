@@ -60,6 +60,10 @@ Network hosts the tool contacts: `download.geofabrik.de`, `service.pdok.nl`, `ww
 Overpass server asks automated tools to use extracts instead, so prefer `fetch`). The overview
 page itself works offline; Leaflet is bundled with it.
 
+In the cloud builds, `HILLHIKE_OSM_MIRROR=<owner/repo>` makes `fetch` try that repository's release
+`osm-<year>w<week>` first, and with `HILLHIKE_OSM_MIRROR_UPLOAD=1` (plus `GH_TOKEN`) it adds what it had
+to get from Geofabrik, so each extract is downloaded from Geofabrik once a week, not once per job.
+
 ## Configuration
 
 All settings are in `config.yaml`, with a comment on each. The groups:
