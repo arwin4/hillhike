@@ -67,7 +67,7 @@ python -m pytest tests                   # metric checks, under a second
    a viewer's save prompt. Don't reintroduce online tile layers as the default.
 7. **Elevation** for scoring comes from bare-earth national data: AHN (NL), NRW, EA / OS
    Terrain 50 (GB), IGN RGE ALTI (France), USGS 3DEP (US), NRCan HRDEM (Canada); see
-   `dem.PROVIDERS`. Global models like Copernicus 30 m or the Terrain Tiles measure treetops and
+   `dem.PROVIDERS` (USGS via the 1/3" COG tiles, `usgs13`; the 1 m image service times out). Global models like Copernicus 30 m or the Terrain Tiles measure treetops and
    are badly wrong in forests; the Terrain Tiles are only used to *find* hilly areas. An area
    whose elevation service fails mid-run is skipped (not cached), not filled flat.
 

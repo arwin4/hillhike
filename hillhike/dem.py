@@ -92,7 +92,7 @@ CREDITS = {
     "ea": "Environment Agency LIDAR (OGL)", "ea1m": "Environment Agency LIDAR (OGL)",
     "os50": "OS Terrain 50 © Crown copyright",
     "terrarium": "Mapzen Terrain Tiles (SRTM and others)",
-    "ign": "IGN RGE ALTI", "usgs18": "USGS 3DEP",
+    "ign": "IGN RGE ALTI", "usgs18": "USGS 3DEP", "usgs13": "USGS 3DEP",
     "hrdem": "NRCan HRDEM", "ga5m": "Geoscience Australia",
 }
 
@@ -108,6 +108,8 @@ def make_raster(name, cache_dir, res=5.0):
         r = Terrain50Raster(cache_dir)
     elif name == "terrarium":
         r = TerrariumRaster(cache_dir)
+    elif name == "usgs13":
+        r = USGSTileRaster(cache_dir)
     elif PROVIDERS[name].get("kind") in ("wms", "arcgis", "wcs11"):
         r = MapRaster(name, cache_dir, res=res)
     else:
@@ -428,6 +430,71 @@ class Terrain50Raster(WCSRaster):
             if not asc:
                 return nan
             return read_asc(iz.read(asc[0]).decode("ascii"), self.n)
+
+
+USGS13 = ("https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/"
+          "n{n:02d}w{w:03d}/USGS_13_n{n:02d}w{w:03d}.tif")
+
+
+class USGSTileRaster:
+    """USGS 3DEP 1/3 arc-second (about 10 m, bare earth) from the staged 1° cloud-optimised
+    GeoTIFFs on S3: the steady fallback when the 3DEP image service times out. Only the
+    window an area needs is read, through GDAL range requests (rasterio)."""
+
+    failed = False
+
+    def __init__(self, cache_dir):
+        self.name = "usgs13"
+        self.dir = Path(cache_dir) / "dem_usgs13"
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.patches = []           # (array, west, north, dlon, dlat)
+
+    def ensure_bbox(self, bbox, budget=None):
+        s, w, n, e = bbox
+        for la in range(math.floor(s), math.floor(n) + 1):
+            for lo in range(math.floor(w), math.floor(e) + 1):
+                # tiles are named by their north-west corner
+                url = USGS13.format(n=la + 1, w=-lo)
+                tb = (max(s, la), max(w, lo), min(n, la + 1), min(e, lo + 1))
+                key = "_".join(f"{v:.4f}" for v in tb)
+                path = self.dir / f"{la + 1}_{-lo}_{key}.npz"
+                if not path.exists():
+                    import rasterio
+                    from rasterio.windows import from_bounds
+                    for attempt in range(4):
+                        try:
+                            with rasterio.open(url) as ds:
+                                win = from_bounds(tb[1], tb[0], tb[3], tb[2], ds.transform)
+                                win = win.round_offsets().round_lengths()
+                                a = ds.read(1, window=win, masked=True).astype(np.float32).filled(np.nan)
+                                tr = ds.window_transform(win)
+                            break
+                        except Exception:
+                            if attempt == 3:
+                                raise RuntimeError(f"usgs13: cannot read {url}")
+                            time.sleep(10 * (attempt + 1))
+                    a[a < -500] = np.nan
+                    np.savez(path, a=a, t=np.array([tr.c, tr.f, tr.a, -tr.e]))
+                z = np.load(path)
+                west, north, dlon, dlat = z["t"].tolist()
+                self.patches.append((z["a"], west, north, dlon, dlat))
+
+    def sample(self, lat, lon):
+        lat = np.atleast_1d(np.asarray(lat, float))
+        lon = np.atleast_1d(np.asarray(lon, float))
+        out = np.full(lat.shape, np.nan)
+        for a, west, north, dlon, dlat in self.patches:
+            fx = (lon - west) / dlon - 0.5
+            fy = (north - lat) / dlat - 0.5
+            ok = (fx >= 0) & (fy >= 0) & (fx < a.shape[1] - 1) & (fy < a.shape[0] - 1) & np.isnan(out)
+            if not ok.any():
+                continue
+            x, y = fx[ok], fy[ok]
+            c0, r0 = x.astype(int), y.astype(int)
+            dx, dy = x - c0, y - r0
+            out[ok] = (a[r0, c0] * (1 - dx) * (1 - dy) + a[r0, c0 + 1] * dx * (1 - dy)
+                       + a[r0 + 1, c0] * (1 - dx) * dy + a[r0 + 1, c0 + 1] * dx * dy)
+        return out
 
 
 TERRARIUM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
