@@ -83,6 +83,22 @@ impl Params {
                 "max_km" => self.max_km = v,
                 "max_paved_frac" => self.max_paved_frac = v,
                 "per_km" => self.per_km = v,
+                "per_revisit_m" => self.per_revisit_m = v,
+                "per_repeat_climb" => self.per_repeat_climb = v,
+                "per_parallel_m" => self.per_parallel_m = v,
+                "per_scenic_km" => self.per_scenic_km = v,
+                "smooth_m" => self.smooth_m = v,
+                "gain_threshold_m" => self.gain_threshold_m = v,
+                "revisit_radius_m" => self.revisit_radius_m = v,
+                "revisit_gap_m" => self.revisit_gap_m = v,
+                "revisit_min_run_m" => self.revisit_min_run_m = v,
+                "climb_min_m" => self.climb_min_m = v,
+                "summit_radius_m" => self.summit_radius_m = v,
+                "parallel_radius_m" => self.parallel_radius_m = v,
+                "corridor_factor" => self.corridor_factor = v,
+                "corridor_exempt_m" => self.corridor_exempt_m = v,
+                "waypoint_radius_m" => self.waypoint_radius_m = v,
+                "grasp_paved_weight" => self.grasp_paved_weight = v,
                 "grasp_prob" => self.grasp_prob = v,
                 "climb_bonus" => self.climb_bonus = v,
                 "scenery_discount" => self.scenery_discount = v,
@@ -178,8 +194,13 @@ pub fn found_json(g: &Graph, start: u32, found: &[Found], with_track: bool) -> S
         if k > 0 {
             s.push(',');
         }
+        let nodes: Vec<String> = f.nodes.iter().map(u32::to_string).collect();
         s.push_str(&format!(
-            "{{\"start\":{start},\"score\":{:.1},\"km\":{:.3},\"gain\":{:.1},\"paved_frac\":{:.4},\"revisit_m\":{:.0},\"parallel_m\":{:.0},\"scenic_km\":{:.2},\"repeat_climbs\":{},\"climbs\":{}",
+            "{{\"start\":{start},\"nodes\":[{}],",
+            nodes.join(",")
+        ));
+        s.push_str(&format!(
+            "\"score\":{:.1},\"km\":{:.3},\"gain\":{:.1},\"paved_frac\":{:.4},\"revisit_m\":{:.0},\"parallel_m\":{:.0},\"scenic_km\":{:.2},\"repeat_climbs\":{},\"climbs\":{}",
             f.eval.score, m.km, m.gain, m.paved_frac, m.revisit_m, m.parallel_m, m.scenic_km, m.repeat_climbs, m.climbs
         ));
         if with_track {
