@@ -1,12 +1,13 @@
 //! Command-line search over a graph file, for comparing with the Python search.
 //!
-//!     hillhike-core GRAPH.hhg [seed=N] [name=value,...] [--json OUT.json]
+//!     hillhike-core GRAPH.hhg [seed=N] [name=value,...] [--json OUT.json] [--threads N]
 //!     hillhike-core --tiles DIR LAT LON [seed=N] [name=value,...] [--json OUT.json]
 //!
 //! The second form loads the network tiles around a point (hillhike/tiles.py) and searches
 //! from there, as the phone does.
 //! Runs every start point with seeds 1000, 1001, ... (as cli.py does; seed=N moves the base) and prints the best
-//! loop per start and the time taken.
+//! loop per start and the time taken. cli.py runs the first form for the city builds
+//! (search.engine: rust); --threads spreads the start points over cores.
 use hillhike_core::{found_json, Graph, Params, Searcher};
 use std::time::Instant;
 
@@ -39,8 +40,12 @@ fn main() {
     let mut p = Params::default();
     let mut json_out = None;
     let mut seed0 = 1000u64;
+    let mut threads = 1usize;
     while i < args.len() {
-        if args[i] == "--json" {
+        if args[i] == "--threads" {
+            threads = args.get(i + 1).and_then(|v| v.parse().ok()).expect("--threads N");
+            i += 2;
+        } else if args[i] == "--json" {
             json_out = args.get(i + 1).cloned();
             i += 2;
         } else if let Some(v) = args[i].strip_prefix("seed=") {
@@ -78,23 +83,41 @@ fn main() {
         }
         return;
     }
-    let mut all = Vec::new();
+    // Each start has its own seed, so the result doesn't depend on the thread count.
     let t1 = Instant::now();
-    for (k, &st) in g.starts.iter().enumerate() {
-        let ts = Instant::now();
-        let mut s = Searcher::new(&g, p.clone(), seed0 + k as u64);
-        let found = s.run_start(st, p.trials, p.iters);
-        let best = found.iter().map(|f| f.eval.score).fold(f64::NEG_INFINITY, f64::max);
-        let top = found.iter().max_by(|a, b| a.eval.score.total_cmp(&b.eval.score));
-        println!(
-            "start {k:2} node {st:6}: {} feasible (rejected: {} reuse, {} length, {} paved), best {} in {:.2}s",
-            found.len(), s.rejects[0], s.rejects[1], s.rejects[2],
-            top.map_or("-".into(), |f| format!("{best:.0} ({:.1} km, {:.0} m, {:.0}% paved)", f.eval.mt.km, f.eval.mt.gain, f.eval.mt.paved_frac * 100.0)),
-            ts.elapsed().as_secs_f64()
-        );
-        all.push(found_json(&g, st, &found, json_out.is_some()));
+    let n = g.starts.len();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let slots: Vec<std::sync::Mutex<Option<(String, String)>>> = (0..n).map(|_| std::sync::Mutex::new(None)).collect();
+    std::thread::scope(|sc| {
+        for _ in 0..threads.clamp(1, n.max(1)) {
+            sc.spawn(|| loop {
+                let k = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                if k >= n {
+                    break;
+                }
+                let st = g.starts[k];
+                let ts = Instant::now();
+                let mut s = Searcher::new(&g, p.clone(), seed0 + k as u64);
+                let found = s.run_start(st, p.trials, p.iters);
+                let best = found.iter().map(|f| f.eval.score).fold(f64::NEG_INFINITY, f64::max);
+                let top = found.iter().max_by(|a, b| a.eval.score.total_cmp(&b.eval.score));
+                let line = format!(
+                    "start {k:2} node {st:6}: {} feasible (rejected: {} reuse, {} length, {} paved), best {} in {:.2}s",
+                    found.len(), s.rejects[0], s.rejects[1], s.rejects[2],
+                    top.map_or("-".into(), |f| format!("{best:.0} ({:.1} km, {:.0} m, {:.0}% paved)", f.eval.mt.km, f.eval.mt.gain, f.eval.mt.paved_frac * 100.0)),
+                    ts.elapsed().as_secs_f64()
+                );
+                *slots[k].lock().unwrap() = Some((line, found_json(&g, st, &found, json_out.is_some())));
+            });
+        }
+    });
+    let mut all = Vec::new();
+    for slot in slots {
+        let (line, js) = slot.into_inner().unwrap().unwrap();
+        println!("{line}");
+        all.push(js);
     }
-    println!("search: {:.1}s on one core", t1.elapsed().as_secs_f64());
+    println!("search: {:.1}s on {threads} thread(s)", t1.elapsed().as_secs_f64());
     if let Some(path) = json_out {
         let body: Vec<&str> = all.iter().map(|s| s.trim_start_matches('[').trim_end_matches(']')).filter(|s| !s.is_empty()).collect();
         std::fs::write(path, format!("[{}]", body.join(","))).expect("cannot write json");

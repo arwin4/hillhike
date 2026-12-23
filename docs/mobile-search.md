@@ -97,5 +97,17 @@ check a country with `compare_dem.py` before relying on them there.
 1. Rebuild `core/` with `core/build-wasm.sh` after changing it (the `.wasm` is committed, the
    site host has no Rust).
 2. Laser elevation (the shared elevation store) for the Netherlands and Germany tiles.
-3. Move the city builds in CI to the Rust search, once it matches Python's loops there.
+3. Move the city builds in CI to the Rust search (`search.engine: rust`, done for the code; the
+   city profiles switch over in their own thread). Measured on 23 Dec, London, 5–30 km, three
+   areas (Box Hill, Leith Hill, St Martha), 10 starts each, three seed sets, 4 cores:
+
+   | | Search time (3 areas) | Feasible loops | Best score (mean) | Top-5 mean |
+   |---|---|---|---|---|
+   | Python, 10 trials per start | 167 s | 260 | 654 | 570 |
+   | Rust, 10 trials | 29 s | 265 | 628 | 547 |
+   | Rust, 20 trials | about 60 s | 532 | 689 | 607 |
+
+   Rust's own scores equal Python's re-measured ones to 0.1. At equal trials the two are within
+   seed noise (Rust lower on Box Hill, higher on St Martha); at 20 trials Rust matches Python
+   on Box Hill and beats it on Leith Hill and St Martha, still about 2.8× faster.
 4. "Add this loop for others": the phone sends a recipe, a nightly job reruns it.
