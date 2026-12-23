@@ -4,6 +4,7 @@ the Environment Agency's LIDAR composite for England) and OS Terrain 50 for Grea
 WCS tiles are requested on a fixed grid in the service's own CRS, downsampled
 server-side where the service supports it, and cached as .npy files.
 """
+import hashlib
 import io
 import zipfile
 import logging
@@ -94,6 +95,18 @@ CREDITS = {
     "terrarium": "Mapzen Terrain Tiles (AWS)", "terrarium:13": "Mapzen Terrain Tiles (AWS)",
     "ign": "IGN RGE ALTI", "usgs18": "USGS 3DEP", "usgs13": "USGS 3DEP",
     "hrdem": "NRCan HRDEM", "ga5m": "Geoscience Australia",
+    "gedtm30": "GEDTM30 (OpenGeoHub, CC BY 4.0)",
+    "glo30": "Copernicus DEM GLO-30 © DLR/Airbus",
+}
+
+# Worldwide 30 m models, read as Cloud-Optimized GeoTIFFs (windows only, by range requests).
+# GEDTM30 is bare earth (vegetation and buildings removed by a model); GLO-30 is a surface
+# model (treetops) and is here only as a baseline for comparisons.
+COGS = {
+    "gedtm30": ["https://s3.opengeohub.org/global/dtm/v1.2/"
+                "gedtm_rf_m_30m_s_20060101_20151231_go_epsg.4326.3855_v1.2.tif"],
+    "glo30": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_{ns}{lat:02d}_00_"
+             "{ew}{lon:03d}_00_DEM/Copernicus_DSM_COG_10_{ns}{lat:02d}_00_{ew}{lon:03d}_00_DEM.tif",
 }
 
 
@@ -106,6 +119,11 @@ def make_raster(name, cache_dir, res=5.0):
     """The raster for one provider name as used in config.yaml (`dem:` lists)."""
     if name == "os50":
         r = Terrain50Raster(cache_dir)
+    elif name == "store" or name.startswith("store:"):
+        from .elevstore import StoreRaster
+        r = StoreRaster(cache_dir, name.partition(":")[2] or None)
+    elif name in COGS:
+        r = COGRaster(name, cache_dir)
     elif name.startswith("terrarium"):
         # "terrarium" is zoom 15; "terrarium:13" picks another zoom (13 is as good in England)
         r = TerrariumRaster(cache_dir, zoom=int(name.split(":")[1]) if ":" in name else 15)
@@ -495,6 +513,68 @@ class USGSTileRaster:
             dx, dy = x - c0, y - r0
             out[ok] = (a[r0, c0] * (1 - dx) * (1 - dy) + a[r0, c0 + 1] * dx * (1 - dy)
                        + a[r0 + 1, c0] * (1 - dx) * dy + a[r0 + 1, c0 + 1] * dx * dy)
+class COGRaster:
+    """A window of a worldwide 30 m model per requested bbox, read with rasterio (GDAL's
+    range requests), cached as .npy with its geotransform. Degrees, EPSG:4326."""
+
+    failed = False
+
+    def __init__(self, name, cache_dir):
+        self.name = name
+        self.dir = Path(cache_dir) / f"dem_{name}_v2"
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.patches = []           # (array, west, north, dlon, dlat)
+
+    def _urls(self, bbox):
+        s, w, n, e = bbox
+        src = COGS[self.name]
+        if isinstance(src, list):
+            return src
+        out = []
+        for la in range(math.floor(s), math.floor(n) + 1):
+            for lo in range(math.floor(w), math.floor(e) + 1):
+                out.append(src.format(ns="N" if la >= 0 else "S", lat=abs(la),
+                                      ew="E" if lo >= 0 else "W", lon=abs(lo)))
+        return out
+
+    def ensure_bbox(self, bbox, budget=None):
+        s, w, n, e = bbox
+        for url in self._urls(bbox):
+            key = hashlib.sha1(f"{url} {s} {w} {n} {e}".encode()).hexdigest()[:16]
+            path = self.dir / f"{key}.npz"
+            if not path.exists():
+                import rasterio
+                from rasterio.windows import from_bounds
+                with rasterio.open(url) as ds:
+                    l, b, r, t = ds.bounds
+                    win = from_bounds(max(w, l), max(s, b), min(e, r), min(n, t), ds.transform)
+                    win = win.round_offsets().round_lengths()
+                    a = ds.read(1, window=win, masked=True).astype(np.float32)
+                    # GEDTM30 tags its float metres with scale 0.1, which would make them
+                    # decimetres; only integer data is really scaled.
+                    scale, offset = ds.scales[0] or 1.0, ds.offsets[0] or 0.0
+                    if not np.issubdtype(np.dtype(ds.dtypes[0]), np.integer):
+                        scale, offset = 1.0, 0.0
+                    a = (a * scale + offset).filled(np.nan)
+                    tr = ds.window_transform(win)
+                    print(f"  [{self.name}] window {a.shape}, scale {scale}, "
+                          f"dtype {ds.dtypes[0]}, median {np.nanmedian(a):.1f}")
+                np.savez(path, a=a, geo=np.array([tr.c, tr.f, tr.a, -tr.e]))
+            z = np.load(path)
+            self.patches.append((z["a"], *z["geo"]))
+
+    def sample(self, lat, lon):
+        lat, lon = np.atleast_1d(lat).astype(float), np.atleast_1d(lon).astype(float)
+        out = np.full(lat.shape, np.nan)
+        for a, w0, n0, dx, dy in self.patches:
+            fx, fy = (lon - w0) / dx - 0.5, (n0 - lat) / dy - 0.5
+            m = (fx >= 0) & (fy >= 0) & (fx < a.shape[1] - 1) & (fy < a.shape[0] - 1) & np.isnan(out)
+            if not m.any():
+                continue
+            c0, r0 = np.floor(fx[m]).astype(int), np.floor(fy[m]).astype(int)
+            ddx, ddy = fx[m] - c0, fy[m] - r0
+            out[m] = (a[r0, c0] * (1 - ddx) * (1 - ddy) + a[r0, c0 + 1] * ddx * (1 - ddy)
+                      + a[r0 + 1, c0] * (1 - ddx) * ddy + a[r0 + 1, c0 + 1] * ddx * ddy)
         return out
 
 

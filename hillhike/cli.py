@@ -226,6 +226,9 @@ def rust_params(cfg):
         "scenery_discount": s.get("scenery_discount", 0.0),
         "trials": s["trials_per_start"], "iters": s["improve_iters"],
     }
+    classes = cfg.get("selection", {}).get("length_classes")
+    if classes:                             # trial targets take turns over them, as in search.py
+        p["length_classes"] = ";".join(f"{lo}:{hi}" for lo, hi in classes)
     return ",".join(f"{k}={v}" for k, v in p.items())
 
 

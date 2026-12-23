@@ -72,6 +72,9 @@ All settings are in `config.yaml`, with a comment on each. The groups:
    which read about 1.2× the os50 relief, so raise `min_relief_m` to match); `sea_below_m` treats
    lower heights as sea. City profiles: `london.yaml`, `cologne.yaml`, `ruhr.yaml`,
    `birmingham.yaml`, `randstad.yaml`, `paris.yaml`, `newyork.yaml`, `toronto.yaml`; the "Build city loops" workflow runs them in the cloud.
+   found, and checks any hand-picked `reference` areas against them. The elevation source
+   `store` reads our own prepared heights (`elevation/regions.yaml`, docs/elevation-store.md)
+   instead of asking the national services during a build.
 2. **`constraints`**: hard rules (length range, paved share). Loops breaking them are never listed.
 3. **`score`**: how loops are ranked. Score = climbing − `per_km` × km − penalties for walking
    alongside an earlier part of the loop, for running 40–100 m beside one (`per_parallel_m`), and
@@ -157,7 +160,8 @@ at the cost of a full first run.
 | `hillhike/cli.py` | commands, per-area pipeline, caching, start-point choice, export |
 | `hillhike/pbf.py` | reads paths, car parks, stations and places from the `.osm.pbf` extracts |
 | `hillhike/osm.py` | Overpass fallback when no extracts are configured |
-| `hillhike/dem.py` | elevation: AHN, NRW, EA, IGN, USGS and NRCan services, OS Terrain 50 and the worldwide terrain tiles |
+| `hillhike/dem.py` | elevation: AHN, NRW, EA, IGN, USGS and NRCan services, OS Terrain 50, the worldwide terrain tiles, GEDTM30 and our store |
+| `hillhike/elevstore.py` | the elevation store: builds a region's PMTiles archive, reads it back (`store`) |
 | `hillhike/scan.py` | finds hilly areas from OS Terrain 50 or the terrain tiles and the railway stations, for `auto_hotspots` |
 | `hillhike/graph.py` | path network: surfaces, elevation profiles, spatial index |
 | `hillhike/search.py` | loop construction and improvement, including the GRASP detour move |

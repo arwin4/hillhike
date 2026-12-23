@@ -10,3 +10,4 @@ pillow
 osmium
 shapely
 rasterio
+pmtiles
