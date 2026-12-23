@@ -445,7 +445,15 @@ def fetch(cfg_path):
             print(f"  {dest} already there")
             continue
         print(f"  downloading {region} ...")
-        f = download(region, base / cfg["cache_dir"])
+        for attempt in range(5):   # Geofabrik drops connections now and then; downloads resume
+            try:
+                f = download(region, base / cfg["cache_dir"])
+                break
+            except requests.RequestException as e:
+                if attempt == 4:
+                    raise
+                print(f"  {e.__class__.__name__}, retrying in {30 * (attempt + 1)} s")
+                time.sleep(30 * (attempt + 1))
         target.parent.mkdir(parents=True, exist_ok=True)
         f.replace(target)
     print("done")
