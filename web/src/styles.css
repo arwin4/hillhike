@@ -230,3 +230,8 @@ h1 { margin: 0; font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.5rem); line-height: 1
 .choice input:focus-visible + span { outline: 3px solid var(--sun); outline-offset: 2px; }
 .choice:disabled span { opacity: .6; }
 .flow > .btn.primary { margin-top: 22px; }
+/* the exact start for new loops: a sun-coloured drop, its point on the spot */
+.pin { width: 34px; height: 42px; display: grid; place-items: start center; cursor: grab; }
+.pin i { width: 30px; height: 30px; margin-top: 1px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--sun);
+  border: 3px solid var(--ink); box-shadow: var(--lift); }
+.pin:active { cursor: grabbing; }
