@@ -1,0 +1,62 @@
+# Fills one region of the elevation store (hillhike/elevstore.py) from the national
+# services, checks it against the laser data (scripts/check_elevation.py), and uploads the
+# archive to the GitHub release "elevation-v1". Manual (Actions > Build elevation store), or
+# a push that changes the store code or the region list (builds gelderland, the test region).
+name: Build elevation store
+
+on:
+  push:
+    branches: [claude/project-thread-uls6oz]
+    paths: [hillhike/elevstore.py, elevation/regions.yaml, .github/workflows/elevation-store.yml]
+  workflow_dispatch:
+    inputs:
+      region:
+        description: region name in elevation/regions.yaml
+        default: gelderland
+      publish:
+        description: upload the archive to the release
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+env:
+  REGION: ${{ inputs.region || 'gelderland' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Restore the raw elevation cache
+        uses: actions/cache@v4
+        with:
+          path: cache_elev
+          key: elev-${{ env.REGION }}-${{ hashFiles('elevation/regions.yaml') }}
+          restore-keys: elev-${{ env.REGION }}-
+      - run: python -m pip install -r requirements.txt rasterio pytest
+      - run: python -m pytest -q tests
+      - name: Build the region
+        run: |
+          mkdir -p cache_elev/elevation
+          python -m hillhike.elevstore build ${{ env.REGION }} \
+            --out cache_elev/elevation/elevation-${{ env.REGION }}.pmtiles --cache cache_elev
+      - name: Check against the laser data
+        run: python scripts/check_elevation.py ${{ env.REGION }} --cache cache_elev
+      - name: Upload to the release
+        if: inputs.publish != false
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          f=cache_elev/elevation/elevation-${{ env.REGION }}.pmtiles
+          gh release view elevation-v1 >/dev/null 2>&1 || \
+            gh release create elevation-v1 --title "Elevation store v1" \
+              --notes "Bare-earth heights per region, see docs/elevation-store.md" --prerelease
+          gh release upload elevation-v1 "$f" --clobber
+          # tiles are re-read from the release next time, not from this cache
+          rm "$f"
