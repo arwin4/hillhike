@@ -55,7 +55,6 @@ a { color: inherit; }
   .scroll { padding: 0 18px calc(20px + env(safe-area-inset-bottom)); }
 }
 
-.eyebrow { margin: 0 0 8px; font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--sunink); }
 h1 { margin: 0; font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.5rem); line-height: 1.02; font-weight: 800; letter-spacing: -.035em; font-variation-settings: "opsz" 96; text-wrap: balance; }
 .lede { margin: 10px 0 0; color: var(--ink2); font-size: 16px; line-height: 1.45; text-wrap: pretty; }
 .cta { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 6px; }
