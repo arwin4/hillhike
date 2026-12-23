@@ -1,0 +1,29 @@
+/* Trial (?glass=1, Arwin 23 Dec): a light glass look on what floats over the map, so it competes
+   less with it. Plain CSS: a half-clear fill, a blur of the map behind and a thin light edge. Only
+   the small floating things; the panel and sheet stay solid (lots of text, and a big blur over a
+   moving map makes older phones stutter). Solid where the browser can't blur or the visitor asks
+   for less transparency. */
+:root {
+  --glass-fill: rgb(255 255 255 / .72); /* .58 went murky over dark satellite imagery */
+  --glass-blur: blur(14px) saturate(1.5);
+  --glass-edge: inset 0 0 0 1px rgb(255 255 255 / .75), 0 0 0 1px rgb(30 43 34 / .12), 0 2px 10px rgb(30 43 34 / .12);
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  @media (prefers-reduced-transparency: no-preference) {
+    .glass .brand, .glass .units, .glass .side-toggle, .glass .layers-btn, .glass .maplibregl-ctrl-group,
+    .glass .app .maplibregl-ctrl-attrib.maplibregl-compact, .glass .pvbox .facts {
+      background: var(--glass-fill) !important; -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+      box-shadow: var(--glass-edge) !important;
+    }
+    .glass .maplibregl-ctrl-group button { background-color: transparent !important; }
+    /* the credits are text over the map: a little more solid so they stay readable on satellite */
+    .glass .app .maplibregl-ctrl-attrib.maplibregl-compact { background: rgb(255 255 255 / .7) !important; box-shadow: none !important; }
+    .glass .units button { color: var(--ink2); } /* --mute is too faint on glass */
+    .glass .units button[aria-pressed=true] { background: var(--ink); color: var(--surface); }
+  }
+}
+/* the compass alone in the corner: the layer switch moves up under it */
+.glass .layers { top: 64px; }
+@media (max-width: 759px), (pointer: coarse) and (orientation: portrait) {
+  .glass .layers { top: max(10px, env(safe-area-inset-top)); }
+}

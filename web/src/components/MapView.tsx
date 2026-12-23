@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Map as MlMap, Marker, NavigationControl, setWorkerUrl, type ExpressionSpecification, type StyleSpecification, type GeoJSONSource, type Point } from 'maplibre-gl';
 // the map's worker is bundled as its own file; MapLibre would otherwise look for it beside the bundle
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import { glassOn } from '../model';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './MapView.css';
 import type { Sheet } from '../model';
@@ -137,7 +138,8 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
     });
     mapRef.current = map;
     (window as unknown as { __tfMap?: MlMap }).__tfMap = map; // read by scripts/site_check.js
-    map.addControl(new NavigationControl({ visualizePitch: true }), 'top-right');
+    // with the glass trial, only the compass: scroll, double-click and pinch already zoom
+    map.addControl(new NavigationControl({ visualizePitch: true, showZoom: !glassOn }), 'top-right');
     map.on('load', () => {
       map.addSource('loops', { type: 'geojson', data: empty, promoteId: 'id' });
       map.addSource('starts', { type: 'geojson', data: empty, promoteId: 'id' });
