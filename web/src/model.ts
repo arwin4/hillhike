@@ -21,6 +21,8 @@ export const areaFromUrl = () => new URLSearchParams(location.search).get('area'
 // the byline names the hill area; the start's own name (often a car park) says little
 export const title = (l: Loop) => l.region;
 export const FAR_KM = 80;
+/** a "nearest" list stops here: a hike on another continent is no answer (Arwin, 23 Dec: Woerden got New York) */
+export const REACH_KM = 150;
 export const LEN: Record<Filters['len'], [number, number]> = { '': [0, 1e9], u10: [0, 10], '10-15': [10, 15], '15-25': [15, 25], o25: [25, 1e9] };
 export const LENS = ['u10', '10-15', '15-25', 'o25'] as const;
 // the same bands, short enough for one segmented row (the unit goes in the row's label)

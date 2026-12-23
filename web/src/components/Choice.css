@@ -12,15 +12,13 @@
 .chips .react-aria-Radio[data-focus-visible] { outline: 3px solid var(--sun); outline-offset: 1px; }
 .chips[data-disabled] .chips-row { opacity: .6; }
 .chips .react-aria-Radio[data-disabled] { cursor: default; }
-/* the four steepness grades: a row of toggles, any mix; shorter text so "Very steep" fits */
-.grades .react-aria-Radio { padding: 0 6px; font-size: var(--t-small); }
-.grades .react-aria-Radio { border: 0; background: none; font-family: inherit; color: inherit; padding: 0 4px; }
+.grades .react-aria-Radio { border: 0; background: none; font-family: inherit; color: inherit; font-size: var(--t-small); }
 .grades .react-aria-Radio[data-selected] { background: var(--ink); color: var(--surface); }
 .grades .react-aria-Radio[data-hovered]:not([data-selected]) { background: var(--subtle); }
-/* on a narrow phone "Very steep" may take two short lines rather than be cut */
-.grades .react-aria-Radio { padding: 0 2px; white-space: normal; text-align: center; line-height: 1.05; overflow: visible; }
-
 /* steepness: five segments, so the bars sit above the word to fit a phone's width */
-.grades .react-aria-Radio { align-items: flex-start; padding: 8px 4px 6px; line-height: 1.15; text-align: center; }
-.grades .react-aria-Radio:first-child { align-items: center; } /* Any: no bars, centred */
-.grades .react-aria-Radio .grade { flex-direction: column; gap: 4px; white-space: normal; }
+/* each segment as wide as its word, the spare room shared out, every label on one line (Arwin:
+   "give the labels more space so it looks neat") */
+.grades .chips-row { grid-auto-columns: minmax(max-content, 1fr); gap: 2px; }
+.grades .react-aria-Radio { align-items: center; padding: 6px 4px; line-height: 1.15; text-align: center; white-space: nowrap; overflow: visible; }
+.grades .react-aria-Radio .grade { flex-direction: column; gap: 4px; }
+.grades .react-aria-Radio:first-child { padding-inline: 12px; } /* Any: a pill, not a circle */

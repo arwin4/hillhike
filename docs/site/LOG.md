@@ -467,3 +467,12 @@ covers glass or backdrop-filter; checked with a search and the full list.
 
 Modern web guidance: `state-aware-sticky-headers` (scroll-padding-top so focus never hides under
 the sticky strip). No guide for a multi-select "Any" segment; checked `forms` and `menu`.
+
+## 23 Dec 2026, round 13b: nearest list, roomier steepness choice
+
+1. "Nearest to …" lists stop at 150 km (Woerden showed a New York top pick at 5842 km). The top
+   pick there only comes from the closest hikes (within 1.5x the nearest, at least 25 km, at most
+   80 km). When a filter leaves nothing nearby: "No hikes nearby with these filters" and a Reset.
+2. Steepness choice: the filter panel is 400 px wide, segments size to their word and every
+   label stays on one line (fits 360 px phones in the generate step too); Any is a pill.
+3. site_check 70/80, 41 stories, 0 faults.
