@@ -93,18 +93,28 @@ PAGES = {
     "paris": "Hilly loops near Paris",
     "newyork": "Hilly loops near New York",
     "toronto": "Hilly loops near Toronto",
+    "washington": "Hilly loops near Washington, DC",
+    "boston": "Hilly loops near Boston",
+    "philadelphia": "Hilly loops near Philadelphia",
+    "brussels": "Hilly loops near Brussels",
+    "montreal": "Hilly loops near Montreal",
 }
 # the relief credit names the elevation data each city actually uses
 RELIEF = {
-    "london": "Environment Agency LIDAR, OS Terrain 50 © Crown copyright",
+    "london": "Environment Agency LIDAR (via Mapterhorn), OS Terrain 50 © Crown copyright",
     "arnhem": "AHN, Geobasis NRW",
     "cologne": "Geobasis NRW",
     "ruhr": "Geobasis NRW",
-    "birmingham": "OS Terrain 50 © Crown copyright",
+    "birmingham": "Environment Agency LIDAR (via Mapterhorn), OS Terrain 50 © Crown copyright",
     "randstad": "AHN",
     "paris": "IGN RGE ALTI",
     "newyork": "USGS 3DEP",
     "toronto": "NRCan HRDEM",
+    "washington": "USGS 3DEP via Mapterhorn",
+    "boston": "USGS 3DEP via Mapterhorn",
+    "philadelphia": "USGS 3DEP via Mapterhorn",
+    "brussels": "Digitaal Vlaanderen, SPW (Wallonia) via Mapterhorn",
+    "montreal": "NRCan HRDEM via Mapterhorn",
 }
 
 stats = {}
