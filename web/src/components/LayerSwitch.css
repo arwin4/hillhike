@@ -1,19 +1,16 @@
 /* top right, under the zoom buttons on wide screens; alone in that corner on phones */
 .layers { position: absolute; z-index: 2; top: 150px; right: 10px; display: grid; justify-items: end; gap: var(--s-2); }
 .layers-btn { display: grid; place-items: center; width: var(--target); height: var(--target); padding: 0; border: 0; border-radius: var(--radius);
-  background: var(--surface); color: var(--ink); box-shadow: var(--shadow), 0 0 0 1px var(--line); cursor: pointer; anchor-name: --layers; }
-.layers-btn:hover { background: var(--subtle); }
-.layers-menu { inset: auto; position-anchor: --layers; top: anchor(bottom); right: anchor(right); margin: 6px 0 0;
-  padding: 6px; border: 0; border-radius: var(--radius); background: var(--surface); box-shadow: var(--lift), 0 0 0 1px var(--line); }
-/* without anchor positioning the menu still opens near the button */
-@supports not (anchor-name: --a) { .layers-menu { position: fixed; top: 200px; right: 10px; } }
-.layers-menu label { position: relative; display: block; }
-.layers-menu input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
-.layers-menu span { display: flex; align-items: center; min-height: var(--target); min-width: 140px; padding: 0 12px; border-radius: var(--radius-s);
-  font-size: var(--t-ui); font-weight: 650; }
-.layers-menu label:hover span { background: var(--subtle); }
-.layers-menu input:checked + span { background: var(--ink); color: var(--surface); }
-.layers-menu input:focus-visible + span { outline: 3px solid var(--sun); outline-offset: -3px; }
+  background: var(--surface); color: var(--ink); box-shadow: var(--shadow), 0 0 0 1px var(--line); cursor: pointer; }
+.layers-btn[data-hovered], .layers-btn[data-pressed] { background: var(--subtle); }
+.layers-btn[data-focus-visible] { outline: 3px solid var(--sun); outline-offset: 2px; }
+.layers-menu { padding: 6px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--lift), 0 0 0 1px var(--line); font-family: var(--font); color: var(--ink); }
+.layers-menu .react-aria-Menu { outline: none; }
+.layers-menu .react-aria-MenuItem { display: flex; align-items: center; min-height: var(--target); min-width: 140px; padding: 0 12px; border-radius: var(--radius-s);
+  font-size: var(--t-ui); font-weight: 650; cursor: pointer; outline: none; }
+.layers-menu .react-aria-MenuItem[data-focused] { background: var(--subtle); }
+.layers-menu .react-aria-MenuItem[data-selected] { background: var(--ink); color: var(--surface); }
+.layers-menu .react-aria-MenuItem[data-focus-visible] { outline: 3px solid var(--sun); outline-offset: -3px; }
 .legend { display: flex; gap: 10px; padding: 4px 10px; border-radius: var(--pill); background: rgb(255 255 255 / .85);
   font-size: var(--t-fine); font-weight: 650; font-variant-numeric: tabular-nums; color: var(--ink2); }
 .legend span { display: inline-flex; align-items: center; gap: 4px; }

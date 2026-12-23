@@ -1,11 +1,9 @@
-/* pill-shaped radio buttons (Choice.tsx) */
-.chips { border: 0; margin: 16px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
-.chips legend { width: 100%; margin-bottom: 8px; padding: 0; font-size: var(--t-label); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }
-.chips label { position: relative; }
-.chips input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
-.chips span { display: inline-flex; align-items: center; min-height: var(--target); padding: 0 16px; border: var(--border) solid var(--line); border-radius: var(--pill);
-  background: var(--surface); font-weight: 650; font-size: var(--t-ui); }
-.chips input:checked + span { border-color: var(--ink); background: var(--ink); color: var(--surface); }
-.chips input:focus-visible + span { outline: 3px solid var(--sun); outline-offset: 2px; }
-.chips:disabled span { opacity: .6; }
-.chips label:hover input:not(:checked) + span { border-color: var(--ink); }
+/* pill-shaped radio buttons (Choice.tsx, React Aria RadioGroup) */
+.chips { margin: 16px 0 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.chips-label { width: 100%; margin-bottom: 0; font-size: var(--t-label); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }
+.chips .react-aria-Radio { display: inline-flex; align-items: center; min-height: var(--target); padding: 0 16px; border: var(--border) solid var(--line); border-radius: var(--pill);
+  background: var(--surface); font-weight: 650; font-size: var(--t-ui); cursor: pointer; }
+.chips .react-aria-Radio[data-hovered]:not([data-selected]) { border-color: var(--ink); }
+.chips .react-aria-Radio[data-selected] { border-color: var(--ink); background: var(--ink); color: var(--surface); }
+.chips .react-aria-Radio[data-focus-visible] { outline: 3px solid var(--sun); outline-offset: 2px; }
+.chips .react-aria-Radio[data-disabled] { opacity: .6; cursor: default; }

@@ -1,5 +1,6 @@
 import './PlaceSearch.css';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ComboBox, Input, Label, ListBox, ListBoxItem, Popover } from 'react-aria-components';
 import { fmtAway, useUnits } from '../units';
 import { distanceKm, type Area, type Loop, type LngLat } from '../data';
 
@@ -15,7 +16,8 @@ export async function placeNear(at: LngLat, signal?: AbortSignal): Promise<strin
 
 // A place search with a dropdown: it opens on tap with the places that have loops, and suggests
 // any town or city as you type, each with how many loops are near it (or how far the nearest is).
-// Suggestions come from Photon (OpenStreetMap data, built for search-as-you-type, no key); only
+// React Aria's ComboBox handles the keyboard, focus and screen-reader side; the list hangs from
+// the search pill as one shape. Suggestions come from Photon (OpenStreetMap data, built for search-as-you-type, no key); only
 // what is typed is sent, after a pause, biased towards the map's centre.
 
 export type Place = { at: LngLat; label: string; area?: Area };
@@ -44,13 +46,23 @@ export default function PlaceSearch({ areas, loops, bias, onPick, onFocus, child
   areas: Area[]; loops: Loop[]; bias: LngLat | null; onPick: (p: Place) => void; onFocus?: () => void; children?: React.ReactNode;
 }) {
   useUnits();
-  const id = useId();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(0);
   const [remote, setRemote] = useState<Option[]>([]);
   const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
-  const box = useRef<HTMLDivElement>(null);
+  const pill = useRef<HTMLDivElement>(null);
+  // the list is as wide as the whole pill (React Aria would size it to the text field alone)
+  const [wide, setWide] = useState(0);
+  // the list lives inside the search, not at the end of the page: on phones the sheet slides up
+  // when the field gets focus, and the list has to move with it
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const el = pill.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setWide(el.offsetWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // our places, nearest to the map first, so the list is useful once there are many
   const ours: Option[] = useMemo(() => {
@@ -77,7 +89,6 @@ export default function PlaceSearch({ areas, loops, bias, onPick, onFocus, child
     const rest = remote.filter(r => !local.some(o => fold(o.label) === fold(r.label) && distanceKm(o.at, r.at) < 30));
     return [...local, ...rest].slice(0, 8);
   }, [q, ours, remote]);
-  useEffect(() => setActive(0), [options]);
 
   // how many loops start near each suggestion, or how far away the nearest one is
   const status = (o: Option) => {
@@ -88,43 +99,44 @@ export default function PlaceSearch({ areas, loops, bias, onPick, onFocus, child
   };
 
   const pick = (o: Option) => {
-    setQ(o.label); setOpen(false);
+    setQ(o.label);
+    (document.activeElement as HTMLElement | null)?.blur?.(); // closes the list
     onPick({ at: o.at, label: o.label, area: o.area });
   };
-  const key = (e: React.KeyboardEvent) => {
-    if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setActive(a => Math.min(options.length - 1, a + 1)); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(a => Math.max(0, a - 1)); }
-    else if (e.key === 'Escape') setOpen(false);
-    else if (e.key === 'Enter') { e.preventDefault(); if (options[active]) pick(options[active]); }
-  };
+
+  const typed = fold(q).length >= 2;
+  const message = state === 'failed' ? 'Place search isn’t working right now.'
+    : !options.length && state === 'busy' ? 'Searching…'
+    : !options.length && typed ? `No place called “${q.trim()}”.` : null;
+  const shown = open && (options.length > 0 || !!message);
+
 
   return (
-    <search className={`find-wrap${open && (options.length > 0 || state !== 'idle' || fold(q).length >= 2) ? ' open' : ''}`} ref={box}
-      onBlur={e => { if (!box.current?.contains(e.relatedTarget as Node)) setOpen(false); }}>
-      <div className="find">
-        <svg className="glass" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
-        <label className="sr" htmlFor={`${id}-q`}>Town or city</label>
-        <input id={`${id}-q`} type="search" placeholder="Town or city" value={q} role="combobox"
-          aria-expanded={open && options.length > 0} aria-controls={`${id}-list`} aria-autocomplete="list"
-          aria-activedescendant={open && options[active] ? `${id}-${options[active].id}` : undefined}
-          onChange={e => { setQ(e.target.value); setOpen(true); }} onFocus={() => { setOpen(true); onFocus?.(); }} onClick={() => setOpen(true)} onKeyDown={key}
-          autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="search" />
-        {children}
-      </div>
-      {open && (options.length > 0 || state !== 'idle' || fold(q).length >= 2) && (
-        <ul className="drop" id={`${id}-list`} role="listbox" aria-label="Places">
-          {options.map((o, i) => (
-            <li key={o.id} id={`${id}-${o.id}`} role="option" aria-selected={i === active} tabIndex={-1}
-              onMouseDown={e => e.preventDefault()} onClick={() => pick(o)} onMouseEnter={() => setActive(i)}>
-              <span className="pl"><b>{o.label}</b>{o.sub && <small>{o.sub}</small>}</span>
-              <span className={`st${o.area || !status(o).startsWith('nearest') ? ' has' : ''}`}>{status(o)}</span>
-            </li>
-          ))}
-          {state === 'busy' && options.length === 0 && <li className="msg" aria-live="polite">Searching…</li>}
-          {state === 'failed' && <li className="msg">Place search isn’t working right now.</li>}
-          {state === 'idle' && options.length === 0 && fold(q).length >= 2 && <li className="msg">No place called “{q.trim()}”.</li>}
-        </ul>
-      )}
+    <search className={`find-wrap${shown ? ' open' : ''}`} ref={setHost}>
+      <ComboBox aria-label="Town or city" items={options} inputValue={q} menuTrigger="focus" allowsCustomValue allowsEmptyCollection
+        selectedKey={null} onOpenChange={setOpen} onInputChange={setQ}
+        onSelectionChange={k => { const o = options.find(x => x.id === k); if (o) pick(o); }}>
+        <Label className="sr">Town or city</Label>
+        <div className="find" ref={pill}>
+          <svg className="glass" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+          <Input type="search" placeholder="Town or city" onFocus={() => onFocus?.()}
+            // Enter with nothing highlighted takes the top suggestion, as a search box would
+            onKeyDownCapture={e => { if (e.key === 'Enter' && !e.currentTarget.getAttribute('aria-activedescendant') && options[0]) { e.preventDefault(); e.stopPropagation(); pick(options[0]); } }}
+            autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="search" />
+          {children}
+        </div>
+        <Popover className="drop" triggerRef={pill} placement="bottom start" offset={0} isNonModal shouldFlip={false} style={{ width: wide || undefined }} UNSTABLE_portalContainer={host ?? undefined}>
+          <ListBox<Option> aria-label="Places" className="drop-list" renderEmptyState={() => null}>
+            {o => (
+              <ListBoxItem id={o.id} textValue={o.label}>
+                <span className="pl"><b>{o.label}</b>{o.sub && <small>{o.sub}</small>}</span>
+                <span className={`st${o.area || !status(o).startsWith('nearest') ? ' has' : ''}`}>{status(o)}</span>
+              </ListBoxItem>
+            )}
+          </ListBox>
+          {message && <p className="msg" role="status">{message}</p>}
+        </Popover>
+      </ComboBox>
     </search>
   );
 }
