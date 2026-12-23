@@ -6,13 +6,13 @@ the same way everywhere, so a well-mapped area does not win just for being well 
 
   nature    ESA WorldCover 10 m land cover within 25 m of the loop (woods, heath, water
             score high; farmland lower; built-up nothing).
-  views     line of sight over the Copernicus 30 m surface model (trees and buildings
-            block it) from the walker's eye, 1.7 m above the loop's bare-earth height:
-            the share of directions in which the walker can see at least VIEW_FAR_M.
+  views     the share of the loop where the land falls away at least VIEW_DROP_M within
+            0.8-3 km (Copernicus 30 m surface model against the loop's bare-earth height).
   quiet     the share of the loop not beside built-up land (WorldCover), which also
             catches main roads and villages.
   surface   the loop's own paved share.
   once      little walking alongside or beside an earlier part of the loop.
+  winding   few long straight stretches (dull), forgiven by half where there is a view.
   extras    OpenStreetMap viewpoints, peaks, observation towers, ruins and castles on the
             way: a small capped bonus that never costs a loop points when missing.
 
@@ -30,11 +30,9 @@ R = 6371000.0
 STEP_M = 25.0          # loop sampled every 25 m for land cover
 VIEW_STEP_M = 100.0    # ...and every 100 m for views
 VIEW_RAYS = 36
-VIEW_MAX_M = 4000.0
-VIEW_FAR_M = 1500.0    # a direction "has a view" when the ground this far out is visible
-EYE_M = 1.7
-OVERLOOK_M = 15.0      # a view "from above": the far ground seen lies this much lower
-NEAR_SKIP_M = 30.0     # the walker's own DSM cell (often canopy over the path) is skipped
+VIEW_DROP_M = 50.0     # a point "has a view" where the land falls away by this much
+STRAIGHT_TOL_M = 15.0  # a "straight" stretch never strays further than this from its chord
+STRAIGHT_MIN_M = 500.0 # ...and is at least this long
 
 # WorldCover classes: 10 tree, 20 shrub, 30 grass, 40 crop, 50 built-up, 60 bare,
 # 70 snow, 80 water, 90 wetland, 95 mangrove, 100 moss/lichen.
@@ -43,7 +41,8 @@ NATURE = {10: 1.0, 20: 1.0, 30: 0.6, 40: 0.3, 50: 0.0, 60: 0.8, 70: 0.8, 80: 1.0
 OPEN_NATURE = (20, 60, 90, 100)   # heath, sand, wetland, moss: what breaks up woods
 
 # Weights of the parts in a 0-100 score.
-WEIGHTS = {"nature": 30, "views": 25, "quiet": 15, "surface": 10, "once": 15, "extras": 5}
+WEIGHTS = {"nature": 25, "views": 25, "quiet": 15, "surface": 10, "once": 10, "winding": 10,
+           "extras": 5}
 EXTRAS_CAP = 2
 # a kind counts once (ten unnamed viewpoints are still "a viewpoint"); minor finds a third each
 EXTRA_WEIGHT = {"viewpoint": 1.0, "lookout tower": 1.0, "ruins": 1.0, "castle": 1.0,
@@ -136,33 +135,53 @@ def land_cover(lat, lon, wc, geo, radius_m=25.0):
     return np.stack(classes, axis=1)   # points x 25
 
 
-def view_share(lat, lon, ele, dsm, geo):
-    """Per point: share of VIEW_RAYS directions in which ground VIEW_FAR_M out is visible."""
-    lat0 = float(np.mean(lat))
+def view_drop(lat, lon, ele, dsm, geo):
+    """Per point: how far the land falls away, in metres: the walker's height minus the
+    median surface height 0.8-3 km out, in the direction where that is lowest.
+
+    A line-of-sight count over the 30 m surface model was tried first and failed: it found
+    long views mostly over flat open fields, scored mapped viewpoints *below* random points,
+    and did not track ScenicOrNot ratings around London. Land falling away does all three
+    (docs/quality-trial.md)."""
     mlat = R * math.pi / 180
-    mlon = mlat * math.cos(math.radians(lat0))
-    step = 30.0
-    d = np.arange(NEAR_SKIP_M, VIEW_MAX_M + 1, step)
+    mlon = mlat * math.cos(math.radians(float(np.mean(lat))))
+    d = np.arange(800, 3001, 200)
     ang = np.linspace(0, 2 * math.pi, VIEW_RAYS, endpoint=False)
-    far_i = np.searchsorted(d, VIEW_FAR_M)
     out = np.zeros(len(lat))
-    below = np.zeros(len(lat))
     for i in range(len(lat)):
-        h0 = ele[i] + EYE_M
         la = lat[i] + np.outer(np.cos(ang), d) / mlat
         lo = lon[i] + np.outer(np.sin(ang), d) / mlon
         z = _lookup(dsm, geo, la, lo).astype(float)
-        z -= 0.87 * d ** 2 / (2 * R)               # earth curvature with refraction
-        slope = (z - h0) / d
-        horizon = np.maximum.accumulate(slope, axis=1)
-        # ground beyond far_i is visible where it is not below the horizon of the cells before it
-        prev = np.c_[np.full(len(ang), -np.inf), horizon[:, :-1]]
-        vis = slope >= prev
-        far = vis[:, far_i:]
-        out[i] = far.any(axis=1).mean()
-        # overlooking: visible far ground at least OVERLOOK_M below the eye
-        below[i] = (far & (z[:, far_i:] < h0 - OVERLOOK_M)).any(axis=1).mean()
-    return out, below
+        out[i] = ele[i] - np.median(z, axis=1).min()
+    return out
+
+
+def straight_runs(lat, lon, tol_m=STRAIGHT_TOL_M, min_m=STRAIGHT_MIN_M):
+    """(start, end) indices of stretches at least min_m long that never stray more than
+    tol_m from the straight line between their ends (points evenly spaced)."""
+    mlat = R * math.pi / 180
+    xy = np.c_[lon * mlat * math.cos(math.radians(float(np.mean(lat)))), lat * mlat]
+    runs, i, n = [], 0, len(xy)
+
+    def ok(i, j):
+        a, b = xy[i], xy[j]
+        ab = b - a
+        L = np.hypot(*ab)
+        if L == 0:
+            return False
+        p = xy[i:j + 1] - a
+        return np.abs(p[:, 0] * ab[1] - p[:, 1] * ab[0]).max() / L <= tol_m
+
+    while i < n - 1:
+        j = i + 1
+        while j + 1 < n and ok(i, j + 1):
+            j += 1
+        if np.hypot(*(xy[j] - xy[i])) >= min_m:
+            runs.append((i, j))
+            i = j
+        else:
+            i += 1
+    return runs
 
 
 def score(parts):
@@ -188,9 +207,15 @@ def assess(route, wc, wc_geo, dsm, dsm_geo, extras_pts=None, metrics=None):
 
     vlat, vlon, vd, _ = resample(route["path"], VIEW_STEP_M)
     vele = ele_at(route["ele"], vd / cum[-1])
-    views, over = view_share(vlat, vlon, vele, dsm, dsm_geo)
-    km_view = float((views >= 0.25).sum() * VIEW_STEP_M / 1000)
-    km_over = float((over >= 0.25).sum() * VIEW_STEP_M / 1000)
+    drop = view_drop(vlat, vlon, vele, dsm, dsm_geo)
+    has_view = drop >= VIEW_DROP_M
+    km_view = float(has_view.sum() * VIEW_STEP_M / 1000)
+
+    # straight stretches: dull, more so the longer, half as dull where there is a view
+    view_at = np.interp(d, vd, has_view.astype(float))
+    runs = straight_runs(lat, lon)
+    straight_m = sum((d[j] - d[i]) * (1 - 0.5 * view_at[i:j + 1].mean()) for i, j in runs)
+    longest = max((d[j] - d[i] for i, j in runs), default=0.0)
 
     n_extras = 0
     names = []
@@ -218,23 +243,24 @@ def assess(route, wc, wc_geo, dsm, dsm_geo, extras_pts=None, metrics=None):
     parts = {
         "nature": 0.8 * nature + 0.2 * float(water.mean() > 0.05),
         # a loop with a long view on a third of its points is as good as it gets
-        # a kilometre of the loop with long views in at least a quarter of directions is full marks
-        # (half for long views of any kind, half for looking down over lower land)
-        "views": 0.5 * min(1.0, km_view / 1.0) + 0.5 * min(1.0, km_over / 0.5),
+        # 40% of the loop with the land falling away is full marks
+        "views": min(1.0, km_view / max(km, 0.1) / 0.4),
         "quiet": 1 - float(built.mean()),
         # 15% paved scores 0 (the list's cap is 10%)
         "surface": max(0.0, 1 - route["paved_frac"] / 0.15),
         # 10% of the loop doubled scores 0
         "once": max(0.0, 1 - doubled / max(km, 0.1) / 0.10),
+        # a third of the loop on (view-less) straight stretches scores 0
+        "winding": max(0.0, 1 - straight_m / 1000 / max(km, 0.1) / 0.33),
         "extras": min(n_extras, EXTRAS_CAP) / EXTRAS_CAP if extras_pts is not None else None,
     }
     facts = {
         "km": km, "trees": trees, "open_nature": open_nat, "farmland": crop, "grass": grass,
         "water_near": float(water.mean()), "built": float(built.mean()),
-        "view_mean": float(views.mean()), "km_with_view": km_view, "km_overlook": km_over,
-        "view_spots": [[round(float(a), 5), round(float(b), 5)] for a, b in
-                       zip(vlat[views >= 0.25], vlon[views >= 0.25])],
-        "best_view_at_km": float(vd[int(np.argmax(views))] / 1000), "best_view": float(views.max()),
+        "km_with_view": km_view, "max_drop": float(drop.max()),
+        "view_spots": [[round(float(a), 5), round(float(b), 5)] for a, b in zip(vlat[has_view], vlon[has_view])],
+        "straight_share": float(sum(d[j] - d[i] for i, j in runs) / 1000 / max(km, 0.1)),
+        "longest_straight_m": float(longest),
         "doubled_km": doubled, "paved": route["paved_frac"], "extras": names,
     }
     return parts, facts
