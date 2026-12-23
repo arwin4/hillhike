@@ -48,6 +48,21 @@ PROVIDERS = {
         "coverage_hint": "dtm",
         "native_res": 1.0,
     },
+    # Canada: NRCan HRDEM mosaic (1-2 m laser DTM), open licence. Its WCS serves the
+    # Canada-wide mosaic in the Canada Atlas Lambert projection.
+    "hrdem": {
+        "url": "https://datacube.services.geo.ca/ows/elevation",
+        "epsg": 3979,
+        "coverage_hint": "dtm",
+        "native_res": 1.0,
+    },
+    # Australia: Geoscience Australia's 5 m DEM from laser surveys (bare earth), CC BY.
+    "ga5m": {
+        "url": "https://services.ga.gov.au/gis/services/DEM_LiDAR_5m_2025/MapServer/WCSServer",
+        "epsg": 3577,
+        "coverage_hint": "",
+        "native_res": 5.0,
+    },
     # France: IGN RGE ALTI (1 m laser / 5 m), bare earth, open licence. The Géoplateforme
     # has no WCS; its raster WMS returns real heights as GeoTIFF (-99999 = no data).
     "ign": {
@@ -75,6 +90,7 @@ CREDITS = {
     "os50": "OS Terrain 50 © Crown copyright",
     "terrarium": "Mapzen Terrain Tiles (SRTM and others)",
     "ign": "IGN RGE ALTI", "usgs18": "USGS 3DEP",
+    "hrdem": "NRCan HRDEM", "ga5m": "Geoscience Australia",
 }
 
 

@@ -11,5 +11,8 @@ p "ign wms-r geotiff" "https://data.geopf.fr/wms-r?SERVICE=WMS&VERSION=1.3.0&REQ
 p "vlaanderen wcs caps" "https://geo.api.vlaanderen.be/el-dtm/wcs?SERVICE=WCS&REQUEST=GetCapabilities"
 # Hesse DGM1
 p "hessen wcs" "https://www.gds.hessen.de/wcs/he_dgm1/service?SERVICE=WCS&REQUEST=GetCapabilities"
+p "hrdem caps" "https://datacube.services.geo.ca/ows/elevation?SERVICE=WCS&REQUEST=GetCapabilities&VERSION=2.0.1"
+p "ga caps" "https://services.ga.gov.au/gis/services/DEM_LiDAR_5m_2025/MapServer/WCSServer?SERVICE=WCS&REQUEST=GetCapabilities&VERSION=2.0.1"
+pip install -q -r requirements.txt >/dev/null 2>&1; python probes/sample.py
 # Geofabrik France regions
 curl -s -m 60 -r 0-100 -o /dev/null -w "geofabrik ile-de-france %{http_code}\n" https://download.geofabrik.de/europe/france/ile-de-france-latest.osm.pbf
