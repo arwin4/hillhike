@@ -1,0 +1,272 @@
+//! hillhike's loop search in Rust: the same construction, GRASP detour, improvement
+//! moves and score as the Python package, for running on a phone (WebAssembly) or as a
+//! fast command-line search. Reads networks written by `hillhike/graphbin.py`.
+pub mod graph;
+pub mod route;
+pub mod search;
+
+pub use graph::Graph;
+pub use search::{Found, Searcher};
+
+/// Settings, with the defaults of london.yaml / config.yaml.
+#[derive(Clone, Debug)]
+pub struct Params {
+    pub min_km: f64,
+    pub max_km: f64,
+    pub max_paved_frac: f64,
+    pub per_km: f64,
+    pub per_revisit_m: f64,
+    pub per_repeat_climb: f64,
+    pub per_parallel_m: f64,
+    pub per_scenic_km: f64,
+    pub smooth_m: f64,
+    pub gain_threshold_m: f64,
+    pub revisit_radius_m: f64,
+    pub revisit_gap_m: f64,
+    pub revisit_min_run_m: f64,
+    pub climb_min_m: f64,
+    pub summit_radius_m: f64,
+    pub parallel_radius_m: f64,
+    pub climb_bonus: f64,
+    pub corridor_factor: f64,
+    pub corridor_exempt_m: f64,
+    pub waypoint_radius_m: f64,
+    pub grasp_prob: f64,
+    pub grasp_paved_weight: f64,
+    pub scenery_discount: f64,
+    pub trials: usize,
+    pub iters: usize,
+}
+
+impl Default for Params {
+    fn default() -> Self {
+        Params {
+            min_km: 15.0, max_km: 30.0, max_paved_frac: 0.10,
+            per_km: 18.0, per_revisit_m: 0.5, per_repeat_climb: 40.0, per_parallel_m: 0.15,
+            per_scenic_km: 5.0, smooth_m: 25.0, gain_threshold_m: 1.0, revisit_radius_m: 40.0,
+            revisit_gap_m: 1000.0, revisit_min_run_m: 150.0, climb_min_m: 8.0,
+            summit_radius_m: 150.0, parallel_radius_m: 100.0, climb_bonus: 40.0,
+            corridor_factor: 4.0, corridor_exempt_m: 300.0, waypoint_radius_m: 450.0,
+            grasp_prob: 0.5, grasp_paved_weight: 0.3, scenery_discount: 0.25,
+            trials: 10, iters: 80,
+        }
+    }
+}
+
+impl Params {
+    /// Override settings from "name=value" pairs separated by commas or newlines.
+    pub fn apply(&mut self, spec: &str) -> Result<(), String> {
+        for kv in spec.split([',', '\n']).map(str::trim).filter(|s| !s.is_empty()) {
+            let (k, v) = kv.split_once('=').ok_or(format!("expected name=value, got {kv}"))?;
+            let v: f64 = v.trim().parse().map_err(|_| format!("bad number in {kv}"))?;
+            match k.trim() {
+                "min_km" => self.min_km = v,
+                "max_km" => self.max_km = v,
+                "max_paved_frac" => self.max_paved_frac = v,
+                "per_km" => self.per_km = v,
+                "grasp_prob" => self.grasp_prob = v,
+                "climb_bonus" => self.climb_bonus = v,
+                "scenery_discount" => self.scenery_discount = v,
+                "trials" => self.trials = v as usize,
+                "iters" => self.iters = v as usize,
+                other => return Err(format!("unknown setting {other}")),
+            }
+        }
+        Ok(())
+    }
+}
+
+/// xoshiro256** seeded by splitmix64: small, fast and the same on every platform.
+pub struct Rng([u64; 4]);
+
+impl Rng {
+    pub fn new(seed: u64) -> Rng {
+        let mut z = seed;
+        let mut s = [0u64; 4];
+        for v in &mut s {
+            z = z.wrapping_add(0x9E3779B97F4A7C15);
+            let mut x = z;
+            x = (x ^ (x >> 30)).wrapping_mul(0xBF58476D1CE4E5B9);
+            x = (x ^ (x >> 27)).wrapping_mul(0x94D049BB133111EB);
+            *v = x ^ (x >> 31);
+        }
+        Rng(s)
+    }
+    pub fn next_u64(&mut self) -> u64 {
+        let s = &mut self.0;
+        let r = s[1].wrapping_mul(5).rotate_left(7).wrapping_mul(9);
+        let t = s[1] << 17;
+        s[2] ^= s[0];
+        s[3] ^= s[1];
+        s[1] ^= s[2];
+        s[0] ^= s[3];
+        s[2] ^= t;
+        s[3] = s[3].rotate_left(45);
+        r
+    }
+    pub fn next_f64(&mut self) -> f64 {
+        (self.next_u64() >> 11) as f64 / (1u64 << 53) as f64
+    }
+    pub fn uniform(&mut self, a: f64, b: f64) -> f64 {
+        a + (b - a) * self.next_f64()
+    }
+    pub fn below(&mut self, n: usize) -> usize {
+        (self.next_f64() * n as f64) as usize % n.max(1)
+    }
+    /// k distinct indices from 0..n.
+    pub fn sample_indices(&mut self, n: usize, k: usize) -> Vec<usize> {
+        let mut idx: Vec<usize> = (0..n).collect();
+        for i in 0..k {
+            let j = i + self.below(n - i);
+            idx.swap(i, j);
+        }
+        idx.truncate(k);
+        idx
+    }
+}
+
+/// Results as JSON: one object per loop with start, metrics and the track as [lat, lon, ele].
+pub fn found_json(g: &Graph, start: u32, found: &[Found], with_track: bool) -> String {
+    let mut s = String::from("[");
+    for (k, f) in found.iter().enumerate() {
+        let m = &f.eval.mt;
+        if k > 0 {
+            s.push(',');
+        }
+        s.push_str(&format!(
+            "{{\"start\":{start},\"score\":{:.1},\"km\":{:.3},\"gain\":{:.1},\"paved_frac\":{:.4},\"revisit_m\":{:.0},\"parallel_m\":{:.0},\"scenic_km\":{:.2},\"repeat_climbs\":{},\"climbs\":{}",
+            f.eval.score, m.km, m.gain, m.paved_frac, m.revisit_m, m.parallel_m, m.scenic_km, m.repeat_climbs, m.climbs
+        ));
+        if with_track {
+            let (mut x, mut y, mut z, mut e) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+            route::geometry(g, &f.nodes, &mut x, &mut y, &mut z, &mut e);
+            s.push_str(",\"track\":[");
+            for i in 0..x.len() {
+                let (lat, lon) = g.to_latlon(x[i], y[i]);
+                if i > 0 {
+                    s.push(',');
+                }
+                s.push_str(&format!("[{lat:.6},{lon:.6},{:.1}]", z[i]));
+            }
+            s.push(']');
+        }
+        s.push('}');
+    }
+    s.push(']');
+    s
+}
+
+#[cfg(target_arch = "wasm32")]
+mod wasm {
+    //! Plain C-style exports (no bindgen needed): the page copies the graph file into
+    //! memory from `alloc`, calls `load`, then `search` once per start point, and reads
+    //! the JSON result from `out_ptr`/`out_len`.
+    use super::*;
+    use std::cell::RefCell;
+
+    thread_local! {
+        static GRAPH: RefCell<Option<&'static Graph>> = const { RefCell::new(None) };
+        static PARAMS: RefCell<Params> = RefCell::new(Params::default());
+        static OUT: RefCell<String> = const { RefCell::new(String::new()) };
+    }
+
+    #[no_mangle]
+    pub extern "C" fn alloc(len: usize) -> *mut u8 {
+        let mut v = Vec::<u8>::with_capacity(len);
+        let p = v.as_mut_ptr();
+        std::mem::forget(v);
+        p
+    }
+
+    #[no_mangle]
+    pub extern "C" fn dealloc(ptr: *mut u8, len: usize) {
+        unsafe { drop(Vec::from_raw_parts(ptr, 0, len)) };
+    }
+
+    /// Parse a graph file at ptr; returns the number of start points, or -1.
+    #[no_mangle]
+    pub extern "C" fn load(ptr: *const u8, len: usize) -> i32 {
+        let bytes = unsafe { std::slice::from_raw_parts(ptr, len) };
+        match Graph::parse(bytes) {
+            Ok(g) => {
+                let n = g.starts.len() as i32;
+                // the graph lives for the page's lifetime; leaking keeps the API simple
+                GRAPH.with(|c| *c.borrow_mut() = Some(Box::leak(Box::new(g))));
+                n
+            }
+            Err(e) => {
+                OUT.with(|o| *o.borrow_mut() = e);
+                -1
+            }
+        }
+    }
+
+    /// Settings as "name=value,..." text at ptr; returns 0, or -1 (message in the output).
+    #[no_mangle]
+    pub extern "C" fn set_params(ptr: *const u8, len: usize) -> i32 {
+        let text = unsafe { std::str::from_utf8_unchecked(std::slice::from_raw_parts(ptr, len)) };
+        PARAMS.with(|p| match p.borrow_mut().apply(text) {
+            Ok(()) => 0,
+            Err(e) => {
+                OUT.with(|o| *o.borrow_mut() = e);
+                -1
+            }
+        })
+    }
+
+    /// Search from start point `k` (index into the file's starts) with `seed`; returns the
+    /// number of feasible loops, whose JSON is then at out_ptr/out_len.
+    #[no_mangle]
+    pub extern "C" fn search(k: u32, seed: u32) -> i32 {
+        let g = GRAPH.with(|c| *c.borrow()).expect("load() first");
+        let p = PARAMS.with(|p| p.borrow().clone());
+        let (trials, iters) = (p.trials, p.iters);
+        let start = g.starts[k as usize];
+        let mut s = Searcher::new(g, p, seed as u64);
+        let found = s.run_start(start, trials, iters);
+        OUT.with(|o| *o.borrow_mut() = found_json(g, start, &found, true));
+        found.len() as i32
+    }
+
+    #[no_mangle]
+    pub extern "C" fn out_ptr() -> *const u8 {
+        OUT.with(|o| o.borrow().as_ptr())
+    }
+
+    #[no_mangle]
+    pub extern "C" fn out_len() -> usize {
+        OUT.with(|o| o.borrow().len())
+    }
+}
+
+/// A fast, deterministic hasher for small integer keys (FxHash), instead of SipHash.
+#[derive(Default, Clone, Copy)]
+pub struct Fx(u64);
+
+impl std::hash::Hasher for Fx {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.write_u64(b as u64);
+        }
+    }
+    fn write_u8(&mut self, i: u8) {
+        self.write_u64(i as u64);
+    }
+    fn write_u32(&mut self, i: u32) {
+        self.write_u64(i as u64);
+    }
+    fn write_i32(&mut self, i: i32) {
+        self.write_u64(i as u32 as u64);
+    }
+    fn write_u64(&mut self, i: u64) {
+        self.0 = (self.0.rotate_left(5) ^ i).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
+    }
+    fn write_usize(&mut self, i: usize) {
+        self.write_u64(i as u64);
+    }
+}
+
+pub type FastMap<K, V> = std::collections::HashMap<K, V, std::hash::BuildHasherDefault<Fx>>;

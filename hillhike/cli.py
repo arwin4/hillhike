@@ -289,6 +289,27 @@ def run(cfg_path, only=None):
     export(cfg, current, out_dir)
 
 
+def export_graphs(cfg_path, only=None):
+    """Write each area's path network as a .hhg file for the Rust/WebAssembly search (core/)."""
+    from . import graphbin
+    cfg = load_cfg(cfg_path)
+    base = Path(cfg_path).resolve().parent
+    cache_dir = base / cfg["cache_dir"]
+    out = base / cfg["out_dir"] / "graphs"
+    cache_dir.mkdir(exist_ok=True)
+    out.mkdir(parents=True, exist_ok=True)
+    if cfg.get("auto_hotspots"):
+        cfg["hotspots"] = auto_hotspots(cfg, base, cache_dir) + cfg.get("hotspots", [])
+    extract_pbf(cfg, base, cache_dir)
+    for h in cfg["hotspots"]:
+        if only and only.lower() not in h["name"].lower():
+            continue
+        net, starts = prepare(h, cfg, cache_dir)
+        path = out / f"{slug(h['name'])}.hhg"
+        graphbin.write(net, starts, path)
+        print(f"  {h['name']}: {path} ({path.stat().st_size // 1024} KB, {len(starts)} starts)")
+
+
 def load_pool(pool_path):
     pool = pickle.loads(pool_path.read_bytes()) if pool_path.exists() else {}
     for k in [k for k, v in pool.items() if isinstance(v, dict) and "fp" in v]:
@@ -480,6 +501,9 @@ def main():
     r.add_argument("--only", help="only hotspots whose name contains this text")
     sn = sub.add_parser("scan", help="list the hilly areas found from the terrain")
     sn.add_argument("--config", default="london.yaml")
+    gr = sub.add_parser("graph", help="write each area's path network for the Rust search (core/)")
+    gr.add_argument("--config", default="config.yaml")
+    gr.add_argument("--only", help="only hotspots whose name contains this text")
     sc = sub.add_parser("score")
     sc.add_argument("gpx")
     sc.add_argument("--config", default="config.yaml")
@@ -488,6 +512,8 @@ def main():
         fetch(a.config)
     elif a.cmd == "run":
         run(a.config, a.only)
+    elif a.cmd == "graph":
+        export_graphs(a.config, a.only)
     elif a.cmd == "scan":
         scan_areas(a.config)
     else:
