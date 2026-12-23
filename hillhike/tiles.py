@@ -25,6 +25,9 @@ streams is a zigzag LEB128 varint, so the reader has one decoder:
      9. per edge: number of elevation values (evenly spaced from a to b, about 10 m
         apart); then, edge after edge, the values in decimetres, each a delta from the
         previous one of the same edge (the first from 0).
+    then, optionally (older tiles end here), the start points in the tile: u32 count, and per
+    start i32 lat and i32 lon in microdegrees, u8 kind (0 free car park, 1 station), u16 name
+    length and the UTF-8 name.
 """
 import gzip
 import json
@@ -67,18 +70,31 @@ def varint(v):
     return out.tobytes()
 
 
-def read_ways(files, region, weights):
-    """Walkable ways that touch the region: {id: (node ids, lat, lon, paved, surface class)}."""
+def read_ways(files, region, weights, starts=None):
+    """Walkable ways that touch the region: {id: (node ids, lat, lon, paved, surface class)}.
+    Free car parks and railway stations in it go into `starts` ({osm ref: start dict})."""
     import osmium
+    from .pbf import _is_free_parking, _is_train_station, _start
     s, w, n, e = region
     out = {}
+    inside = lambda la, lo: s <= la <= n and w <= lo <= e
     for path in files:
         fp = (osmium.FileProcessor(str(path)).with_locations()
-              .with_filter(osmium.filter.KeyFilter("highway")))
+              .with_filter(osmium.filter.KeyFilter("highway", "amenity", "railway")))
         for o in fp:
+            tags = dict(o.tags)
+            if starts is not None and (_is_train_station(tags) or _is_free_parking(tags)):
+                if o.is_node() and inside(o.location.lat, o.location.lon):
+                    starts[f"node/{o.id}"] = _start(tags, o.location.lat, o.location.lon, f"node/{o.id}")
+                elif o.is_way() and "highway" not in tags:
+                    pts = [(nd.lat, nd.lon) for nd in o.nodes if nd.location.valid()]
+                    if pts:
+                        la = sum(p[0] for p in pts) / len(pts)
+                        lo = sum(p[1] for p in pts) / len(pts)
+                        if inside(la, lo):
+                            starts[f"way/{o.id}"] = _start(tags, la, lo, f"way/{o.id}")
             if not o.is_way() or o.id in out:
                 continue
-            tags = dict(o.tags)
             if tags.get("highway") not in WALK:
                 continue
             c = classify(tags, weights)
@@ -128,7 +144,7 @@ def profile_points(lat, lon):
     return np.interp(t, cum, lat), np.interp(t, cum, lon)
 
 
-def encode_tile(i, j, edges, ele, scen):
+def encode_tile(i, j, edges, ele, scen, starts=()):
     """edges: list of (key a, key b, lat, lon, paved, sclass); ele: per edge profile (m)."""
     keys = sorted({int(k) for e in edges for k in (e[0], e[1])})
     idx = {k: n for n, k in enumerate(keys)}
@@ -168,6 +184,11 @@ def encode_tile(i, j, edges, ele, scen):
     out += struct.pack("<iiII", i, j, len(keys), len(edges))
     for s in streams:
         out += struct.pack("<I", len(s)) + s
+    out += struct.pack("<I", len(starts))
+    for st in starts:
+        name = st["name"].encode()[:200]
+        out += struct.pack("<iiBH", round(st["lat"] * 1e6), round(st["lon"] * 1e6),
+                           1 if st["kind"] == "station" else 0, len(name)) + name
     return gzip.compress(bytes(out), 9, mtime=0)   # same input, same bytes
 
 
@@ -184,8 +205,12 @@ def build(cfg, cache_dir, out, files=None):
     out.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     print(f"Reading paths from {len(files)} extracts...")
-    ways = read_ways(files, region, cfg["surface_weights"])
-    print(f"  {len(ways)} ways in {time.time() - t0:.0f}s")
+    found = {}
+    ways = read_ways(files, region, cfg["surface_weights"], found)
+    starts_by_tile = {}
+    for st in sorted(found.values(), key=lambda x: x["osm"]):
+        starts_by_tile.setdefault(tile_of(st["lat"], st["lon"]), []).append(st)
+    print(f"  {len(ways)} ways, {len(found)} car parks and stations in {time.time() - t0:.0f}s")
     by_tile = {}
     s, w, n, e = region
     for ed in split_edges(ways):
@@ -233,7 +258,7 @@ def build(cfg, cache_dir, out, files=None):
             ele.append(z[p0:p0 + c])
             scen.append(inside[p0:p0 + c].mean())
             p0 += c
-        data = encode_tile(ti[0], ti[1], edges, ele, scen)
+        data = encode_tile(ti[0], ti[1], edges, ele, scen, starts_by_tile.get(ti, ()))
         (out / f"{ti[0]}_{ti[1]}.bin.gz").write_bytes(data)
         digest.update(data)
         total += len(data)

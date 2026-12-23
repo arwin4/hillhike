@@ -98,7 +98,8 @@ impl Params {
 /// How far around the start the network is loaded: room for the longest loop allowed.
 /// Part of the recipe, so the phone and a rebuild load the same tiles.
 pub fn tile_radius_m(max_km: f64) -> f64 {
-    (2000.0 + 300.0 * max_km).min(11000.0)
+    // starts can be up to tiles::START_AREA_M from the place
+    (2000.0 + 300.0 * max_km).min(11000.0) + tiles::START_AREA_M
 }
 
 /// Tiles (row, column) within `r` metres of a point, in the fixed order they are joined.
@@ -192,6 +193,21 @@ pub fn found_json(g: &Graph, start: u32, found: &[Found], with_track: bool) -> S
     }
     s.push(']');
     s
+}
+
+/// A JSON string literal.
+pub fn json_str(s: &str) -> String {
+    let mut o = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '"' => o.push_str("\\\""),
+            '\\' => o.push_str("\\\\"),
+            c if (c as u32) < 0x20 => o.push_str(&format!("\\u{:04x}", c as u32)),
+            c => o.push(c),
+        }
+    }
+    o.push('"');
+    o
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -307,16 +323,22 @@ mod wasm {
     #[no_mangle]
     pub extern "C" fn trial(seed: u32) -> i32 {
         let g = GRAPH.with(|c| *c.borrow()).expect("assemble() first");
-        let (start, res) = SEARCHER.with(|cell| {
+        let (k, res) = SEARCHER.with(|cell| {
             let mut cell = cell.borrow_mut();
             let s = cell.get_or_insert_with(|| Searcher::new(g, PARAMS.with(|p| p.borrow().clone()), 0));
-            let start = s.start_for(seed as u64);
-            (start, s.trial(start, seed as u64))
+            let k = s.start_index(seed as u64);
+            (k, s.trial(g.starts[k], seed as u64))
         });
+        let start = g.starts[k];
         match res {
             Ok(f) => {
                 let j = found_json(g, start, std::slice::from_ref(&f), true);
-                OUT.with(|o| *o.borrow_mut() = j[1..j.len() - 1].to_string());
+                let j = &j[1..j.len() - 2]; // without "}]": the start's details go on
+                let m = g.start_meta.get(k);
+                let extra = m.map_or(String::new(), |m| format!(
+                    ",\"start_kind\":\"{}\",\"start_name\":{},\"start_m\":{:.0}",
+                    m.kind, json_str(&m.name), m.dist_m));
+                OUT.with(|o| *o.borrow_mut() = format!("{j}{extra}}}"));
                 1
             }
             Err(why) => {

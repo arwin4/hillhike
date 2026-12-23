@@ -521,15 +521,14 @@ impl<'g> Searcher<'g> {
         route
     }
 
-    /// The start for a seed when the network offers several (tiles::assemble): odd seeds
-    /// start at the point itself, even ones on a path up to 1.5 km away.
+    /// The start for a seed when the network offers several (tiles::assemble, best first):
+    /// seeds 1, 2, 3... go round them in turn.
+    pub fn start_index(&self, seed: u64) -> usize {
+        (seed.saturating_sub(1) % self.g.starts.len() as u64) as usize
+    }
+
     pub fn start_for(&self, seed: u64) -> u32 {
-        let st = &self.g.starts;
-        if st.len() == 1 || seed % 2 == 1 {
-            st[0]
-        } else {
-            st[1 + (Rng::new(seed ^ 0x5eed).next_u64() % (st.len() as u64 - 1)) as usize]
-        }
+        self.g.starts[self.start_index(seed)]
     }
 
     /// One loop from `start` with its own seed: the unit a recipe (point, seed, settings,

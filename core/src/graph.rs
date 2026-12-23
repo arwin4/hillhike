@@ -6,6 +6,15 @@ pub const GRID: f64 = 50.0;
 /// Metres per cell of the usable-node grid (for waypoint lookups).
 const NODE_CELL: f64 = 200.0;
 
+#[derive(Clone, Debug)]
+pub struct StartMeta {
+    pub name: String,
+    /// "parking", "station" or "path" (a junction on a path near the chosen point)
+    pub kind: &'static str,
+    /// metres from the chosen point
+    pub dist_m: f64,
+}
+
 pub struct Graph {
     pub lat0: f64,
     pub lon0: f64,
@@ -26,6 +35,8 @@ pub struct Graph {
     pub sy: Vec<f64>,
     pub sele: Vec<f64>,
     pub starts: Vec<u32>,
+    /// for each start (when known): what it is, for the visitor
+    pub start_meta: Vec<StartMeta>,
     /// adjacency: for node u, adj[adj_ptr[u]..adj_ptr[u+1]] = (neighbour, edge)
     pub adj_ptr: Vec<u32>,
     pub adj: Vec<(u32, u32)>,
@@ -148,7 +159,7 @@ impl Graph {
         }
         Graph {
             lat0, lon0, nx, ny, nele, usable, ea, eb, elen, esf, epaved, escen, gf, gb, soff,
-            sx, sy, sele, starts, adj_ptr, adj, egrid, ecells, ngrid,
+            sx, sy, sele, starts, start_meta: Vec::new(), adj_ptr, adj, egrid, ecells, ngrid,
         }
     }
 
