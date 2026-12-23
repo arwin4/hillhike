@@ -28,6 +28,9 @@ pub struct Graph {
     pub esf: Vec<f64>,
     pub epaved: Vec<bool>,
     pub escen: Vec<f64>,
+    /// per edge: the surface strip's class (bits 0-1: 0 earth, 1 gravel, 2 paved), bit 2 a
+    /// guess, bit 3 known; empty when the data has no strip (graph files, older tiles)
+    pub estrip: Vec<u8>,
     pub gf: Vec<f64>,
     pub gb: Vec<f64>,
     pub soff: Vec<u32>,
@@ -159,7 +162,7 @@ impl Graph {
         }
         Graph {
             lat0, lon0, nx, ny, nele, usable, ea, eb, elen, esf, epaved, escen, gf, gb, soff,
-            sx, sy, sele, starts, start_meta: Vec::new(), adj_ptr, adj, egrid, ecells, ngrid,
+            sx, sy, sele, starts, start_meta: Vec::new(), estrip: Vec::new(), adj_ptr, adj, egrid, ecells, ngrid,
         }
     }
 

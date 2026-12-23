@@ -17,7 +17,9 @@ streams is a zigzag LEB128 varint, so the reader has one decoder:
      3. node longitudes, the same
      4. per edge: node a index, then node b index as a delta from a
      5. per edge: one byte, bit 0 paved, bits 1-2 surface class (0 unpaved, 1 steps,
-        2 paved, 3 busy road)
+        2 paved, 3 busy road); bits 3-4 the surface strip's class (0 earth, 1 gravel,
+        2 paved), bit 5 set when that class is a guess, bit 6 set when bits 3-5 are filled
+        (tiles from before the strip have it clear), as surface.kind gives them
      6. per edge: one byte, share of the edge in woods, heath, water or reserves, 0-255
      7. per edge: number of inner vertices
      8. inner vertices: lat, lon in microdegrees, deltas from the previous
@@ -37,6 +39,8 @@ import time
 from pathlib import Path
 
 import numpy as np
+
+from . import surface
 
 from .graph import classify
 from .osm import WALK_HIGHWAYS
@@ -110,8 +114,12 @@ def read_ways(files, region, weights, starts=None):
             paved, sf = c
             hw = tags.get("highway")
             sclass = 3 if hw in ("tertiary", "tertiary_link") else 1 if hw == "steps" else 2 if paved else 0
+            kd, src = surface.kind(tags, weights)
+            sclass |= (STRIP[kd] | (4 if src == "guess" else 0) | 8) << 2
             out[o.id] = (a[:, 0].astype(np.int64), lat, lon, bool(paved), sclass)
     return out
+
+STRIP = {"earth": 0, "gravel": 1, "paved": 2}   # the strip class in bits 3-4
 
 
 def split_edges(ways):
@@ -157,7 +165,7 @@ def encode_tile(i, j, edges, ele, scen, starts=()):
     karr = np.array(keys, dtype=np.int64)
     a = np.array([idx[int(e[0])] for e in edges], dtype=np.int64)
     b = np.array([idx[int(e[1])] for e in edges], dtype=np.int64)
-    flags = np.array([(1 if e[4] else 0) | (e[5] << 1) for e in edges], dtype=np.uint8)
+    flags = np.array([(1 if e[4] else 0) | (e[5] << 1) for e in edges], dtype=np.uint8)  # e[5] holds bits 1-6
     sc = np.clip(np.round(np.asarray(scen) * 255), 0, 255).astype(np.uint8)
     inner = np.array([len(e[2]) - 2 for e in edges], dtype=np.int64)
     vd = []

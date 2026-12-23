@@ -50,7 +50,12 @@ export interface FoundLoop extends Loop {
   /** the route came from a share link's copy, not from our search: show it as shared,
    *  never publish it as one of ours */
   fromLink?: boolean;
+  /** the surface strip, as in published loop files: runs of [from_m, class, source], each
+   *  lasting until the next starts; missing on tiles built before 23 Dec and on link copies */
+  surface?: SurfaceRun[];
 }
+
+export type SurfaceRun = [number, 'paved' | 'gravel' | 'earth', 'tag' | 'guess'];
 
 export interface Progress {
   tried: number;
@@ -168,6 +173,7 @@ interface RawLoop {
   score: number; km: number; gain: number; paved_frac: number;
   track: [number, number, number][];
   start_kind?: 'parking' | 'station' | 'path' | 'point'; start_name?: string; start_m?: number;
+  surface?: SurfaceRun[];
 }
 
 // The hill-area relief images from index.json, for the card preview. Fetched once; without
@@ -214,6 +220,7 @@ function toLoop(raw: RawLoop, recipe: Recipe, rs: Record<string, Relief>): Found
     startKind: raw.start_kind ?? 'path',
     startName: raw.start_name ?? '',
     startKm: Math.round((raw.start_m ?? 0) / 100) / 10,
+    ...(raw.surface ? { surface: raw.surface } : {}),
   };
 }
 

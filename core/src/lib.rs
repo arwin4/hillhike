@@ -227,11 +227,62 @@ pub fn found_json(g: &Graph, start: u32, found: &[Found], with_track: bool) -> S
                 s.push_str(&format!("[{lat:.6},{lon:.6},{:.1}]", z[i]));
             }
             s.push(']');
+            if let Some(runs) = surface_runs(g, &f.nodes) {
+                s.push_str(&format!(",\"surface\":{runs}"));
+            }
         }
         s.push('}');
     }
     s.push(']');
     s
+}
+
+/// Runs shorter than this (mostly junction crossings) join their neighbour, as in surface.py.
+const MIN_RUN_M: f64 = 40.0;
+
+/// The loop's surface strip as JSON [[from_m, class, source], ...], each run lasting until
+/// the next starts, by the same rule as hillhike/surface.py (runs_for); None when any edge
+/// of the loop has no strip class (tiles built before it).
+pub fn surface_runs(g: &Graph, nodes: &[u32]) -> Option<String> {
+    if g.estrip.is_empty() || nodes.len() < 2 {
+        return None;
+    }
+    let mut runs: Vec<(f64, u8)> = Vec::new();
+    let mut d = 0.0;
+    for w in nodes.windows(2) {
+        let e = g.edge_between(w[0] as usize, w[1] as usize) as usize;
+        let c = g.estrip[e];
+        if c & 8 == 0 {
+            return None;
+        }
+        let c = c & 7;
+        if runs.last().map_or(true, |r| r.1 != c) {
+            runs.push((d, c));
+        }
+        d += g.elen[e];
+    }
+    let total = d;
+    loop {
+        if runs.len() <= 1 {
+            break;
+        }
+        let k = (0..runs.len()).find(|&k| {
+            let end = if k + 1 < runs.len() { runs[k + 1].0 } else { total };
+            end - runs[k].0 < MIN_RUN_M
+        });
+        let Some(k) = k else { break };
+        if k == 0 {
+            runs[1].0 = 0.0;
+        }
+        runs.remove(k);
+        runs.dedup_by(|b, a| a.1 == b.1);
+    }
+    let parts: Vec<String> = runs.iter().map(|&(d, c)| {
+        let class = ["earth", "gravel", "paved", "paved"][(c & 3) as usize];
+        let source = if c & 4 != 0 { "guess" } else { "tag" };
+        format!("[{},\"{class}\",\"{source}\"]", libm::round(d) as i64)
+    }).collect();
+    Some(format!("[{}]", parts.join(",")))
 }
 
 /// A JSON string literal.

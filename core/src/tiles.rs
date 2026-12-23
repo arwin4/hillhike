@@ -145,6 +145,7 @@ struct Builder {
     elen: Vec<f64>,
     esf: Vec<f64>,
     epaved: Vec<bool>,
+    estrip: Vec<u8>,
     escen: Vec<f64>,
     gf: Vec<f64>,
     gb: Vec<f64>,
@@ -226,6 +227,7 @@ impl Builder {
         self.esf.push(SURFACE_FACTOR[((flags >> 1) & 3) as usize]);
         self.epaved.push(flags & 1 != 0);
         self.escen.push(scen);
+        self.estrip.push(flags >> 3);
         self.gf.push(up);
         self.gb.push(down);
     }
@@ -363,7 +365,7 @@ pub fn assemble(tiles: &[&[u8]], lat0: f64, lon0: f64, snap_m: f64) -> Result<Gr
     let proj = |p: (f64, f64)| ((p.1 - lon0) * kx, (p.0 - lat0) * ky);
     let mut b = Builder {
         nx: Vec::new(), ny: Vec::new(), ea: Vec::new(), eb: Vec::new(), elen: Vec::new(),
-        esf: Vec::new(), epaved: Vec::new(), escen: Vec::new(), gf: Vec::new(), gb: Vec::new(),
+        esf: Vec::new(), epaved: Vec::new(), escen: Vec::new(), estrip: Vec::new(), gf: Vec::new(), gb: Vec::new(),
         soff: vec![0], sx: Vec::new(), sy: Vec::new(), sele: Vec::new(), pairs: Default::default(),
     };
     let mut index: FastMap<i64, u32> = FastMap::default();
@@ -394,8 +396,10 @@ pub fn assemble(tiles: &[&[u8]], lat0: f64, lon0: f64, snap_m: f64) -> Result<Gr
     if usable.is_empty() {
         return Err("no loops possible here".into());
     }
+    let estrip = std::mem::take(&mut b.estrip);
     let mut g = Graph::from_parts(lat0, lon0, b.nx, b.ny, nele, usable, b.ea, b.eb, b.elen, b.esf,
                                   b.epaved, b.escen, b.gf, b.gb, b.soff, b.sx, b.sy, b.sele, Vec::new());
+    g.estrip = estrip;
     let (starts, meta) = choose_starts(&g, &named, lat0, lon0, kx, ky, snap_m)?;
     g.starts = starts;
     g.start_meta = meta;

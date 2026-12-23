@@ -162,3 +162,13 @@ index.json lists `offer`: the 69 tiles whose neighbours within one tile all have
 phone offers loops only there. 24 tries at 5–10 / 10–20 / 20–30 km: Posbank 18/13/8,
 Nijmegen hills 8/14/9, Reichswald 10/7/6, Wageningen 6/2/2, Arnhem centre 4/5/4; Amerongen
 (Utrecht border) is not offered.
+
+## Surface strip (23 Dec)
+
+Each edge's flag byte also carries the class that `surface.kind` gives its way (paved, gravel
+or earth, and whether it is tagged or guessed), so a loop made on the phone gets the same
+`surface` runs as a published loop file: `[from_m, class, source]`, runs under 40 m joined to
+their neighbour, as in `surface.runs_for`. On two Arnhem loops the Rust runs matched
+`surface.annotate` on the same line to within 0.3% of the length per class. Tiles built before
+this have no strip bits, and their loops come without `surface`: London until its tiles are
+rebuilt (it needs CI, as most of its extracts aren't in the sandbox).
