@@ -87,9 +87,11 @@ python -m pytest tests                   # metric checks, under a second
 
 ## The site
 
-The hosted site is two parts, both built by `scripts/build_site.py` on Render: the per-area loop
-pages from `output.py` (one offline-capable file each) and the map app in `web/` (Vite, TypeScript,
-React, MapLibre GL), which is the home page and reads static JSON from `scripts/export_web_data.py`.
+The hosted site is built by `scripts/build_site.py` on Render. Its home page is the map app in
+`web/` (Vite, TypeScript, React, MapLibre GL), which reads static JSON from
+`scripts/export_web_data.py`; a picked loop is a URL on the big map (`/?loop=london-3`). The
+per-area pages from `output.py` remain as one offline-capable file each (`/<area>/offline.html`);
+`/<area>/` and its old `#loop-N` links redirect into the app.
 Agreed with the owner (Dec 2026): the search stays in Python; the app is for finding hikes only,
 not guiding them; an installable web app first, Capacitor for the stores later. Read
 `docs/site/BRIEF.md` before site work and measure changes with `scripts/site_check.js`.

@@ -150,7 +150,7 @@ at the cost of a full first run.
 | `hillhike/scenery.py` | woods, heath, water and nature-reserve areas from the extracts, and the point-in-area test |
 | `hillhike/select.py` | picks the varied final list |
 | `hillhike/basemap.py`, `output.py` | background map, GPX files and the overview page |
-| `scripts/build_site.py` | builds the hosted site: the per-area loop pages and the map app |
+| `scripts/build_site.py` | builds the hosted site: the map app and the offline area pages |
 | `scripts/export_web_data.py` | writes the map app's static data (`index.json`, one file per loop, GPX) |
 | `web/` | the map app on the home page: Vite, TypeScript, React, MapLibre GL |
 
@@ -159,8 +159,9 @@ How the search works, why it is built this way, and what was tried: `docs/design
 ## The hosted site
 
 Render runs `python3 scripts/build_site.py` from `main` and publishes `site/`. That builds the
-per-area loop pages (single files that also work offline) and the map app in `web/`, which
-becomes the home page: a big map that finds the nearest loops, with a 3D view of each loop.
+map app in `web/`, the home page: a big map that finds the nearest loops, with a 3D view of each
+loop at its own URL (`/?loop=london-3`). Each area also gets a single-file page that works offline
+(`/london/offline.html`); `/london/` and its old `#loop-N` links redirect into the app.
 To work on the app: `python3 scripts/export_web_data.py`, then `cd web && npm ci && npm run dev`.
 The Mapbox background needs `HILLHIKE_MAPBOX_TOKEN` at build time; without it the map draws its
 own relief from open terrain tiles. Site goals, the scorecard and the backlog: `docs/site/`.

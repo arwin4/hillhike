@@ -15,3 +15,4 @@ site/index.html
 site/assets/
 site/data/
 site/favicon.svg
+site/*/offline.html

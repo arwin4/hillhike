@@ -28,6 +28,11 @@ def write_gpx(path, name, desc, lat, lon, ele):
 """)
 
 
+# The wordmark, as in the map app (web/src/Logo.tsx): "Flat" squashed flat, type only.
+LOGO = ('<span style="font-weight:800;letter-spacing:-.03em;white-space:nowrap">Too<span style="display:inline-block;'
+        'margin:0 .95em 0 .2em;letter-spacing:-.01em;transform:scale(1.38,.6);transform-origin:0 78%">Flat</span></span>')
+
+
 def font_css():
     """@font-face rule for Bricolage Grotesque (variable weight, Latin), embedded as base64 so the
     page stays one file. SIL Open Font License, see static/fonts/OFL-bricolagegrotesque.txt."""
@@ -54,6 +59,7 @@ def write_index(path, routes, meta=None):
             .replace("__RELIEF_TEXT__", escape(meta.get("relief_source", "AHN and NRW")))
             .replace("__RELIEF__", escape("Relief: " + meta.get("relief_source", "AHN, Geobasis NRW")))
             .replace("__MAPBOX_TOKEN__", json.dumps(token))
+            .replace("__LOGO__", LOGO)
             .replace("__TITLE__", escape(meta["title"])).replace("__SUBTITLE__", escape(meta["subtitle"])))
     path.write_text(html)
     (path.parent / "leaflet.js").write_text((_P(__file__).parent / "static" / "leaflet.js").read_text())
@@ -218,7 +224,7 @@ h1{font:700 28px/32px var(--font-display);letter-spacing:-.02em;margin:0}
   .hh-attr-btn{display:block}
   .hh-attr-closed .leaflet-control-attribution{font-size:0!important;line-height:0!important;padding:0!important;background:none!important}}
 </style></head><body>
-<header class="top"><a class="brand" href="../" aria-label="Too Flat, all areas"><svg width="24" height="24" viewBox="0 0 28 28" aria-hidden="true"><path d="M2 22 L10 10 L15 17 L19 12 L26 22 Z" fill="#1E2B22"></path><circle cx="21" cy="7" r="3" fill="#E9A23B"></circle></svg>Too Flat</a>
+<header class="top"><a class="brand" href="../" aria-label="Too Flat, the map of all loops">__LOGO__</a>
 <span class="where">Loops only · at most 10% paved</span></header>
 <main id="side">
 <div class="intro"><h1>__TITLE__</h1><p id="o-count" aria-live="polite"></p></div>

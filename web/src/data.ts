@@ -5,7 +5,6 @@ export type LngLat = [number, number];
 export interface Area {
   id: string;
   title: string;
-  page: string;
   bounds: [LngLat, LngLat];
   loops: number;
 }
@@ -26,12 +25,18 @@ export interface Loop {
   bbox: [number, number, number, number];
   line: LngLat[];
   gpx: string | null;
-  page: string;
+  relief: string | null;
+}
+
+export interface Relief {
+  img: string;
+  bounds: [LngLat, LngLat];
 }
 
 export interface Index {
   schema_version: number;
   areas: Area[];
+  reliefs: Record<string, Relief>;
   loops: Loop[];
 }
 

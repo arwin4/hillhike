@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from hillhike.output import bundle_index, font_css, write_index  # noqa: E402
+from hillhike.output import LOGO, bundle_index, font_css, write_index  # noqa: E402
 
 LANDING = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
@@ -51,7 +51,7 @@ a.card:hover{border-color:var(--sun)}
 :focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 @media(max-width:480px){h1{font-size:30px;line-height:36px}.hero div{padding-top:28px}.card{padding:16px}}
 </style></head><body>
-<header class="top"><a class="brand" href="./"><svg width="24" height="24" viewBox="0 0 28 28" aria-hidden="true"><path d="M2 22 L10 10 L15 17 L19 12 L26 22 Z" fill="#1E2B22"></path><circle cx="21" cy="7" r="3" fill="#E9A23B"></circle></svg>Too Flat</a></header>
+<header class="top"><a class="brand" href="./">__LOGO__</a></header>
 <section class="hero"><div>
 <h1>The hilliest day hikes, found for you</h1>
 <p>Too Flat searches every footpath around a city for the walks with the most climbing, then keeps only the good ones.</p>
@@ -76,14 +76,14 @@ def write_landing(site, pages, stats):
     cards = []
     for name, title in pages.items():
         st = stats.get(name)
-        if st and (site / name / "index.html").exists():
+        if st and (site / name / "offline.html").exists():
             meta = (f"{st['n']} loops · {st['kmin']}–{st['kmax']} km · up to {st['gain']} m of climbing")
-            cards.append(f'<li><a class="card" href="{name}/"><div><b>{title}</b>'
+            cards.append(f'<li><a class="card" href="{name}/offline.html"><div><b>{title}</b>'
                          f'<span class="meta">{meta}</span></div><span class="go">Open</span></a></li>')
         else:
             cards.append(f'<li><div class="card" aria-disabled="true"><div><b>{title}</b>'
                          f'<span class="meta">Not built yet</span></div><span class="soon">Coming soon</span></div></li>')
-    (site / "index.html").write_text(LANDING.replace("__FONT_CSS__", font_css()).replace("__CARDS__", "\n".join(cards)))
+    (site / "index.html").write_text(LANDING.replace("__FONT_CSS__", font_css()).replace("__LOGO__", LOGO).replace("__CARDS__", "\n".join(cards)))
     print(f"wrote {site / 'index.html'}")
 
 
@@ -119,10 +119,24 @@ for name, title in PAGES.items():
         bundle_index(index)
         out = ROOT / "site" / name
         out.mkdir(parents=True, exist_ok=True)
-        shutil.copy(index, out / "index.html")
-    print(f"wrote {out / 'index.html'} ({len(routes)} routes)")
+        # the one-file page that works offline; /<area>/ itself sends visitors to the map app
+        shutil.copy(index, out / "offline.html")
+        shutil.copy(index, out / "index.html")  # replaced by a redirect once the app is built
+    print(f"wrote {out / 'offline.html'} ({len(routes)} routes)")
 
 write_landing(ROOT / "site", PAGES, stats)
+
+
+REDIRECT = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Too Flat</title>
+<script>
+var m = location.hash.match(/^#loop-(\\d+)$/);
+location.replace("/?" + (m ? "loop=__AREA__-" + m[1] : "area=__AREA__"));
+</script>
+<meta http-equiv="refresh" content="0; url=/?area=__AREA__">
+</head><body><p>The loops are on the <a href="/?area=__AREA__">map</a>.
+A version that works offline is <a href="offline.html">here</a>.</p></body></html>
+"""
 
 
 def build_app(site):
@@ -144,6 +158,11 @@ def build_app(site):
             shutil.copytree(p, dest)
         else:
             shutil.copy(p, dest)
+    # The map app replaces the area pages (Arwin, 23 Dec: a selected loop lives on the big map).
+    # Links already shared, /<area>/ and /<area>/#loop-N, land on the same loop in the app.
+    for name in PAGES:
+        if (site / name / "offline.html").exists():
+            (site / name / "index.html").write_text(REDIRECT.replace("__AREA__", name))
     print(f"wrote the map app into {site}")
 
 
