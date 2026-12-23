@@ -76,7 +76,7 @@ export default function App() {
   }, [making?.done, drafts]);
   const [flow, setFlow] = useState<'find' | 'make'>('find');
   const [spec, setSpec] = useState<Spec>({ len: 'mid', climb: [], exact: false });
-  const [shared, setShared] = useState<'idle' | 'busy' | 'gone'>('idle');
+  const [shared, setShared] = useState<'idle' | 'busy' | 'gone' | 'removed'>('idle');
   const [coverReady, setCoverReady] = useState(false);
   const makeAbort = useRef<AbortController | null>(null);
   useEffect(() => { coverageReady.then(() => setCoverReady(true)); }, []);
@@ -141,6 +141,14 @@ export default function App() {
   const allLoops = useMemo(() => [...listed, ...found.filter(f => !mine.some(m => m.id === f.id))], [listed, found, mine]);
   const byId = useMemo(() => new Map<string, Loop>(allLoops.map(l => [l.id, l])), [allLoops]);
   const selected = (selectedId && byId.get(selectedId)) || null;
+  // a link to a hike that has since been taken off the list: say so and show its area instead
+  useEffect(() => {
+    if (!data || !selectedId || selectedId.startsWith('r-') || byId.has(selectedId)) return;
+    const area = data.areas.find(a => selectedId.startsWith(`${a.id}-`));
+    setShared('removed'); setSelectedId(null);
+    history.replaceState(null, '', area ? `/?area=${area.id}` : '/');
+    if (area) setFocus({ bounds: area.bounds, key: Date.now() });
+  }, [data, byId, selectedId]);
 
   useEffect(() => {
     setDetail(null);
