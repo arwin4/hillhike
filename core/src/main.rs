@@ -1,7 +1,7 @@
 //! Command-line search over a graph file, for comparing with the Python search.
 //!
 //!     hillhike-core GRAPH.hhg [seed=N] [name=value,...] [--json OUT.json] [--threads N]
-//!     hillhike-core --tiles DIR LAT LON [seed=N] [name=value,...] [--json OUT.json]
+//!     hillhike-core --tiles DIR LAT LON [seed=N] [name=value,...] [--json OUT.json] [--exact]
 //!
 //! The second form loads the network tiles around a point (hillhike/tiles.py) and searches
 //! from there, as the phone does.
@@ -41,8 +41,12 @@ fn main() {
     let mut json_out = None;
     let mut seed0 = 1000u64;
     let mut threads = 1usize;
+    let mut exact = false;
     while i < args.len() {
-        if args[i] == "--threads" {
+        if args[i] == "--exact" {
+            exact = true;
+            i += 1;
+        } else if args[i] == "--threads" {
             threads = args.get(i + 1).and_then(|v| v.parse().ok()).expect("--threads N");
             i += 2;
         } else if args[i] == "--json" {
@@ -67,7 +71,8 @@ fn main() {
         let t1 = Instant::now();
         for k in 0..p.trials as u64 {
             let ts = Instant::now();
-            match s.trial(s.start_for(seed0 + k), seed0 + k) {
+            let st = if exact { g.nearest_usable(0.0, 0.0) } else { s.start_for(seed0 + k) };
+            match s.trial(st, seed0 + k) {
                 Ok(f) => {
                     let m = &f.eval.mt;
                     println!("seed {} (start {}): score {:.0}, {:.1} km, {:.0} m, {:.0}% paved, in {:.2}s",

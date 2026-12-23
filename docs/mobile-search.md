@@ -131,3 +131,12 @@ link, so it is checked (format, size, plausible walk: steps under 2 km, 1–60 k
 its length and climbing are measured here (about 5% under the search's figure, which smooths
 first), it is marked `fromLink`, and it is never published as one of ours: only a recipe is
 rerun for "Add this loop for others".
+
+## Exact start point (option)
+
+findLoops({..., exact: true}) starts every loop at the chosen point itself, snapped to the
+nearest path (startKind "point"). If its first 12 seeds give no loop, it goes on by itself with
+the starts near the point (progress.fellBack), whose startKm is the distance from the point.
+An exact recipe ends in `_e`; links without it are area searches as before.
+London, 12 tries at 5–10 / 10–20 / 20–30 km, exact: Box Hill 10/7/5, Leith Hill 11/5/8,
+Dorking centre 8/5/5, Henley and Sevenoaks 0 (so they fall back).

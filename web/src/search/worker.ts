@@ -1,6 +1,6 @@
 // Runs the Rust loop search (hillhike_core.wasm, built from core/) off the main thread.
 // In:  {type: 'init', wasm: ArrayBuffer, tiles: ArrayBuffer, lat, lon, params}
-//      {type: 'trial', seed}
+//      {type: 'trial', seed, exact?}   exact: from the point itself, not the starts near it
 // Out: {type: 'ready'} | {type: 'error', message} | {type: 'trial', seed, loop | rejected}
 
 interface Exports {
@@ -9,6 +9,7 @@ interface Exports {
   set_params(ptr: number, len: number): number;
   assemble(ptr: number, len: number, lat: number, lon: number): number;
   trial(seed: number): number;
+  trial_exact(seed: number): number;
   out_ptr(): number;
   out_len(): number;
 }
@@ -36,7 +37,7 @@ self.onmessage = async ({ data }: MessageEvent) => {
       ex = e;
       postMessage({ type: 'ready' });
     } else if (data.type === 'trial' && ex) {
-      const ok = ex.trial(data.seed);
+      const ok = data.exact ? ex.trial_exact(data.seed) : ex.trial(data.seed);
       const out = JSON.parse(readOut(ex));
       postMessage(ok ? { type: 'trial', seed: data.seed, loop: out } : { type: 'trial', seed: data.seed, rejected: out.rejected });
     }
