@@ -7,7 +7,7 @@
 .find input::-webkit-search-cancel-button { display: none; }
 .find .glass { flex: none; margin: 0 0 0 16px; color: var(--ink2); }
 /* Near me sits inside the search pill: one control for "where" instead of a row of buttons */
-.near { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: var(--target); padding: 0 16px 0 12px; border: var(--border) solid var(--ink);
+.near { flex: none; display: grid; place-items: center; width: var(--target); height: var(--target); padding: 0; border: var(--border) solid var(--ink);
   border-radius: var(--pill); background: var(--sun); color: var(--ink); font: inherit; font-weight: 700; font-size: var(--t-ui); cursor: pointer; white-space: nowrap; }
 .near:hover { background: var(--sun-deep); }
 .near:disabled { opacity: .7; cursor: progress; }

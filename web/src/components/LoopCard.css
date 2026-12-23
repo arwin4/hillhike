@@ -24,3 +24,7 @@
 .nums b { font-weight: 650; }
 /* the list the cards sit in */
 .loops { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+/* length and grade on the map picture, opposite the climb flag, on a pill that reads over any map */
+.pvbox .facts { position: absolute; right: 10px; bottom: 12px; display: inline-flex; align-items: center; gap: 10px; height: 28px; padding: 0 10px;
+  border-radius: var(--pill); background: rgb(255 255 255 / .92); color: var(--ink); font-size: var(--t-ui); font-weight: 650; font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 3px rgb(30 43 34 / .18); }

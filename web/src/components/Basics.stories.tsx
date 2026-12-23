@@ -1,3 +1,4 @@
+import Grade from './Grade';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import Logo from './Logo';
 import StartIcon from './StartIcon';
@@ -21,6 +22,9 @@ export const Bar: Story = {
 export const StartSigns: Story = {
   render: () => <p className="meta"><StartIcon kind="car park" />Leatherhead Downs <StartIcon kind="station" />Gomshall</p>,
 };
+export const SteepnessGrades: Story = {
+  render: () => <p style={{ display: 'grid', gap: 8 }}>{[18, 28, 40, 62].map(m => <Grade key={m} mPerKm={m} />)}</p>,
+};
 export const ElevationProfile: Story = { render: () => <Profile ele={detail.ele} km={loops[0].km} /> };
 export const Buttons: Story = {
   render: () => (
@@ -28,8 +32,6 @@ export const Buttons: Story = {
       <a className="btn primary wide" href="#top">Download GPX</a>
       <button type="button" className="btn">Directions to start</button>
       <button type="button" className="btn">Share</button>
-      <button type="button" className="btn wide make">Generate your own hikes</button>
-      <button type="button" className="btn wide make" disabled>Generate hikes (disabled)</button>
     </div>
   ),
 };

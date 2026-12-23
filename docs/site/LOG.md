@@ -329,3 +329,17 @@ site_check 70/80, nothing clipped, no axe issues, no cursor faults.
    (picking it opens that step there), else "No loops yet", listed last. No distances.
 6. 3D terrain exaggeration 1.35 → 1.8; the hillshade is unchanged.
 site_check 69/80, no faults; story_check 34 stories, 0 faults.
+
+## 23 Dec 2026, round 10b: steepness grades and a calmer home panel
+
+1. Steepness grade (Arwin: four levels, shown as four bars): Rolling under 25, Hilly 25–35, Steep 35–50,
+   Very steep 50+ m per km. Over the 148 live loops that splits 32 / 44 / 55 / 17, so no level swallows
+   the list. Cards show length and grade on the map picture, bottom right; the opened loop keeps the exact rate.
+   The list filter and the generate step use the same grades (Any | Hilly+ | Steep+).
+2. Home panel, after "getting close to being messy": Near me is a round icon in the search pill; one line
+   over the list holds its heading, Clear and a single Filter (length and climbing in a popover, with a count
+   when set); "Generate your own hikes" is the first card of the list. Three blocks instead of five.
+3. After Near me the panel scrolls just enough to show the nearest loop whole (the new first card pushed it
+   below the fold: F2 dropped to 0 and is back).
+4. Checks: site_check 69/80 (unchanged; only the Mapterhorn credit link counts as small), 37 stories with 0
+   faults, generate run 5 cards at the end and none during, keyboard and place-search runs clean.

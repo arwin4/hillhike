@@ -6,3 +6,11 @@
 /* filters read as quiet text with a caret, not a second row of buttons */
 .filters select { flex: none; field-sizing: content; border-color: transparent; background-color: transparent; padding-left: 10px; font-weight: 650; }
 .filters select:hover, .filters select:focus-visible { border-color: var(--line); }
+/* the first card of the list opens the generate step: card shape and width, lower, no dashed pill */
+.gencard { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 0 16px; text-align: left; cursor: pointer;
+  border: var(--border) solid var(--ink); border-radius: var(--radius); background: var(--sun); color: var(--ink); box-shadow: var(--shadow);
+  font: inherit; font-size: var(--t-ui); font-weight: 750; transition: box-shadow 150ms ease-out, translate 150ms ease-out; }
+.gencard:hover { box-shadow: 4px 4px 0 var(--ink); translate: -1px -1px; }
+.gencard:active { translate: 0 0; box-shadow: none; }
+.gencard span:first-of-type { flex: 1; }
+.gencard .go { font-size: 1.2em; }
