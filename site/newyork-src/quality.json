@@ -1,0 +1,90 @@
+[
+{
+"n": 1,
+"q": 85.9,
+"why": [
+"No long straights",
+"No doubling back"
+]
+},
+{
+"n": 2,
+"q": 89.6,
+"why": [
+"No doubling back",
+"Away from villages"
+]
+},
+{
+"n": 3,
+"q": 95.2,
+"why": [
+"100% woods & heath",
+"No long straights"
+]
+},
+{
+"n": 4,
+"q": 86.0,
+"why": [
+"No doubling back",
+"Away from villages"
+]
+},
+{
+"n": 5,
+"q": 93.2,
+"why": [
+"No tarmac",
+"No long straights"
+]
+},
+{
+"n": 6,
+"q": 92.6,
+"why": [
+"2% tarmac",
+"No long straights"
+]
+},
+{
+"n": 7,
+"q": 90.9,
+"why": [
+"1% tarmac",
+"No doubling back"
+]
+},
+{
+"n": 8,
+"q": 99.6,
+"why": [
+"100% woods & heath",
+"No tarmac"
+]
+},
+{
+"n": 9,
+"q": 87.7,
+"why": [
+"No long straights",
+"No doubling back"
+]
+},
+{
+"n": 10,
+"q": 98.5,
+"why": [
+"100% woods & heath",
+"No tarmac"
+]
+},
+{
+"n": 11,
+"q": 94.5,
+"why": [
+"100% woods & heath",
+"No long straights"
+]
+}
+]
