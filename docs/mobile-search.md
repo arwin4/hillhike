@@ -111,3 +111,12 @@ check a country with `compare_dem.py` before relying on them there.
    seed noise (Rust lower on Box Hill, higher on St Martha); at 20 trials Rust matches Python
    on Box Hill and beats it on Leith Hill and St Martha, still about 2.8× faster.
 4. "Add this loop for others": the phone sends a recipe, a nightly job reruns it.
+
+## Towns with few good starts (23 Dec)
+
+A searched place is an area: the search starts from up to 8 car parks, stations and the
+nearest path junction within 3 km, and fills any slots left from up to 6 km (Henley had 3
+within 3 km: 0 loops before, 4/6/3 of 24 tries at 5–10/10–20/20–30 km after). Sevenoaks still
+finds almost none: within 5 km its unpaved paths are 134 pieces, the largest 24 km, joined by
+lanes (Dorking: largest 104 km), so nearly every loop breaks the 10% tarmac rule. That is the
+map plus the rule, not the search.
