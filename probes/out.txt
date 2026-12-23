@@ -1,73 +1,63 @@
-== ign wcs caps
-HTTP 404 application/json; charset=utf-8 52B
-{
-  "message":"no Route matched with those values"
-}
-== ign wcs describe highres
-HTTP 404 application/json; charset=utf-8 52B
-{
-  "message":"no Route matched with those values"
-}
-== ign wcs getcoverage geotiff
-HTTP 404 application/json; charset=utf-8 52B
-{
-  "message":"no Route matched with those values"
-}
-== ign wms-r bil
-HTTP 200 image/x-bil;bits=32 640000B
-µf/C`u/CgÅ/C+ê/Còô/C<Æ/C1≥/CF∆/CÕÃ/CÃÃ/CŒÃ/CŒÃ/CÕÃ/C—Ã/Ch‰/CfÊ/CgÊ/CfÊ/CfÊ/CfÊ/CUÊ/C7Ê/CBÊ/CaÊ/C5›/C%÷/CW⁄/CZÂ/CfÊ/CeÊ/CgÊ/CfÊ/CgÊ/CgÊ/ChÊ/C0Á/C¯/CÊ˛/C0C0CÇ0CD	0Cp0C]0CV0Cê˚/C-ˇ/C0C0CË0CÆ0C÷0C%0CN0Cë0C@0CÅˇ/C1Ï/CQÍ/CœÈ/CàÊ/CÊ/Cè˜/C≈˚/C˛/CL˛/C‰˛/CÙ0C20C®0C0C0Cr˛/Cú˛/C†0Cd0C0C≤ˇ/C§0C*0Cø
-0C50C0C„!0CÂ30C[60CéG0CÂO0CÂe0Cöf0Cq~0CæÑ0C8ñ0Côô0Cö0Cs≠0CˇØ0C
-§0Cöô0Cöô0Cõô0Cöô0CÍç0CTr0C¡f0CY0C¢Q0C<C0CL=0C90C|30C}+0C¸0CŒ0C[0C0C0C0CÆ0Cß(0CÂG0C—}0C”•0C"º0Cæ„0CfÊ0CeÊ0CeÊ0CfÊ0CfÊ0CgÊ0CgÊ0CdÊ0CfÊ0CfÊ0C∫Â0C·Â0Cü⁄0C—0C»„0CñÂ0CgÊ0CfÊ0CgÊ0CfÊ0CeÊ0CeÊ0CãÓ0C1C1C
-== ign wms-r geotiff
-HTTP 200 image/geotiff 640514B
-II*êê êƒ	SÉŒÇÑÊØáT∞áæ±áÓÅ§˘@@‡9#A∞ZA±á
-ˇˇˇ)#é#ˇˇˇ)#∞á∞á∞á∞á∞á∞áÄH@F@@@G@¿\%AP-YAEPSG:2154| -99999µf/C`u/CgÅ/C+ê/Còô/C<Æ/C1≥/CF∆/CÕÃ/CÃÃ/CŒÃ/CŒÃ/CÕÃ/C—Ã/Ch‰/CfÊ/CgÊ/CfÊ/CfÊ/CfÊ/CUÊ/C7Ê
-== vlaanderen wcs caps
-HTTP 200 text/xml 13312B
-<?xml version="1.0" encoding="utf-8"?>
-<wcs:Capabilities xmlns:wcs="http://www.opengis.net/wcs/2.0" xmlns:ows="http://www.opengis.net/ows/2.0" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:gmlcov="http://www.opengis.net/gmlcov/1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.0.1" xmlns:wcscrs="http://www.opengis.net/wcs/service-extension/crs/1.0" xmlns:int="http://www.opengis.net/WCS_service-extension_interpolation/1.0" xmlns:inspire_common="http://inspire.ec.europa.eu/schemas/common/1.0" xmlns:inspire_dls="http://inspire.ec.e
-== hessen wcs
-HTTP 404 image/jpeg 19840B
-ˇÿˇ‡JFIF``ˇ·,ExifMM*1
-Greenshotˇ€C
-
-
-		
-%# , #&')*)-0-(0%()(ˇ€C
-
-
-
-(((((((((((((((((((((((((((((((((((((((((((((((((((ˇ¿ÃÕ"ˇƒˇƒR
-!Rë—1TUìî“„2AQbqí°"aÅ”#56BSt≤≥¡$3E%47CrÑ±DsÇ¬·ˇƒˇƒ8Q!°1ASaë—q"Å¡·234±BbcÇÒˇ⁄?È@ıHÛø˜π˘O’#Î?˜∏¨p >©ÚÄƒáî‘\¶•˝ä§Ê~6}@Ts?>°ô¯ŸıP-Ã¸l˙Üg„g‘@∑3Ò≥ÍüçüP‹œ∆œ®f~6}@Ts?>°ô¯ŸıP-Ã¸l˙Üg„g‘@∑3Ò≥ÍüçüP‹œ∆œ®f~6}@T
-== hrdem caps
-HTTP 308 text/html 180B
-<html>
-<head><title>308 Permanent Redirect</title></head>
-<body>
-<center><h1>308 Permanent Redirect</h1></center>
-<hr><center>nginx/1.24.0 (Ubuntu)</center>
-</body>
-</html>
-
-== ga caps
-HTTP 200 text/xml 9512B
-<?xml version="1.0" encoding="UTF-8"?>
-<wcs:Capabilities xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ows="http://www.opengis.net/ows/2.0" xmlns:wcs="http://www.opengis.net/wcs/2.0" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:crs="http://www.opengis.net/wcs/service-extension/crs/1.0" xmlns:int="http://www.opengis.net/WCS_service-extension_interpolation/1.0" xmlns="http://www.opengis.net/ows/2.0" xmlns:xlink="http://www.w3.org/1999/xlink" xsi:schemaLocation="http://www.opengis.net/wcs/2.0 http://schemas.opengis.net/wcs/2.0/wcsAll.xsd" version="2.0.1">
-	<ows:ServiceIdentific
 Traceback (most recent call last):
-  File "/home/runner/work/hillhike/hillhike/probes/sample.py", line 17, in <module>
-    v = float(r.sample([lat], [lon])[0])
-              ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/hillhike/hillhike/probes/sample.py", line 23, in <module>
+    v = r.sample(lat, lon)
+        ^^^^^^^^^^^^^^^^^^
   File "/home/runner/work/hillhike/hillhike/hillhike/dem.py", line 294, in sample
     a = self._tile(i, j)
         ^^^^^^^^^^^^^^^^
   File "/home/runner/work/hillhike/hillhike/hillhike/dem.py", line 263, in _tile
     a = self._fetch_tile(i, j)
         ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/hillhike/hillhike/hillhike/dem.py", line 196, in _fetch_tile
+    self._discover()
 RuntimeError: hrdem: no coverages in capabilities
-ign: 79.6 m at Chevreuse plateau (expected about 160)
-usgs18: 51.6 m at Bear Mountain summit (expected about 390)
+/home/runner/work/hillhike/hillhike/probes/sample.py:27: RuntimeWarning: All-NaN slice encountered
+  print(f"   tile shape {a.shape} min {np.nanmin(a):.1f} max {np.nanmax(a):.1f} nan {np.isnan(a).mean():.2f}")
+ign: [83.0, 114.6, 106.6, 157.0, 170.9, 78.3]
+   terrarium [90.1, 125.6, 107.1, 154.5, 171.6, 79.7]
+   tile shape (400, 400) min 98.2 max 177.6 nan 0.00
+  [usgs18] HTTP 504, waiting before retry
+  [usgs18] HTTP 504, waiting before retry
+  [usgs18] HTTP 504, waiting before retry
+usgs18: [52.1, 25.7, 114.8, 226.2, 259.1, 98.5]
+   terrarium [52.7, 8.2, 114.0, 224.1, 266.2, 111.4]
+   tile shape (400, 400) min 89.5 max 396.3 nan 0.00
 hrdem: FAILED
   [ga5m] coverage Coverage1, axes ('y', 'x')
-ga5m: nan m at Mount Dandenong (expected about 600)
+ga5m: [nan, nan, nan, nan, nan, nan]
+   terrarium [419.0, 484.0, 484.0, 195.0, 349.0, 576.0]
+   tile shape (400, 400) min nan max nan nan 1.00
+https://datacube.services.geo.ca/ows/elevation?service=WCS&request=GetCapabilities&version=2.0.1 200 https://datacube.services.geo.ca/wrapper/ogc/elevation-hrdem-mosaic?service=WCS&request=GetCapabilities&version=2.0.1
+  ids: []
+https://datacube.services.geo.ca/ows/elevation/?service=WCS&request=GetCapabilities&version=2.0.1 200 https://datacube.services.geo.ca/wrapper/ogc/elevation-hrdem-mosaic?service=WCS&request=GetCapabilities&version=2.0.1
+  ids: []
+ga describe: <?xml version="1.0" encoding="UTF-8"?>
+<wcs:CoverageDescriptions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+ xmlns="http://www.opengis.net/gml/3.2"
+ xmlns:wcs="http://www.opengis.net/wcs/2.0"
+ xmlns:ows="http://www.opengis.net/ows/2.0"
+ xmlns:gml="http://www.opengis.net/gml/3.2"
+ xmlns:gmlcov="http://www.opengis.net/gmlcov/1.0"
+ xmlns:swe="http://www.opengis.net/swe/2.0"
+ xmlns:crs="http://www.opengis.net/wcs/service-extension/crs/1.0"
+ xmlns:xlink="http://www.w3.org/1999/xlink"
+ xsi:schemaLocation="http://www.opengis.net/wcs/2.0 http://schemas.opengis.net/wcs/2.0/wcsDescribeCoverage.xsd http://www.opengis.net/swe/2.0 http://schemas.opengis.net/sweCommon/2.0/swe.xsd">
+  <wcs:CoverageDescription>     <gml:boundedBy>
+      <gml:Envelope srsName="http://www.opengis.net/def/crs/EPSG/0/4283" axisLabels="y x" uomLabels="Degree Degree" srsDimension="2">
+        <gml:lowerCorner>-43.4627694419141051 114.09855219640832</gml:lowerCorner>
+        <gml:upperCorner>-9.86608416402494015 153.677464491257865</gml:upperCorner>
+      </gml:Envelope>
+   </gml:boundedBy>
+    <wcs:CoverageId>Coverage1</wcs:CoverageId>
+    <gml:domainSet>
+      <gml:RectifiedGrid gml:id="grid_Coverage1" dimension="2">
+        <gml:limits>
+          <gml:GridEnvelope>
+            <gml:low>0 0</gml:low>
+            <gml:high>651082 718786</gml:high>
+          </gml:GridEnvelope>
+        </gml:limits>
+        <gml:axisLabels>y x</gml:axisLabels>
+        <gml:origin>
+          <gml:Point gml:id="grid_origin
 geofabrik ile-de-france 301
