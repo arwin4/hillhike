@@ -1,0 +1,74 @@
+# Cologne and Bonn: loops in the Siebengebirge, the Bergisches Land, the Sieg valley and the
+# northern Eifel, reached by train. Areas are found from the terrain (auto_hotspots below).
+# Ruhr areas north of 51.22° N belong to ruhr.yaml, so the two lists don't repeat each other.
+title: Hilly loops near Cologne
+home: {lat: 50.9430, lon: 6.9589}       # Köln Hbf; distances are measured from here
+max_drive_min: null                     # no drive limit: start points are stations and car parks
+drive_times: false
+cache_dir: cache_cologne
+out_dir: out_cologne
+geofabrik:
+  europe/germany/nordrhein-westfalen/koeln-regbez: data/koeln-regbez.osm.pbf
+  europe/germany/nordrhein-westfalen/duesseldorf-regbez: data/duesseldorf-regbez.osm.pbf
+  europe/germany/nordrhein-westfalen/arnsberg-regbez: data/arnsberg-regbez.osm.pbf
+pbf_files:
+  - data/koeln-regbez.osm.pbf
+  - data/duesseldorf-regbez.osm.pbf
+  - data/arnsberg-regbez.osm.pbf
+margin_km: 7
+auto_hotspots:
+  region: [50.58, 6.20, 51.22, 7.80]    # south, west, north, east; kept inside NRW, where the elevation is
+  detect_dem: terrarium                 # worldwide tiles to find the areas (os50 is Great Britain only)
+  dem: [nrw]                            # Geobasis NRW 1 m bare earth for the search itself
+  radius_km: 5
+  min_relief_m: 150                     # terrarium reads about 1.2x the os50 relief (London check)
+  max_home_km: 60
+  station_within_km: 8
+  suppress_km: 8
+  max_count: 12
+
+dem_resolution_m: 5
+constraints: {min_km: 15, max_km: 30, max_paved_frac: 0.10}
+
+# The rest of the settings are the same as config.yaml (the code reads every section from the profile).
+# score = gain - per_km*km - per_revisit_m*revisit_m - per_repeat_climb*repeat_climbs
+score:
+  per_km: 18             # each km must earn 18 m of climbing to be worth adding
+  per_revisit_m: 0.5     # per metre walked alongside or over an earlier part of the loop
+  per_repeat_climb: 40   # per climb to a summit already visited
+  per_parallel_m: 0.15   # per metre running 40-100 m beside an earlier part (a parallel path)
+  per_scenic_km: 5       # climbing credit per km through woods, heath, water or nature reserve
+
+metrics:
+  smooth_m: 25           # elevation smoothing window before counting climbing
+  gain_threshold_m: 1.0  # hysteresis: rises smaller than this are ignored
+  revisit_radius_m: 40   # how close counts as "alongside" an earlier part of the loop
+  revisit_gap_m: 1000    # ...if that part is at least this far back along the loop
+  revisit_min_run_m: 150 # ...for at least this long (so plain crossings are free)
+  climb_min_m: 8         # smallest rise counted as a separate climb
+  summit_radius_m: 150   # two climbs ending this close together reach the same summit
+  parallel_radius_m: 100 # outer edge of the 'parallel path' band (between revisit_radius_m and this)
+
+surface_weights:         # routing cost multipliers per metre
+  unpaved: 1.0
+  steps: 1.3
+  paved: 4.0
+  busy_road: 8.0
+
+search:
+  starts_per_hotspot: 10
+  trials_per_start: 10   # loops built per start point
+  improve_iters: 80      # improvement moves per loop
+  climb_bonus: 40        # how strongly the router is pulled onto slopes
+  corridor_factor: 4     # cost multiplier for paths running next to the loop so far
+  waypoint_radius_m: 450
+  workers: 0             # parallel processes; 0 = all CPU cores
+  grasp_prob: 0.5        # share of improvement moves using the GRASP detour (see docs/design.md)
+  scenery_discount: 0.25 # routing cost cut by this share for a metre inside woods, heath or water
+
+selection:
+  count: 50              # at most this many loops in the list
+  min_score: -136        # and only loops scoring at least this (see README before changing per_km)
+  max_per_region: 3      # loops per area
+  band_km: 5             # one loop per area per length band of this width (unless one_per_band: false)
+  max_overlap: 0.25      # max share of a loop that may overlap a loop already listed

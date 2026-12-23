@@ -90,11 +90,17 @@ def write_landing(site, pages, stats):
 PAGES = {
     "london": "Hilly loops near London",
     "arnhem": "Hilly loops near Arnhem",
+    "cologne": "Hilly loops near Cologne",
+    "ruhr": "Hilly loops near the Ruhr",
+    "birmingham": "Hilly loops near Birmingham",
 }
 # the relief credit names the elevation data each city actually uses
 RELIEF = {
     "london": "Environment Agency LIDAR, OS Terrain 50 © Crown copyright",
     "arnhem": "AHN, Geobasis NRW",
+    "cologne": "Geobasis NRW",
+    "ruhr": "Geobasis NRW",
+    "birmingham": "OS Terrain 50 © Crown copyright",
 }
 
 stats = {}

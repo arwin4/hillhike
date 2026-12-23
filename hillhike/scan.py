@@ -1,7 +1,7 @@
 """Find hilly areas automatically, so a new city needs a region and a home point, not a list.
 
-The land is sampled on a coarse grid (250 m by default) from OS Terrain 50, the one elevation
-source that covers all of Great Britain without rate limits. Relief is the height range inside
+The land is sampled on a coarse grid (250 m by default) from OS Terrain 50 in Great Britain
+(no rate limits), or from the worldwide Terrain Tiles elsewhere (`detect_dem: terrarium`). Relief is the height range inside
 a 2 km window; areas are where that relief is high on average over about 3 km. Peaks are picked
 greedily, each one suppressing its neighbourhood, and kept only if a railway station is close
 enough to act as the way in by train and the peak is within a day trip of home.
@@ -31,7 +31,9 @@ DEFAULTS = {
     "max_home_km": 65,         # straight-line limit from home (rail distance is not modelled)
     "station_within_km": 8,    # a railway station must be this close to the peak
     "max_count": 12,
-    "dem": ["ea", "os50"],     # elevation for the search itself (detection always uses os50)
+    "dem": ["ea", "os50"],     # elevation for the search itself
+    "detect_dem": "os50",      # elevation for finding the areas: os50 (GB) or terrarium (anywhere)
+    "sea_below_m": None,       # heights below this count as sea (terrarium has bathymetry)
 }
 
 
@@ -70,7 +72,7 @@ def stations(pbf_files, bbox, cache_dir):
     return out
 
 
-def elevation_grid(bbox, cache_dir, cell_m):
+def elevation_grid(bbox, cache_dir, cell_m, source="os50", sea_below_m=None):
     """Land heights on a regular lat/lon grid, row 0 at the south edge. Sea is NaN."""
     south, west, north, east = bbox
     lat0 = (south + north) / 2
@@ -78,10 +80,12 @@ def elevation_grid(bbox, cache_dir, cell_m):
     dlon = cell_m / (111320.0 * math.cos(math.radians(lat0)))
     lats = np.arange(south, north, dlat)
     lons = np.arange(west, east, dlon)
-    raster = make_raster("os50", Path(cache_dir), res=50.0)
+    raster = make_raster(source, Path(cache_dir), res=50.0)
     raster.ensure_bbox(bbox)
     lon2, lat2 = np.meshgrid(lons, lats)
     z = raster.sample(lat2.ravel(), lon2.ravel()).reshape(lat2.shape)
+    if sea_below_m is not None:
+        z[z < sea_below_m] = np.nan
     return lats, lons, z
 
 
@@ -126,7 +130,7 @@ def detect(cfg, base, cache_dir):
     if not st:
         raise RuntimeError("no railway stations in the region; check pbf_files")
 
-    lats, lons, z = elevation_grid(bbox, cache_dir, a["cell_m"])
+    lats, lons, z = elevation_grid(bbox, cache_dir, a["cell_m"], a["detect_dem"], a["sea_below_m"])
     strength = hill_strength(z, a["cell_m"], a["window_m"], a["smooth_m"])
     cell_km = a["cell_m"] / 1000.0
 

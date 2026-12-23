@@ -55,6 +55,7 @@ CREDITS = {
     "ahn": "AHN", "nrw": "Geobasis NRW",
     "ea": "Environment Agency LIDAR (OGL)", "ea1m": "Environment Agency LIDAR (OGL)",
     "os50": "OS Terrain 50 © Crown copyright",
+    "terrarium": "Mapzen Terrain Tiles (SRTM and others)",
 }
 
 
@@ -67,6 +68,8 @@ def make_raster(name, cache_dir, res=5.0):
     """The raster for one provider name as used in config.yaml (`dem:` lists)."""
     if name == "os50":
         r = Terrain50Raster(cache_dir)
+    elif name == "terrarium":
+        r = TerrariumRaster(cache_dir)
     else:
         r = WCSRaster(name, cache_dir, res=res)
     r.failed = name in UNAVAILABLE
@@ -336,6 +339,75 @@ class Terrain50Raster(WCSRaster):
             if not asc:
                 return nan
             return read_asc(iz.read(asc[0]).decode("ascii"), self.n)
+
+
+TERRARIUM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
+
+
+class TerrariumRaster:
+    """Mapzen/AWS Terrain Tiles: worldwide, open, about 50 m at zoom 11 in these latitudes.
+    Only used to *find* hilly areas (scan.py) outside Great Britain. It is a blend of
+    surface models, so it measures treetops in forests and must not score loops."""
+
+    def __init__(self, cache_dir, zoom=11):
+        self.name = "terrarium"
+        self.zoom = zoom
+        self.dir = Path(cache_dir) / f"dem_terrarium_{zoom}"
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.tiles = {}
+        self.failed = False
+
+    def _xy(self, lat, lon):
+        n = 2 ** self.zoom
+        x = (np.asarray(lon) + 180.0) / 360.0 * n
+        lr = np.radians(np.asarray(lat))
+        y = (1 - np.log(np.tan(lr) + 1 / np.cos(lr)) / math.pi) / 2 * n
+        return x, y
+
+    def _tile(self, tx, ty):
+        if (tx, ty) in self.tiles:
+            return self.tiles[(tx, ty)]
+        path = self.dir / f"{tx}_{ty}.npy"
+        if path.exists():
+            a = np.load(path)
+        else:
+            from PIL import Image
+            url = TERRARIUM.format(z=self.zoom, x=tx, y=ty)
+            for attempt in range(4):
+                try:
+                    r = requests.get(url, timeout=60, headers={"User-Agent": USER_AGENT})
+                    r.raise_for_status()
+                    break
+                except requests.RequestException:
+                    if attempt == 3:
+                        raise
+                    time.sleep(2 ** attempt)
+            rgb = np.asarray(Image.open(io.BytesIO(r.content)).convert("RGB"), dtype=np.float32)
+            a = (rgb[..., 0] * 256 + rgb[..., 1] + rgb[..., 2] / 256 - 32768).astype(np.float32)
+            np.save(path, a)
+        self.tiles[(tx, ty)] = a
+        return a
+
+    def ensure_bbox(self, bbox, budget=None):
+        s, w, n, e = bbox
+        x0, y1 = self._xy(s, w)
+        x1, y0 = self._xy(n, e)
+        for tx in range(int(x0), int(x1) + 1):
+            for ty in range(int(y0), int(y1) + 1):
+                self._tile(tx, ty)
+
+    def sample(self, lat, lon):
+        """Nearest-pixel sample; NaN at sea (bathymetry is below zero there)."""
+        x, y = self._xy(np.atleast_1d(lat), np.atleast_1d(lon))
+        tx, ty = np.floor(x).astype(int), np.floor(y).astype(int)
+        out = np.full(x.shape, np.nan)
+        for i, j in set(zip(tx.tolist(), ty.tolist())):
+            m = (tx == i) & (ty == j)
+            a = self._tile(i, j)
+            px = np.clip(((x[m] - i) * a.shape[1]).astype(int), 0, a.shape[1] - 1)
+            py = np.clip(((y[m] - j) * a.shape[0]).astype(int), 0, a.shape[0] - 1)
+            out[m] = a[py, px]
+        return out
 
 
 def read_asc(text, n):
