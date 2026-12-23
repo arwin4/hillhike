@@ -45,13 +45,21 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Profile paths (arnhem is config.yaml; the others are <city>.yaml)
+        id: prof
+        run: |
+          f=${{ matrix.city }}.yaml; [ "${{ matrix.city }}" = arnhem ] && f=config.yaml
+          echo "file=$f" >> "$GITHUB_OUTPUT"
+          python -m pip install -q pyyaml
+          python -c "import yaml,sys; c=yaml.safe_load(open('$f')); print('cache='+c['cache_dir']); print('out='+c['out_dir'])" >> "$GITHUB_OUTPUT"
+
       - name: Restore data and caches
         uses: actions/cache@v4
         with:
           path: |
             data
-            cache_${{ matrix.city }}
-          key: city-${{ matrix.city }}-${{ hashFiles(format('{0}.yaml', matrix.city), 'hillhike/**') }}
+            ${{ steps.prof.outputs.cache }}
+          key: city-${{ matrix.city }}-${{ hashFiles(steps.prof.outputs.file, 'hillhike/**') }}
           restore-keys: |
             city-${{ matrix.city }}-
 
@@ -59,20 +67,21 @@ jobs:
         run: python -m pip install -r requirements.txt
 
       - name: Download OpenStreetMap extracts
-        run: python -m hillhike fetch --config ${{ matrix.city }}.yaml
+        run: python -m hillhike fetch --config ${{ steps.prof.outputs.file }}
 
       - name: Find the hilly areas
-        run: python -m hillhike scan --config ${{ matrix.city }}.yaml
+        if: matrix.city != 'arnhem'   # Arnhem's areas are listed by hand
+        run: python -m hillhike scan --config ${{ steps.prof.outputs.file }}
 
       - name: Search and export the loops
-        run: python -m hillhike run --config ${{ matrix.city }}.yaml
+        run: python -m hillhike run --config ${{ steps.prof.outputs.file }}
 
       - name: Copy the token-free inputs
         run: |
           mkdir -p pack/site/${{ matrix.city }}-src/basemap pack/site/${{ matrix.city }}-src/gpx
-          cp out_${{ matrix.city }}/routes.js out_${{ matrix.city }}/leaflet.js pack/site/${{ matrix.city }}-src/
-          cp out_${{ matrix.city }}/basemap/* pack/site/${{ matrix.city }}-src/basemap/
-          cp out_${{ matrix.city }}/gpx/* pack/site/${{ matrix.city }}-src/gpx/
+          cp ${{ steps.prof.outputs.out }}/routes.js ${{ steps.prof.outputs.out }}/leaflet.js pack/site/${{ matrix.city }}-src/
+          cp ${{ steps.prof.outputs.out }}/basemap/* pack/site/${{ matrix.city }}-src/basemap/
+          cp ${{ steps.prof.outputs.out }}/gpx/* pack/site/${{ matrix.city }}-src/gpx/
 
       - uses: actions/upload-artifact@v4
         with:
