@@ -69,11 +69,33 @@ Elevation for those tiles: national laser data where we have a provider (AHN, NR
 Terrain tiles are fine for England but not for the Netherlands or Germany (see above), so
 check a country with `compare_dem.py` before relying on them there.
 
+## Network tiles and the app (built)
+
+1. `python -m hillhike tiles --config london.yaml` (workflow "Build network tiles") cuts the
+   region's paths into 0.05° × 0.08° gzip tiles (`hillhike/tiles.py`, format in its docstring)
+   with surface class, scenery share and a 10 m elevation profile baked in, into
+   `site/tiles/<name>/`. Elevation for London: terrain tiles at zoom 13 (as close to the EA data
+   as zoom 15 on the nine London loops). The Netherlands and Germany need laser data instead.
+2. `core/src/tiles.rs` joins the tiles around a point by OSM node id, samples every 5 m, keeps
+   the 2-edge-connected core and starts on the nearest junction with an unpaved path (within
+   400 m), which gives more loops under the tarmac cap than the nearest junction.
+3. `web/src/search/` runs the search in up to three Web Workers, one loop per seed (1, 2,
+   3, ...). A recipe (point, length range, seed, settings version, data version) gives the
+   same loop in any browser and from `core`'s command line (pure-Rust maths via `libm`), so
+   a share link holds the recipe, not the route, and a server could check a submitted loop by
+   running it again.
+4. Settings for the phone (`PARAMS` in `web/src/search/index.ts`): `paved_penalty=8000`
+   (Python uses 2000) and `repair_iters=40`, a second improvement pass for loops that break
+   only the tarmac cap. On ten Box Hill start points, 12 seeds each, 15–30 km: 18 loops and 6
+   start points with a loop, against 10 loops and 4 with Python's settings.
+5. Timing in emulated phone Chrome (Pixel 7 profile, cloud CPU, three workers): first
+   5–10 km loop after 0.45 s, first 20–30 km loop after about 4 s. Reproduce a loop:
+   `core/target/release/hillhike-core --tiles site/tiles/london LAT LON paved_penalty=8000,repair_iters=40,min_km=5,max_km=10 seed=N trials=1`.
+
 ## Next steps
 
-1. Compact `.hhg` v2 encoding and tiling (a fixed grid, the phone loads the tiles around the
-   start point and stitches them).
-2. A CI job that builds network tiles for one region (England south-east or Gelderland).
-3. In `web/`: "Find loops from here" on the map: pick a point, load tiles, run the worker,
-   stream loops onto the map as they are found.
-4. Stream results per trial instead of per start point, so the first loop shows in seconds.
+1. Rebuild `core/` with `core/build-wasm.sh` after changing it (the `.wasm` is committed, the
+   site host has no Rust).
+2. Laser elevation (the shared elevation store) for the Netherlands and Germany tiles.
+3. Move the city builds in CI to the Rust search, once it matches Python's loops there.
+4. "Add this loop for others": the phone sends a recipe, a nightly job reruns it.
