@@ -97,7 +97,7 @@ selection:
 tiles:
   name: london                          # served from /tiles/<name>/ on the site
   region: [50.85, -1.00, 52.00, 0.90]   # south, west, north, east (the same as auto_hotspots)
-  dem: [terrarium:13]                   # terrain tiles: within ~5% of the EA laser data on climbing (docs/mobile-search.md)
+  dem: [mapterhorn:13, os50]            # EA 1 m via Mapterhorn; zoom 13 climbs as full resolution (Box Hill 375 vs 377 m; terrarium 358)
   extracts:                             # Geofabrik regions covering it, downloaded into cache_dir/pbf
     - europe/united-kingdom/england/greater-london
     - europe/united-kingdom/england/surrey

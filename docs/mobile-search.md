@@ -172,3 +172,19 @@ their neighbour, as in `surface.runs_for`. On two Arnhem loops the Rust runs mat
 `surface.annotate` on the same line to within 0.3% of the length per class. Tiles built before
 this have no strip bits, and their loops come without `surface`: London until its tiles are
 rebuilt (it needs CI, as most of its extracts aren't in the sandbox).
+
+## More regions (23 Dec)
+
+Tile profiles `tiles-<name>.yaml` (Rhine-Ruhr, Birmingham, Paris, New York) are built by the
+"Build network tiles" workflow, which reads each profile's cache folder, so several can run at
+once. Elevation is Mapterhorn at zoom 13 (a Box Hill loop: 375 m, against 377 m at full
+resolution and 358 m from terrarium); London moved to it too. Arnhem stays on `store`:
+Mapterhorn there is GLO-30, 6% high in the Veluwe woods.
+
+Loops from 12 tries per length band (5-12, 12-20, 20-30 km): Siebengebirge 6/1/1, Harriman
+5/6/5, Bear Mountain 2/4/5, Church Stretton 6/4/4 (of 24), Box Hill 5/5/5. Thin where the paths
+are mostly tarmac under the 10% rule: Ruhr valley at Essen 0, Hohensyburg 2/1/0, Malverns 3/1/0
+(of 24), Clent 0.
+
+Made loops that are look-alikes (40% rule) of a published loop near the place are dropped and
+don't count toward the set (`progress.published`), as the published one is on the map already.

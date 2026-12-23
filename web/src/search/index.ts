@@ -18,7 +18,7 @@ import { loadIndex, type LngLat, type Loop, type Relief } from '../data';
 
 /** Tile sets the site serves. Add a name here once its tiles are in site/tiles/<name>/. */
 /** tile sets on the server; the map app also shades their tiles to show where loops can be made */
-export const SETS = ['london', 'arnhem'];
+export const SETS = ['london', 'arnhem', 'rhineruhr', 'birmingham', 'newyork', 'paris'];
 /** Search settings on top of the Rust defaults; bump SETTINGS when they change. */
 const SETTINGS = 's4';
 const PARAMS = 'paved_penalty=8000,repair_iters=40,iters=80,max_stick_m=600,reuse_free_m=40';
@@ -67,6 +67,8 @@ export interface Progress {
   fellBack?: boolean;
   /** loops dropped because they ran mostly on the paths of a better one already found */
   similar?: number;
+  /** loops dropped because they were look-alikes of a published loop near the place */
+  published?: number;
 }
 
 /** Above this share of the shorter loop on or right beside the other's paths (within about
@@ -76,10 +78,34 @@ export const SIMILAR = 0.4;
 
 type Cells = { cells: Set<string>; pts: [number, number][]; km: number };
 const CELL = 25;
-function cellsOf(l: FoundLoop): Cells {
+/** The cells a line passes through, from points every 10 m along it: published lines are
+ *  simplified (a vertex every ~150 m), so their vertices alone would miss most cells. */
+function cellsOf(l: { line: LngLat[]; km: number }): Cells {
   const k = Math.cos(l.line[0][1] * Math.PI / 180);
-  const pts = l.line.map(([lon, lat]) => [Math.floor(lon * 111320 * k / CELL), Math.floor(lat * 110540 / CELL)] as [number, number]);
+  const xy = l.line.map(([lon, lat]) => [lon * 111320 * k, lat * 110540]);
+  const pts: [number, number][] = [];
+  for (let n = 0; n < xy.length; n++) {
+    const [x, y] = xy[n];
+    const [px, py] = xy[n - 1] ?? xy[n];
+    const steps = Math.max(1, Math.ceil(Math.hypot(x - px, y - py) / 10));
+    for (let s = n === 0 ? steps : 1; s <= steps; s++) {
+      const f = s / steps;
+      pts.push([Math.floor((px + (x - px) * f) / CELL), Math.floor((py + (y - py) * f) / CELL)]);
+    }
+  }
   return { cells: new Set(pts.map(([i, j]) => `${i},${j}`)), pts, km: l.km };
+}
+
+/** Published loops whose box comes within `km` of the point, as cells: a made loop that is a
+ *  look-alike of one of these is dropped, since the published one is already on the map. */
+async function publishedNear(lat: number, lon: number, km: number): Promise<Cells[]> {
+  const idx = await loadIndex().catch(() => null);
+  if (!idx) return [];
+  const dlat = km / 110.5, dlon = km / (111.3 * Math.cos(lat * Math.PI / 180));
+  return idx.loops
+    .filter(l => l.line?.length > 1 && l.bbox[0] - dlon <= lon && lon <= l.bbox[2] + dlon
+      && l.bbox[1] - dlat <= lat && lat <= l.bbox[3] + dlat)
+    .map(cellsOf);
 }
 /** Share of the shorter loop's track points within one cell of the other loop's track. */
 function similarity(a: Cells, b: Cells): number {
@@ -270,11 +296,16 @@ export async function findLoops(
   await coverageReady;
   const want = q.want ?? 5, maxTries = q.maxTries ?? 40, until = performance.now() + (q.maxMs ?? 25000);
   const n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
-  const prog: Progress = { tried: 0, found: 0, rejected: { paved: 0, length: 0, reuse: 0, 'no route': 0 }, done: false, similar: 0 };
-  const [pool, rs] = await Promise.all([startPool(q.lat, q.lon, q.minKm, q.maxKm, n, signal), loadReliefs()]);
+  const prog: Progress = { tried: 0, found: 0, rejected: { paved: 0, length: 0, reuse: 0, 'no route': 0 }, done: false, similar: 0, published: 0 };
+  const [pool, rs, pub] = await Promise.all([startPool(q.lat, q.lon, q.minKm, q.maxKm, n, signal), loadReliefs(),
+    publishedNear(q.lat, q.lon, q.maxKm / 2 + 6)]);
   const kept: { l: FoundLoop; c: Cells }[] = [];
   const offer = (l: FoundLoop) => {
     const c = cellsOf(l);
+    if (pub.some(p => similarity(c, p) > SIMILAR)) {
+      prog.published = (prog.published ?? 0) + 1;   // not counted toward `want`: the search goes on
+      return;
+    }
     const twin = kept.find(k => similarity(c, k.c) > SIMILAR);
     if (!twin) {
       kept.push({ l, c });
