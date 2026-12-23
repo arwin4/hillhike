@@ -1,0 +1,14 @@
+.filters { display: flex; align-items: center; gap: var(--s-1); margin: 2px 0 0 -10px; }
+.filters select { flex: 1; min-width: 0; min-height: var(--target); padding: 0 34px 0 14px; border: var(--border) solid var(--line); border-radius: var(--pill);
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%231E2B22' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center;
+  font: inherit; font-size: var(--t-ui); font-weight: 600; color: var(--ink); appearance: none; cursor: pointer; }
+.filters select:hover { border-color: var(--ink); }
+/* filters read as quiet text with a caret, not a second row of buttons */
+.filters select { flex: none; field-sizing: content; border-color: transparent; background-color: transparent; padding-left: 10px; font-weight: 650; }
+.filters select:hover, .filters select:focus-visible { border-color: var(--line); }
+.listhead { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.clear { flex: none; min-height: var(--target); margin: -6px 0; /* a full-size target in a compact row */ padding: 0 16px; border: var(--border) solid var(--line); border-radius: var(--pill); background: var(--surface);
+  font: inherit; font-size: var(--t-small); font-weight: 650; letter-spacing: 0; text-transform: none; color: var(--ink); cursor: pointer; }
+.clear:hover { border-color: var(--ink); }
+.listhead { min-height: 32px; margin: 10px 0 8px; font-size: var(--t-label); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }
+.loops { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }

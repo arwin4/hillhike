@@ -22,6 +22,13 @@ SCHEMA_VERSION = 1
 AREAS = {  # area id -> title; an area is exported when its inputs exist
     "london": "London",
     "arnhem": "Arnhem",
+    "cologne": "Cologne",
+    "ruhr": "Ruhr",
+    "birmingham": "Birmingham",
+    "randstad": "Randstad",
+    "paris": "Paris",
+    "newyork": "New York",
+    "toronto": "Toronto",
 }
 
 

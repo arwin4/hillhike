@@ -56,7 +56,7 @@ dem_resolution_m: 5     # metres per elevation pixel requested from the services
 
 # Hard rules: a loop breaking any of these is never listed.
 constraints:
-  min_km: 15
+  min_km: 5
   max_km: 30
   max_paved_frac: 0.10
 
@@ -102,3 +102,16 @@ selection:
   max_per_region: 3      # loops per area
   band_km: 5             # one loop per area per length band of this width (unless one_per_band: false)
   max_overlap: 0.25      # max share of a loop that may overlap a loop already listed
+  length_classes: [[5, 12], [12, 20], [20, 30]]  # short, medium, long: ranked apart, and each gets a third of the search trials
+  max_per_class: 1       # loops per area per length class (max_per_region caps the total)
+  min_score_ref_km: 15   # min_score holds for 15 km loops and scales with length (5 km: a third of it)
+
+# Network tiles for the search on the phone (hillhike/tiles.py, core/), as in london.yaml.
+# Build: python -m hillhike tiles --config config.yaml
+tiles:
+  name: arnhem                          # served from /tiles/<name>/ on the site
+  region: [51.70, 5.40, 52.30, 6.25]    # south, west, north, east: the elevation store's Gelderland region
+  dem: [store]                          # AHN, plus NRW east of 5.85 (hillhike/elevstore.py)
+  extracts:                             # Geofabrik regions; Utrecht and Limburg are not in, so the phone is
+    - europe/netherlands/gelderland     # only offered loops where every tile within ~5 km has paths (offer)
+    - europe/germany/nordrhein-westfalen/duesseldorf-regbez

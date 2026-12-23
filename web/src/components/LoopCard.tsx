@@ -1,0 +1,23 @@
+import Preview from './Preview';
+import StartIcon from './StartIcon';
+import { fmtAway, fmtDist, fmtRate, fmtUp } from '../units';
+import { title } from '../model';
+import type { FoundLoop } from '../search';
+import type { Loop, Relief } from '../data';
+import './LoopCard.css';
+
+export default function LoopCard({ l, d, relief, hot, onPick, onHover }: { l: Loop; d: number | null; relief?: Relief; hot: boolean; onPick: (id: string) => void; onHover: (id: string | null) => void }) {
+  return (
+    <li>
+      <button type="button" className={`card${hot ? ' hot' : ''}`} onClick={() => onPick(l.id)}
+        onMouseEnter={() => onHover(l.id)} onMouseLeave={() => onHover(null)} onFocus={() => onHover(l.id)} onBlur={() => onHover(null)}>
+        <span className="pvbox"><Preview loop={l} relief={relief} /><span className="tag">↑ {fmtUp(l.gain)}</span></span>
+        <span className="body">
+          <span className="name">{title(l)}</span>
+          <span className="meta"><StartIcon kind={l.kind} />{'startKm' in l ? ((l as FoundLoop).startKm < 0.1 ? l.name : `${l.name} · ${fmtAway((l as FoundLoop).startKm)}`) : d !== null ? fmtAway(d) : l.name}</span>
+          <span className="nums"><b>{fmtDist(l.km)}</b><b>{fmtRate(l.gain_per_km)}</b></span>
+        </span>
+      </button>
+    </li>
+  );
+}

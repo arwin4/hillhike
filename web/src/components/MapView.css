@@ -1,0 +1,20 @@
+/* map controls in the site's style */
+.maplibregl-ctrl-group { border-radius: 14px !important; box-shadow: var(--shadow), 0 0 0 1px var(--line) !important; overflow: hidden; }
+.maplibregl-ctrl-group button { width: 44px !important; height: 44px !important; }
+/* map credits: small and quiet, on one line (Arwin, 23 Dec); the info button keeps a larger hit area */
+.app .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib { margin: 0 8px 8px 0; }
+.app .maplibregl-ctrl-attrib.maplibregl-compact { position: relative; min-height: 24px; min-width: 24px; padding: 0; border-radius: 12px;
+  background: rgb(255 255 255 / .72); box-shadow: none; display: flex; align-items: center; }
+.app .maplibregl-ctrl-attrib.maplibregl-compact-show { padding: 0 26px 0 9px; }
+.app .maplibregl-ctrl-attrib-inner { max-width: calc(100vw - 60px); padding: 5px 0; font: 10px/14px var(--font); color: var(--ink2); text-align: right; }
+.app .maplibregl-ctrl-attrib-inner a { color: inherit; }
+/* a 44 px target around a 16 px icon, centred on the pill's right end */
+.app .maplibregl-ctrl-attrib-button { top: -10px !important; right: -10px !important; width: 44px !important; height: 44px !important; border-radius: 22px;
+  background-color: transparent !important; background-position: center !important; background-repeat: no-repeat; background-size: 16px !important; }
+/* the credits and their 44 px button; .app makes these beat maplibre-gl.css, which loads later */
+@media (max-width: 759px), (pointer: coarse) and (orientation: portrait) { .maplibregl-ctrl-top-right { display: none; } } /* pinch and two-finger tilt do the same */
+/* the exact start for new loops: a sun-coloured drop, its point on the spot */
+.pin { width: 34px; height: 42px; display: grid; place-items: start center; cursor: grab; }
+.pin i { width: 30px; height: 30px; margin-top: 1px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--sun);
+  border: 3px solid var(--ink); box-shadow: var(--lift); }
+.pin:active { cursor: grabbing; }

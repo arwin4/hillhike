@@ -70,6 +70,9 @@ several cities and many more loops (the map, the list and the area buttons). Bey
 2. The app: Vite, TypeScript, React, MapLibre GL. Follow the modern-web-guidance skill.
 3. Phones: an installable web app first, Capacitor around the same code for the stores later.
 4. Scope: finding hikes only. On-hike navigation is left to the apps that already do it well.
+5. Styling (Arwin, 23 Dec 2026): plain CSS with tokens for colour, spacing, type and radii; one CSS
+   module per component; React Aria Components for behaviour (combobox, choice chips, dialogs);
+   Storybook for every shared component. **Never Tailwind.**
 
 ## Reference
 
@@ -98,6 +101,10 @@ phone and on a desktop, not only at the new thing. Ask what can be merged, moved
 controls don't pile up as a row of buttons. This covers what other threads add to the screen too.
 Example: "Use my location" became "Near me" inside the search box, filters became quiet text, and
 the unit switch went beside the logo.
+
+**Nothing cut off (Arwin, 23 Dec 2026).** QA includes `clipped` in `scripts/site_check.js`: every
+control and card on screen, at phone width, in each state (home, place, located, open loop), must
+not be covered, clipped by an ancestor or have its text cut. A half-blank preview counts too.
 
 **Units.** Kilometres and metres, or miles and feet, with a small switch beside the logo. The
 default follows the browser's region; a choice is remembered on the device.

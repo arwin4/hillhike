@@ -1,0 +1,15 @@
+ga plain: 400 text/html;charset=utf-8 992B
+   <html><head><meta http-equiv="Content-Security-Policy" content="script-src 'none'; "><title>ArcGIS Server Error</title><style><!--H1 {font-family:Tahoma,Arial,sans-serif;color:white;background-color:#525D76;font-size:22px;} H2 {font-family:Tahoma,Arial,sans-serif;color:white;background-color:#525D76;font-size:16px;} H3 {font-family:Tahoma,Arial,sans-serif;color:white;background-color:#525D76;font-
+ga scale: 400 text/html;charset=utf-8 992B
+   <html><head><meta http-equiv="Content-Security-Policy" content="script-src 'none'; "><title>ArcGIS Server Error</title><style><!--H1 {font-family:Tahoma,Arial,sans-serif;color:white;background-color:#525D76;font-size:22px;} H2 {font-family:Tahoma,Arial,sans-serif;color:white;background-color:#525D76;font-size:16px;} H3 {font-family:Tahoma,Arial,sans-serif;color:white;background-color:#525D76;font-
+ga lat/long: 200 application/vnd.ogc.se_xml 413B
+   <?xml version="1.0" encoding="UTF-8" ?> <ows:ExceptionReport version="2.0.0" xmlns:ows="http://www.opengis.net/ows/2.0" xmlns="http://www.opengis.net/ows/2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengis.net/ows/2.0 http://schemas.opengis.net/ows/2.0/owsExceptionReport.xsd">   <ows:Exception exceptionCode="InvalidAxisLabel" locator="Lat"/> </ows:Exce
+ga wcs1: 200 image/tiff 810B
+   shape (400, 400) min 0.0 max 0.0
+hrdem wcs1.1.1: 200 image/tiff 1048998B
+   shape (401, 401) min 226.29110717773438 max 257.5393371582031
+hrdem wcs1.0: 400  243B
+   Bad Request for GetCoverage 1 validation error for OGCGetCov identifier   Input should be a valid string [type=string_type, input_value=None, input_type=NoneType]     For further information visit https://errors.pydantic.dev/2.14/v/string_type
+hrdem wms: 400 text/plain; charset=UTF-8 32B
+   Unsupported format: 'image/tiff'
+geofabrik ile-de-france 301

@@ -29,6 +29,7 @@ after every round. Items that need Arwin are marked **ask** and are skipped unti
 
 ## Next rounds
 
+0. Parked by Arwin (23 Dec): choose an exact starting point for new loops (drop a pin). Don't build yet.
 1. Many cities, the rest: cluster the starts at low zoom, lazy card previews in a long list, a
    split index past about 200 KB. With loops made on the phone, the map gets busy near popular
    spots: dim the other loops while new ones are shown, and give made loops a relief preview.

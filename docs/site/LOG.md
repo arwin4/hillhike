@@ -199,3 +199,80 @@ The first view now opens on the area nearest the visitor, guessed from the brows
 (no permission, nothing sent), instead of the first area in the index; the place dropdown lists our
 places nearest the map first. Checked with a fake New York area: a New York time zone opens on New
 York in miles, a London one on London in km. "1 loop" is singular.
+
+## 23 Dec 2026, round 6: Arwin's phone feedback
+
+1. "I don't see how I generate trails": the "New loops" action only showed after picking a place in
+   south-east England. Now it is always there: from the picked place, your location, or else the
+   middle of the visible map. Outside the area it is disabled with one line, "Not here yet: only
+   inside the shaded area", and "Show where", which zooms out to the area, shaded on the map
+   (zoomed out only, so close in the view isn't tinted).
+2. Card previews were half blank where the hill area's relief image ended. Previews now draw the
+   same Mapbox outdoors tiles as the big map (Web Mercator, loaded as cards come near the screen),
+   with the relief image as the no-token fallback; the loop keeps clear of the climbing tag.
+3. The small map also shows in an opened loop, under the actions.
+4. The Clear button was clipped by the scroll box's top edge (its negative margin) and touched the
+   card below. Fixed, and `site_check.js` now reports cut-off controls and cards in every state.
+5. The place list hangs from the search box as one shape, with a soft divider.
+Automated 70/80, no clipping, no JS errors, no axe violations.
+
+## 23 Dec 2026, round 6b: share links that survive updates
+
+Made loops now get their id from the search module's `shareId` (recipe plus a compact copy of the
+route), and shared links open through `loopFromShareId`: rebuilt from the recipe while nothing has
+changed, else drawn from the copy and labelled "Shared route" instead of a start. Tested both: a
+fresh link rebuilds; one with an outdated settings version opens from the copy (8.3 mi, 899 ft).
+
+## 23 Dec 2026, round 7: a distinct "make new loops" flow, sharper maps
+
+Arwin: generating should be its own short flow that asks for your choices. "Make new loops" in the
+finder now opens a step in the panel (the map stays in view): From (the picked place, your
+location or the map's centre), Length (short 5–10, medium 10–20, long 20–30 km, in the visitor's
+units), Climbing (any, 30+ or 40+ m per km), then "Make loops", and the loops come in below with
+Stop and Change. The choices start from the list's filters and never change them. The search has
+no climbing target yet, so loops below the choice are skipped and the search keeps going (up to
+80 tries). Outside the covered area the button is disabled with "Show where".
+Arwin: "map looks a little low dpi". 3D terrain drapes the tiles at lower resolution, so the map is
+now flat while browsing and tilts into terrain only for an opened loop; on screens above 2.2x the
+Mapbox tiles are drawn at 384 px instead of 512 (denser); card previews pick the tile zoom at or
+above their size. Mapbox itself can't be reached here: checked with stand-in tiles at 3x.
+Parked by Arwin, then back in as optional: an exact starting point, with nearby loops if it
+yields nothing. Waits on the search side.
+
+## 23 Dec 2026, round 7b: exact start point
+
+Arwin: an exact start should be an option, with nearby loops when it yields nothing. "Make new
+loops" now asks Start first: "Around <place>" (the area search, as before) or "Exact spot", which
+puts a sun-coloured pin on the map; a tap moves it, and it can be dragged. The search (PR 45) starts
+at the pin snapped to the nearest path; if 12 tries give nothing it goes on from the starts nearby,
+and the list says "Nothing from that exact spot. These start nearby." Checked: a pin near Box Hill
+gave 5 loops from the pin in about 5 s; a pin in the flat Thames valley at Henley fell back to 4
+loops from car parks 2.6–3 mi away. site_check 70/80, nothing clipped, no axe issues.
+
+## 23 Dec 2026, round 7c: quieter map credits
+
+Arwin: "smaller disclaimer and align it properly". The credits were a 44 px white pill with the info
+button off-centre. Now a 24 px, translucent pill with 10 px text on one line and the icon centred
+on its right end (the button keeps a 44 px target). On phones the credits ride just above the sheet
+(closed or half), so they're never hidden under it. Mapbox and OpenStreetMap credits unchanged.
+site_check 70/80, nothing clipped.
+
+## 23 Dec 2026, round 8: map layers, a panel that folds away, quiet hints, cursors
+
+Arwin's asks, in one pass:
+1. Map layers: one small button under the zoom buttons opens Map, Satellite (Mapbox imagery, only
+   with a token) and Steepness. Steepness is drawn in the browser from the open elevation tiles:
+   slopes from 8% in four bands (8, 12, 18, 25%+) whose colours darken with the slope, so the order
+   reads for colour-blind visitors; a small legend shows while it is on; zoom 10 and in. On
+   satellite the loops turn white with a dark edge, and only the imagery's credits show.
+2. Desktop: the panel folds away with the bar's button or P (not while typing), remembered.
+3. Hints vs warnings: Note.tsx has Hint (quiet text) and Warning (the tinted box, only for things
+   that went wrong). The exact-spot hint is quiet, and after the pin moves it names the nearest
+   place ("Start near Westhumble", Photon reverse lookup).
+4. Cursors: one rule in base.css (hand on everything that acts, arrow elsewhere); site_check now
+   fails any control without the hand cursor, or a panel with one. Chips get a hover state.
+5. Look-alike made loops (#49): a better twin takes the earlier loop's place and name; if that loop
+   is open, the swap waits until the visitor goes back.
+6. Map credits wrap instead of running off a narrow screen.
+New cities (#36) checked here: New York 11, Paris 24, Birmingham 18 loops show on the map and list.
+site_check 70/80, nothing clipped, no axe issues, no cursor faults.

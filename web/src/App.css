@@ -1,0 +1,46 @@
+.app { position: relative; height: 100dvh; overflow: clip; } /* clip: nothing may scroll the page itself */
+.app > .map { position: absolute; inset: 0; background: var(--paper); } /* beats .maplibregl-map's position: relative */
+
+.bar { position: absolute; z-index: 3; top: 12px; left: 12px; display: flex; gap: var(--s-2); pointer-events: none; }
+.brand { pointer-events: auto; display: inline-flex; align-items: center; min-height: var(--target); padding: 0 18px;
+  border-radius: var(--pill); background: var(--surface); box-shadow: var(--shadow), 0 0 0 1px var(--line); text-decoration: none; }
+.logo { display: block; height: 20px; width: auto; color: var(--ink); }
+
+/* the panel: a floating card on wide screens, a bottom sheet on phones */
+/* on wide screens the card is as tall as its content, up to the window */
+.panel { position: absolute; z-index: 2; top: 68px; left: 12px; max-height: calc(100dvh - 80px); width: 420px; display: flex; flex-direction: column;
+  background: var(--paper); border-radius: 20px; box-shadow: var(--lift), 0 0 0 1px var(--line); overflow: hidden; }
+.grip { display: none; }
+.scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 24px 22px 20px; }
+/* wide screens: the panel slides away (see .aside below); the phone sheet sets its own transition */
+.panel { transition: translate 260ms ease-out, opacity 260ms ease-out; }
+@media (max-width: 759px), (pointer: coarse) and (orientation: portrait) {
+  .bar { top: max(10px, env(safe-area-inset-top)); left: 10px; }
+  /* the sheet is full height and slides: full, half (52dvh showing) or closed (just the tab) */
+  .panel { top: calc(64px + env(safe-area-inset-top)); left: 0; right: 0; bottom: 0; width: auto; max-height: none; border-radius: 20px 20px 0 0;
+    transition: translate 300ms ease-out; }
+  @media (prefers-reduced-motion: no-preference) {
+    .panel { transition: translate 360ms linear(0, .5 18%, 1.03 40%, .99 60%, 1); }
+  }
+  .panel.half { translate: 0 max(0px, calc(100% - 52dvh)); }
+  /* below full height the whole sheet drags (App.tsx useSheetTouch), so the browser mustn't scroll it */
+  .panel.half .scroll, .panel.closed .scroll { touch-action: none; }
+  /* half open, the lower part of the sheet is off screen: let the list scroll clear of it */
+  .panel.half .scroll { padding-bottom: calc(48dvh - 64px - env(safe-area-inset-top) + 20px); }
+  .panel.closed { translate: 0 calc(100% - 52px - env(safe-area-inset-bottom)); }
+  /* the map credits ride just above the sheet, so they stay readable whatever its height */
+  .maplibregl-ctrl-bottom-right { transition: bottom 300ms ease-out; bottom: calc(52px + env(safe-area-inset-bottom)); }
+  .app:has(.panel.half) .maplibregl-ctrl-bottom-right { bottom: 52dvh; }
+  .scroll { padding: 0 18px calc(20px + env(safe-area-inset-bottom)); }
+}
+
+/* wide screens: the panel slides away for the whole map; the bar's button (or P) brings it back */
+.side-toggle { pointer-events: auto; display: inline-grid; place-items: center; width: var(--target); height: var(--target); padding: 0; border: 0;
+  border-radius: var(--pill); background: var(--surface); color: var(--ink); box-shadow: var(--shadow), 0 0 0 1px var(--line); cursor: pointer; }
+.side-toggle:hover { background: var(--subtle); }
+.panel.aside { translate: calc(-100% - 24px) 0; opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .panel { transition: none; } }
+@media (max-width: 759px), (pointer: coarse) and (orientation: portrait) {
+  .side-toggle { display: none; }
+  .panel.aside { translate: none; opacity: 1; } /* the phone sheet has its own tab */
+}

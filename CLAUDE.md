@@ -5,7 +5,7 @@ Read `README.md` for usage and settings, and `docs/design.md` before changing th
 
 ## What this project is
 
-A generator of hilly loop hikes (15–30 km by default) around Arnhem, the Netherlands: OSM paths
+A generator of hilly loop hikes (5–30 km by default) around Arnhem, the Netherlands, and other cities (one profile per city, see below): OSM paths
 plus AHN/NRW elevation in, GPX files and an offline overview page (`out/index.html`) out. Most
 changes people ask for are configuration (`config.yaml`), not code: other lengths, new areas,
 paving limits, drive limits, list size. Prefer a config change when one does the job.
@@ -23,6 +23,14 @@ paving limits, drive limits, list size. Prefer a config change when one does the
 7. The list must be varied (cap per area, length bands, little overlap), not ten versions of the
    best hotspot.
 8. A long loop shape is fine; there is no roundness requirement.
+9. Loops are 5–30 km (Arwin, Dec 2026; was 15–30). Each area should offer a mix of lengths:
+   `selection.length_classes` ranks short, medium and long loops apart and gives each a share
+   of the search trials, so short loops are neither crowded out nor crowding out long ones.
+10. New cities are chosen by expected users (people within reach × how much they hike × how
+   hidden the good hills are), worldwide. Profiles: `london.yaml`, `cologne.yaml`, `ruhr.yaml`,
+   `birmingham.yaml`, `randstad.yaml`, `paris.yaml`, `newyork.yaml`, `toronto.yaml`; they run in
+   the cloud through the "Build city loops" workflow (`cities.json` lists which a push builds).
+   Areas are found with the worldwide Terrain Tiles; climbing always comes from bare-earth data.
 
 ## Commands
 
@@ -57,8 +65,11 @@ python -m pytest tests                   # metric checks, under a second
    and downloads. That's why it bundles Leaflet and draws its own background (AHN hillshade + OSM
    land cover and paths, `basemap.py`). It offers the GPX as a zip when downloads must go through
    a viewer's save prompt. Don't reintroduce online tile layers as the default.
-7. **Elevation** only covers the Netherlands (AHN) and North Rhine-Westphalia (NRW). Global
-   models like Copernicus 30 m measure treetops and are badly wrong in forests.
+7. **Elevation** for scoring comes from bare-earth national data: AHN (NL), NRW, EA / OS
+   Terrain 50 (GB), IGN RGE ALTI (France), USGS 3DEP (US), NRCan HRDEM (Canada); see
+   `dem.PROVIDERS` (USGS via the 1/3" COG tiles, `usgs13`; the 1 m image service times out). Global models like Copernicus 30 m or the Terrain Tiles measure treetops and
+   are badly wrong in forests; the Terrain Tiles are only used to *find* hilly areas. An area
+   whose elevation service fails mid-run is skipped (not cached), not filled flat.
 
 ## How to check a change
 
@@ -78,10 +89,8 @@ python -m pytest tests                   # metric checks, under a second
 2. Done: the **precomputed catalogue** (`catalogue.yaml`): 159 loops, 10–50 km, up to 30% paved,
    no drive times, filtered on the page by length, paved share, climbing and area. Drive times
    are deliberately left out for now.
-3. After that, a **UK pilot for one big city** (Sheffield or Edinburgh were suggested). It needs a
-   UK elevation provider in `dem.py` (laser data where open, the 50 m national model as a
-   fallback), UK public-footpath handling in `graph.classify`, stations and bus stops as starts,
-   and the regional Geofabrik extract.
+3. Done: London (UK pilot). In progress (Dec 2026): more cities ranked by expected users, see
+   decision 10. Melbourne is next once Geoscience Australia's WCS returns heights (`ga5m`).
 4. An on-demand hosted search (and possibly a Rust/C++ core) only once the catalogue shows
    demand.
 

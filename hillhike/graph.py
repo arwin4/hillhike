@@ -17,6 +17,8 @@ UNPAVED = {"unpaved", "ground", "dirt", "earth", "grass", "gravel", "fine_gravel
            "compacted", "sand", "mud", "pebblestone", "woodchips", "rock",
            "forest_floor", "shells", "stone"}
 
+CLASSIFY_VERSION = 2    # bump when classify() changes, so cached path networks are rebuilt
+
 SAMPLE_STEP = 5.0   # metres between elevation samples along edges
 GRID = 50.0         # metres per spatial-index cell
 
@@ -50,6 +52,10 @@ def classify(tags, weights):
         # surface is nearly always a field or woodland path (860 km of them in Surrey alone)
         paved = False
     elif hw == "steps":
+        paved = False
+    elif (hw == "footway" and weights.get("untagged_footway") == "unpaved"
+          and tags.get("footway") not in ("sidewalk", "crossing")):
+        # North American park trails are often plain footways; pavements are tagged as such
         paved = False
     else:
         # roads, cycleways and untagged footways are nearly always paved in NL
@@ -175,6 +181,10 @@ class Net:
         self.escen = np.bincount(owner_all, weights=inside, minlength=len(self.ea)) / np.maximum(counts, 1)
         if np.isnan(ele).all():
             raise RuntimeError("DEM returned no data for this area")
+        if np.isnan(ele).mean() > 0.02 and any(getattr(r, "failed", False) for r in dem.rasters):
+            # gaps from a service that gave up (not from the edge of its coverage) would be
+            # filled flat below and understate the climbing; better to skip the area this run
+            raise RuntimeError(f"elevation service failed; {np.isnan(ele).mean():.0%} of samples missing")
         # fill gaps (e.g. water, bridges) by interpolation along the sample order
         bad = np.isnan(ele)
         if bad.any():

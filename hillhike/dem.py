@@ -49,6 +49,42 @@ PROVIDERS = {
         "coverage_hint": "dtm",
         "native_res": 1.0,
     },
+    # Canada: NRCan HRDEM mosaic (1-2 m laser DTM), open licence. Its WCS serves the
+    # Canada-wide mosaic in the Canada Atlas Lambert projection.
+    "hrdem": {
+        "kind": "wcs11",        # the wrapper speaks WCS 1.1.1 only
+        "url": "https://datacube.services.geo.ca/wrapper/ogc/elevation-hrdem-mosaic",
+        "layer": "dtm",
+        "epsg": 3979,
+        "native_res": 1.0,
+    },
+    # Australia: Geoscience Australia's 5 m DEM from laser surveys (bare earth), CC BY.
+    "ga5m": {
+        "url": "https://services.ga.gov.au/gis/services/DEM_LiDAR_5m_2025/MapServer/WCSServer",
+        "epsg": 4283,           # served in GDA94 degrees, axes listed as "y x"
+        "degrees": True,
+        "coverage_hint": "",
+        "native_res": 0.00005,
+    },
+    # France: IGN RGE ALTI (1 m laser / 5 m), bare earth, open licence. The Géoplateforme
+    # has no WCS; its raster WMS returns real heights as GeoTIFF (-99999 = no data).
+    "ign": {
+        "kind": "wms",
+        "url": "https://data.geopf.fr/wms-r",
+        "layer": "ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES",
+        "epsg": 2154,
+        "native_res": 1.0,
+    },
+    # United States: USGS 3DEP (1 m laser where flown, 1/3 arc-second elsewhere), bare
+    # earth, public domain, served as an ArcGIS image service. Requested in UTM 18N, which
+    # suits the New York area; add a provider per UTM zone for other US cities.
+    "usgs18": {
+        "kind": "arcgis",
+        "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage",
+        "epsg": 32618,
+        "tile_m": 1000.0,
+        "native_res": 1.0,
+    },
 }
 
 # Credits shown on the overview page, per provider.
@@ -57,6 +93,8 @@ CREDITS = {
     "ea": "Environment Agency LIDAR (OGL)", "ea1m": "Environment Agency LIDAR (OGL)",
     "os50": "OS Terrain 50 © Crown copyright",
     "terrarium": "Mapzen Terrain Tiles (AWS)", "terrarium:13": "Mapzen Terrain Tiles (AWS)",
+    "ign": "IGN RGE ALTI", "usgs18": "USGS 3DEP", "usgs13": "USGS 3DEP",
+    "hrdem": "NRCan HRDEM", "ga5m": "Geoscience Australia",
     "gedtm30": "GEDTM30 (OpenGeoHub, CC BY 4.0)",
     "glo30": "Copernicus DEM GLO-30 © DLR/Airbus",
     "ea10": "Environment Agency LIDAR (OGL)",
@@ -97,6 +135,10 @@ def make_raster(name, cache_dir, res=5.0):
     elif name.startswith("terrarium"):
         # "terrarium" is zoom 15; "terrarium:13" picks another zoom (13 is as good in England)
         r = TerrariumRaster(cache_dir, zoom=int(name.split(":")[1]) if ":" in name else 15)
+    elif name == "usgs13":
+        r = USGSTileRaster(cache_dir)
+    elif PROVIDERS[name].get("kind") in ("wms", "arcgis", "wcs11"):
+        r = MapRaster(name, cache_dir, res=res)
     else:
         r = WCSRaster(name, cache_dir, res=res)
     r.failed = name in UNAVAILABLE
@@ -113,6 +155,10 @@ class WCSRaster:
 
     def __init__(self, name, cache_dir, res=5.0, tile_m=2000.0):
         p = PROVIDERS[name]
+        if p.get("degrees"):
+            # Geographic CRS: tiles are 0.02° (about 2 km), sampled at the same pixel count.
+            n = int(round(tile_m / res))
+            tile_m, res = 0.02, 0.02 / n
         self.name = name
         self.url = p["url"]
         self.epsg = p["epsg"]
@@ -169,6 +215,9 @@ class WCSRaster:
         m = re.search(r'axisLabels="([^"]+)"', r.text)
         if m:
             labels = m.group(1).split()
+            # SUBSETs are built as (easting, northing); some services list northing first
+            if labels[0].lower() in ("y", "lat", "n", "northing"):
+                labels = labels[::-1]
             self.axes = (labels[0], labels[1])
         else:
             self.axes = AXIS_LABEL_PAIRS[0]
@@ -307,6 +356,48 @@ class WCSRaster:
         return out
 
 
+class MapRaster(WCSRaster):
+    """Elevation from services that take a bounding box and a size rather than WCS 2.0
+    subsets: an OGC WMS returning GeoTIFF heights (IGN), an ArcGIS image service's
+    exportImage (USGS), or WCS 1.1.1 (NRCan). Tiling, caching and sampling are the WCS ones."""
+
+    def __init__(self, name, cache_dir, res=5.0, tile_m=2000.0):
+        p = PROVIDERS[name]
+        p.setdefault("coverage_hint", "")
+        # the USGS service times out (504) on 2 km tiles resampled from 1 m; 1 km ones pass
+        super().__init__(name, cache_dir, res=res, tile_m=p.get("tile_m", tile_m))
+        if self.tile_m != 2000.0:   # a different tile grid must not reuse 2 km tiles
+            self.dir = self.dir.with_name(f"{self.dir.name}_t{int(self.tile_m)}")
+            self.dir.mkdir(parents=True, exist_ok=True)
+        self.kind = p["kind"]
+        self.layer = p.get("layer")
+
+    def _fetch_tile(self, i, j):
+        x0, y0 = i * self.tile_m, j * self.tile_m
+        x1, y1 = x0 + self.tile_m, y0 + self.tile_m
+        if self.kind == "wms":
+            params = {"SERVICE": "WMS", "VERSION": "1.3.0", "REQUEST": "GetMap",
+                      "LAYERS": self.layer, "STYLES": "", "CRS": f"EPSG:{self.epsg}",
+                      "BBOX": f"{x0},{y0},{x1},{y1}", "WIDTH": self.n, "HEIGHT": self.n,
+                      "FORMAT": "image/geotiff"}
+        elif self.kind == "wcs11":
+            crs = f"urn:ogc:def:crs:EPSG::{self.epsg}"
+            params = {"SERVICE": "WCS", "VERSION": "1.1.1", "REQUEST": "GetCoverage",
+                      "IDENTIFIER": self.layer, "BoundingBox": f"{x0},{y0},{x1},{y1},{crs}",
+                      "GridBaseCRS": crs, "GridOffsets": f"{self.res},-{self.res}",
+                      "FORMAT": "image/geotiff"}
+        else:
+            params = {"bbox": f"{x0},{y0},{x1},{y1}", "bboxSR": self.epsg, "imageSR": self.epsg,
+                      "size": f"{self.n},{self.n}", "format": "tiff", "pixelType": "F32",
+                      "interpolation": "RSP_BilinearInterpolation", "f": "image"}
+        a = self._read(self._get(params, timeout=180))
+        if a is not None and a.shape[0] >= self.n and a.shape[1] >= self.n:
+            a = a[:self.n, :self.n]     # WCS 1.1 includes both edges: one extra row and column
+        if a is None or a.shape != (self.n, self.n):
+            return np.full((self.n, self.n), np.nan, np.float32)
+        return a.astype(np.float32)
+
+
 OS_DOWNLOADS = "https://api.os.uk/downloads/v1/products/Terrain50/downloads"
 
 
@@ -378,6 +469,68 @@ class Terrain50Raster(WCSRaster):
             return read_asc(iz.read(asc[0]).decode("ascii"), self.n)
 
 
+USGS13 = ("https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/"
+          "n{n:02d}w{w:03d}/USGS_13_n{n:02d}w{w:03d}.tif")
+
+
+class USGSTileRaster:
+    """USGS 3DEP 1/3 arc-second (about 10 m, bare earth) from the staged 1° cloud-optimised
+    GeoTIFFs on S3: the steady fallback when the 3DEP image service times out. Only the
+    window an area needs is read, through GDAL range requests (rasterio)."""
+
+    failed = False
+
+    def __init__(self, cache_dir):
+        self.name = "usgs13"
+        self.dir = Path(cache_dir) / "dem_usgs13"
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.patches = []           # (array, west, north, dlon, dlat)
+
+    def ensure_bbox(self, bbox, budget=None):
+        s, w, n, e = bbox
+        for la in range(math.floor(s), math.floor(n) + 1):
+            for lo in range(math.floor(w), math.floor(e) + 1):
+                # tiles are named by their north-west corner
+                url = USGS13.format(n=la + 1, w=-lo)
+                tb = (max(s, la), max(w, lo), min(n, la + 1), min(e, lo + 1))
+                key = "_".join(f"{v:.4f}" for v in tb)
+                path = self.dir / f"{la + 1}_{-lo}_{key}.npz"
+                if not path.exists():
+                    import rasterio
+                    from rasterio.windows import from_bounds
+                    for attempt in range(4):
+                        try:
+                            with rasterio.open(url) as ds:
+                                win = from_bounds(tb[1], tb[0], tb[3], tb[2], ds.transform)
+                                win = win.round_offsets().round_lengths()
+                                a = ds.read(1, window=win, masked=True).astype(np.float32).filled(np.nan)
+                                tr = ds.window_transform(win)
+                            break
+                        except Exception:
+                            if attempt == 3:
+                                raise RuntimeError(f"usgs13: cannot read {url}")
+                            time.sleep(10 * (attempt + 1))
+                    a[a < -500] = np.nan
+                    np.savez(path, a=a, t=np.array([tr.c, tr.f, tr.a, -tr.e]))
+                z = np.load(path)
+                west, north, dlon, dlat = z["t"].tolist()
+                self.patches.append((z["a"], west, north, dlon, dlat))
+
+    def sample(self, lat, lon):
+        lat = np.atleast_1d(np.asarray(lat, float))
+        lon = np.atleast_1d(np.asarray(lon, float))
+        out = np.full(lat.shape, np.nan)
+        for a, west, north, dlon, dlat in self.patches:
+            fx = (lon - west) / dlon - 0.5
+            fy = (north - lat) / dlat - 0.5
+            ok = (fx >= 0) & (fy >= 0) & (fx < a.shape[1] - 1) & (fy < a.shape[0] - 1) & np.isnan(out)
+            if not ok.any():
+                continue
+            x, y = fx[ok], fy[ok]
+            c0, r0 = x.astype(int), y.astype(int)
+            dx, dy = x - c0, y - r0
+            out[ok] = (a[r0, c0] * (1 - dx) * (1 - dy) + a[r0, c0 + 1] * dx * (1 - dy)
+                       + a[r0 + 1, c0] * (1 - dx) * dy + a[r0 + 1, c0 + 1] * dx * dy)
 class COGRaster:
     """A window of a GeoTIFF per requested bbox, read with rasterio (range requests for
     remote COGs, /vsizip/ for national files downloaded once), cached as .npz with its

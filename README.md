@@ -67,6 +67,11 @@ All settings are in `config.yaml`, with a comment on each. The groups:
    elevation sources to use and optionally its own drive-time limit. A profile can instead find
    them from the terrain with **`auto_hotspots`** (region, relief threshold, station and distance
    limits; see `hillhike/scan.py`). `python -m hillhike scan --config london.yaml` lists the areas
+   found, and checks any hand-picked `reference` areas against them. `detect_dem` picks the
+   elevation used to find areas: `os50` (Great Britain) or `terrarium:11` (worldwide Terrain Tiles at zoom 11,
+   which read about 1.2× the os50 relief, so raise `min_relief_m` to match); `sea_below_m` treats
+   lower heights as sea. City profiles: `london.yaml`, `cologne.yaml`, `ruhr.yaml`,
+   `birmingham.yaml`, `randstad.yaml`, `paris.yaml`, `newyork.yaml`, `toronto.yaml`; the "Build city loops" workflow runs them in the cloud.
    found, and checks any hand-picked `reference` areas against them. The elevation source
    `store` reads our own prepared heights (`elevation/regions.yaml`, docs/elevation-store.md)
    instead of asking the national services during a build.
@@ -77,9 +82,12 @@ All settings are in `config.yaml`, with a comment on each. The groups:
    water or nature reserves (from OpenStreetMap areas in the extracts).
 4. **`metrics`**: how climbing, "alongside", "parallel path" (`parallel_radius_m`) and "same
    summit" are measured. `search.scenery_discount` makes the router prefer scenic edges.
-5. **`surface_weights`**: how strongly the router prefers unpaved paths.
+5. **`surface_weights`**: how strongly the router prefers unpaved paths. `untagged_footway:
+   unpaved` reads footways without a surface tag as unpaved (North American park trails).
 6. **`search`**: how much effort goes into each area.
-7. **`selection`**: how the final list is picked from all loops found.
+7. **`selection`**: how the final list is picked from all loops found. `length_classes` ranks
+   short, medium and long loops apart (one per area per class, `max_per_class`), and
+   `min_score_ref_km` scales the `min_score` floor with loop length.
 8. **`tiles`** (in `london.yaml`): the region, elevation source and Geofabrik extracts for the
    network tiles that the search on the phone uses. `python -m hillhike tiles --config london.yaml`
    writes them to `site/tiles/<name>/`; the "Build network tiles" workflow does it in CI.
@@ -152,9 +160,9 @@ at the cost of a full first run.
 | `hillhike/cli.py` | commands, per-area pipeline, caching, start-point choice, export |
 | `hillhike/pbf.py` | reads paths, car parks, stations and places from the `.osm.pbf` extracts |
 | `hillhike/osm.py` | Overpass fallback when no extracts are configured |
-| `hillhike/dem.py` | elevation from the AHN, NRW and EA WCS services, OS Terrain 50, the worldwide terrain tiles, GEDTM30 and our store |
+| `hillhike/dem.py` | elevation: AHN, NRW, EA, IGN, USGS and NRCan services, OS Terrain 50, the worldwide terrain tiles, GEDTM30 and our store |
 | `hillhike/elevstore.py` | the elevation store: builds a region's PMTiles archive, reads it back (`store`) |
-| `hillhike/scan.py` | finds hilly areas from OS Terrain 50 and the railway stations, for `auto_hotspots` |
+| `hillhike/scan.py` | finds hilly areas from OS Terrain 50 or the terrain tiles and the railway stations, for `auto_hotspots` |
 | `hillhike/graph.py` | path network: surfaces, elevation profiles, spatial index |
 | `hillhike/search.py` | loop construction and improvement, including the GRASP detour move |
 | `hillhike/route.py` | metrics (climbing, paved share, revisits, parallel paths, scenery, repeated summits) and score |

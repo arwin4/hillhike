@@ -111,3 +111,54 @@ check a country with `compare_dem.py` before relying on them there.
    seed noise (Rust lower on Box Hill, higher on St Martha); at 20 trials Rust matches Python
    on Box Hill and beats it on Leith Hill and St Martha, still about 2.8× faster.
 4. "Add this loop for others": the phone sends a recipe, a nightly job reruns it.
+
+## Towns with few good starts (23 Dec)
+
+A searched place is an area: the search starts from up to 8 car parks, stations and the
+nearest path junction within 3 km, and fills any slots left from up to 6 km (Henley had 3
+within 3 km: 0 loops before, 4/6/3 of 24 tries at 5–10/10–20/20–30 km after). Sevenoaks still
+finds almost none: within 5 km its unpaved paths are 134 pieces, the largest 24 km, joined by
+lanes (Dorking: largest 104 km), so nearly every loop breaks the 10% tarmac rule. That is the
+map plus the rule, not the search.
+
+## Share links that survive updates
+
+A ?loop= link holds the recipe and, after a `~`, a compact copy of the route
+(web/src/search/share.ts: simplified to 4 m across and 1.5 m in height, about 1.1 KB for 15 km,
+1.5 KB for 20 km). loopFromShareId rebuilds from the recipe while the search settings and the
+tile data are unchanged; after an update it draws the copy instead. The copy comes from the
+link, so it is checked (format, size, plausible walk: steps under 2 km, 1–60 km, closed),
+its length and climbing are measured here (about 5% under the search's figure, which smooths
+first), it is marked `fromLink`, and it is never published as one of ours: only a recipe is
+rerun for "Add this loop for others".
+
+## Exact start point (option)
+
+findLoops({..., exact: true}) starts every loop at the chosen point itself, snapped to the
+nearest path (startKind "point"). If its first 12 seeds give no loop, it goes on by itself with
+the starts near the point (progress.fellBack), whose startKm is the distance from the point.
+An exact recipe ends in `_e`; links without it are area searches as before.
+London, 12 tries at 5–10 / 10–20 / 20–30 km, exact: Box Hill 10/7/5, Leith Hill 11/5/8,
+Dorking centre 8/5/5, Henley and Sevenoaks 0 (so they fall back).
+
+## Look-alike loops (23 Dec)
+
+findLoops drops a loop when more than 40% (SIMILAR) of the shorter one runs on or within about
+40 m of the other's paths, keeping the better score; a better look-alike is sent with
+`replaces` so the screen can swap it in. Only different loops count towards `want`, so the
+search keeps trying. Ashdown Forest, 10-20 km, 49 tries: 9 loops, 4 replaced by better twins,
+1 dropped, 5 different ones shown. Steering later tries towards new directions (golden-angle
+headings per start) was tried and dropped: over 4 places x 2 lengths x 48 tries it gave fewer
+loops (89 vs 111) and fewer different ones (35 vs 41). The builds keep their own stricter rule
+(select.py: 25% of shared 50 m cells).
+
+## Arnhem region (23 Dec, built in the sandbox)
+
+`python -m hillhike tiles --config config.yaml`: Gelderland + Regierungsbezirk Düsseldorf
+extracts (uploaded; Geofabrik is unreachable from the sandbox, so they go in cache/pbf under
+their region names), elevation from the store (AHN, NRW). 118 tiles, 7.8 MB, about 55 minutes
+the first time (store downloads), 2.5 minutes after. Utrecht and Limburg are missing, so
+index.json lists `offer`: the 69 tiles whose neighbours within one tile all have paths; the
+phone offers loops only there. 24 tries at 5–10 / 10–20 / 20–30 km: Posbank 18/13/8,
+Nijmegen hills 8/14/9, Reichswald 10/7/6, Wageningen 6/2/2, Arnhem centre 4/5/4; Amerongen
+(Utrecht border) is not offered.
