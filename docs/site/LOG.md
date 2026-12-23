@@ -418,3 +418,8 @@ Checks: site_check 69/80, 40 stories with 0 faults, generate run clean.
 
 1. Generating now covers Rhine-Ruhr, Birmingham and New York too (PR 72, the phone search thread); the outside-coverage regions list picks them up from the tile indexes on its own.
 2. Where a covered place gives no hikes (mostly tarmac, as in the Ruhr valley), the warning now has up to two buttons for the nearest hill areas with published hikes within 40 km ("Try Siebengebirge"); a tap moves there and goes back to the choices. Story MakeFlow/NothingFound; 41 stories, 0 faults; site check 69. Witten gave 1 hike in a live test.
+
+## 23 Dec 2026, round 11e: glass trial didn't show on Arwin's phone
+
+1. The glass rules sat inside `@media (prefers-reduced-transparency: no-preference)`. Browsers that don't know that feature (Firefox, Samsung Internet and others) treat it as false, so the trial looked exactly like before. The rules now apply whenever backdrop-filter works; `reduce` switches back to solid.
+2. Made clearly see-through: 60% fill, 10 px blur with a little extra saturation and brightness.
