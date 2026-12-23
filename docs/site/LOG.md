@@ -215,3 +215,10 @@ York in miles, a London one on London in km. "1 loop" is singular.
    card below. Fixed, and `site_check.js` now reports cut-off controls and cards in every state.
 5. The place list hangs from the search box as one shape, with a soft divider.
 Automated 70/80, no clipping, no JS errors, no axe violations.
+
+## 23 Dec 2026, round 6b: share links that survive updates
+
+Made loops now get their id from the search module's `shareId` (recipe plus a compact copy of the
+route), and shared links open through `loopFromShareId`: rebuilt from the recipe while nothing has
+changed, else drawn from the copy and labelled "Shared route" instead of a start. Tested both: a
+fresh link rebuilds; one with an outdated settings version opens from the copy (8.3 mi, 899 ft).

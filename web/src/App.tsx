@@ -7,7 +7,7 @@ import { fmtAway, fmtDist, fmtRate, fmtUp, roundDist, fmtAtLeast, setUnits, useU
 import PlaceSearch, { type Place } from './PlaceSearch';
 import StartIcon from './StartIcon';
 import { ReportLoop, RequestArea } from './Feedback';
-import { SETS, coverageReady, covers, findLoops, loopFromRecipe, recipeFromParam, recipeToParam, toGpx, type FoundLoop, type Progress } from './search';
+import { SETS, coverageReady, covers, findLoops, loopFromShareId, shareId, toGpx, type FoundLoop, type Progress } from './search';
 import { distanceKm, isSheet, loadIndex, loadLoop, type Index, type Loop, type LoopDetail, type LngLat } from './data';
 
 type Locating = 'idle' | 'asking' | 'denied' | 'failed';
@@ -91,13 +91,13 @@ export default function App() {
     if (a && !selectedId) setFocus({ bounds: a.bounds, key: Date.now() });
   }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const id = loopFromUrl(), r = id?.startsWith('r-') ? recipeFromParam(id.slice(2)) : null;
+    const id = loopFromUrl();
     if (!id?.startsWith('r-')) return;
-    if (!r) { setShared('gone'); return; }
     setShared('busy');
-    loopFromRecipe(r).then(l => {
+    // rebuilt from its recipe while the data is unchanged, else drawn from the route copy in the link
+    loopFromShareId(id).then(l => {
       if (!l) { setShared('gone'); return; }
-      setFound(f => [...f, { ...l, id, region: 'Shared loop', ...startOf(l) }]);
+      setFound(f => [...f, { ...l, id, region: 'Shared loop', ...(l.fromLink ? { kind: '', name: 'Shared route' } : startOf(l)) }]);
       setShared('idle');
     }, () => setShared('gone'));
   }, []);
@@ -164,7 +164,7 @@ export default function App() {
     findLoops({ lat: here.at[1], lon: here.at[0], minKm, maxKm }, l => {
       n++;
       const name = here.mine ? `New loop ${n} near you` : here.label.startsWith('the map') ? `New loop ${n}` : `New loop ${n} near ${here.label}`;
-      setFound(f => [...f, { ...l, id: `r-${recipeToParam(l.recipe)}`, region: name, ...startOf(l) }]);
+      setFound(f => [...f, { ...l, id: shareId(l), region: name, ...startOf(l) }]);
     }, ctl.signal, p => { if (!ctl.signal.aborted) setMaking({ ...p, from }); }).catch(() => { if (!ctl.signal.aborted) setMaking(m => m && { ...m, done: true }); });
   };
   const stopMaking = () => { makeAbort.current?.abort(); makeAbort.current = null; setMaking(null); setFound(f => f.filter(l => l.id === selectedId)); };
