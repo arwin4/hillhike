@@ -136,3 +136,29 @@ h1 { margin: 0; font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.5rem); line-height: 1
 .app .maplibregl-ctrl-attrib.maplibregl-compact-show { display: flex; align-items: center; padding: 4px 50px 4px 14px; }
 .app .maplibregl-ctrl-attrib-button { top: 0; right: 0; background-repeat: no-repeat; border-radius: 22px; }
 @media (max-width: 759px), (pointer: coarse) and (orientation: portrait) { .maplibregl-ctrl-top-right { display: none; } } /* pinch and two-finger tilt do the same */
+
+/* visitor feedback (Feedback.tsx): a quiet disclosure under the list and on each loop */
+.ask { margin: 18px 0 0; border-top: 1.5px solid var(--line); }
+.ask summary { display: flex; align-items: center; min-height: 48px; font-weight: 650; cursor: pointer; }
+.ask summary { list-style: none; }
+.ask summary::-webkit-details-marker { display: none; }
+.ask summary::after { content: ""; flex: none; width: 9px; height: 9px; margin: -4px 4px 0 auto; border: solid var(--ink); border-width: 0 2px 2px 0; rotate: 45deg; }
+.ask[open] summary::after { margin-top: 4px; rotate: 225deg; }
+.ask.far { margin: 0 0 12px; padding: 4px 14px 14px; border: 0; border-radius: var(--radius); background: var(--suntint); }
+.ask.far summary { font-size: 17px; }
+.ask form { display: grid; gap: 6px; padding-bottom: 6px; }
+.ask fieldset { margin: 0 0 8px; padding: 0; border: 0; display: grid; gap: 2px; }
+.ask legend { padding: 0; margin-bottom: 4px; font-weight: 650; }
+.ask label:not(.choice) { font-weight: 650; }
+.ask .opt { font-weight: 400; color: var(--mute); }
+.choice { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
+.choice input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
+.ask input[type=text], .ask textarea { width: 100%; min-height: 48px; padding: 10px 12px; font: inherit; font-size: max(1rem, 1em); color: inherit;
+  border: 1.5px solid var(--mute); border-radius: 10px; background: var(--surface); }
+.ask textarea { resize: vertical; margin-bottom: 8px; }
+.ask input[type=text] { margin-bottom: 8px; }
+.ask :is(input[type=text], textarea):focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; }
+.ask input:user-invalid { border-color: var(--sunink); }
+.ask .btn { justify-self: start; }
+.note.ok { background: var(--moss); margin-top: 18px; }
+.trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
