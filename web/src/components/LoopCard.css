@@ -16,6 +16,7 @@
 .tag { justify-self: start; display: inline-flex; align-items: center; height: 28px; margin: 0 0 6px -16px; padding: 0 16px 0 14px;
   background: var(--sun); font-weight: 750; font-size: var(--t-ui); font-variant-numeric: tabular-nums;
   clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 50%, 100% 100%, 0 100%); }
+.name .gen-icon { display: inline-block; vertical-align: -2px; margin-right: 6px; }
 .name { font-size: var(--t-title); line-height: 1.15; font-weight: 750; letter-spacing: -.015em; }
 .meta, .lede.start { display: flex; align-items: center; gap: var(--s-2); }
 .meta { color: var(--ink2); font-size: var(--t-small); }

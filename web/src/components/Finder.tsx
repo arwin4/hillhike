@@ -10,12 +10,12 @@ import FilterMenu from './FilterMenu';
 import './Finder.css';
 
 export default function Finder({ data, list, mode, here, locating, filters, bias, hovered, onLocate, onPlace, onSearchFocus, onFilters, onClear, onPick, onHover,
-  onOpenMake, gen, hasHikes, shared, pick, canMake }: {
+  onOpenMake, gen, hasHikes, shared, pick, mine, canMake }: {
   data: Index | null; list: { l: Loop; d: number | null }[]; mode: 'near' | 'view' | 'centre' | 'all'; here: Here | null;
   locating: Locating; filters: Filters; bias: LngLat | null; hovered: string | null;
   onLocate: () => void; onPlace: (p: Place) => void; onSearchFocus: () => void; onFilters: (f: Filters) => void; onClear: () => void;
   onPick: (id: string) => void; onHover: (id: string | null) => void;
-  onOpenMake: () => void; gen: string | null; hasHikes: boolean; shared: 'idle' | 'busy' | 'gone'; canMake?: (at: LngLat) => boolean; pick?: string | null;
+  onOpenMake: () => void; gen: string | null; hasHikes: boolean; shared: 'idle' | 'busy' | 'gone'; canMake?: (at: LngLat) => boolean; pick?: string | null; mine?: { label: string; at: LngLat; n: number }[];
 }) {
   const genLine = <li><button type="button" className="genline" onClick={onOpenMake}><GenIcon />Generate your own hikes{gen ? ` ${gen}` : ''}</button></li>;
   const card = (l: Loop, d: number | null) => <LoopCard key={l.id} l={l} d={d} relief={l.relief ? data?.reliefs[l.relief] : undefined} hot={hovered === l.id} top={pick === l.id} onPick={onPick} onHover={onHover} />;
@@ -27,7 +27,7 @@ export default function Finder({ data, list, mode, here, locating, filters, bias
     <>
       <h1>Let’s find a hilly hike near you</h1>
       {/* one control for where: type a place, or tap Near me */}
-      {data && <PlaceSearch areas={data.areas} loops={data.loops} bias={bias} canMake={canMake} onPick={onPlace} onFocus={onSearchFocus}>
+      {data && <PlaceSearch areas={data.areas} loops={data.loops} mine={mine} bias={bias} canMake={canMake} onPick={onPlace} onFocus={onSearchFocus}>
         <button type="button" className="near" onClick={onLocate} disabled={locating === 'asking'} aria-label={locating === 'asking' ? 'Finding you' : 'Near me'} title="Near me">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
         </button>

@@ -11,6 +11,7 @@ import UnitToggle from './components/UnitToggle';
 import { Grip, useSheetTouch } from './components/Sheet';
 import PlaceSearch, { placeNear, type Place } from './components/PlaceSearch';
 import { fmtDist, useUnits } from './units';
+import { loadMine, minePlaces, saveMine } from './mine';
 import { SETS, coverageReady, covers, findLoops, loopFromShareId, shareId, type FoundLoop, type Progress } from './search';
 import { areaCentre, distanceKm, isSheet, loadIndex, loadLoop, type Index, type Loop, type LoopDetail, type LngLat } from './data';
 import { LEN, SPEC_KM, inGrades, areaFromUrl, boxAround, loopFromUrl, specFrom, startOf, title, type Filters, type Here, type Locating, type Sheet, type Spec, topPick, topPickOn } from './model';
@@ -57,6 +58,11 @@ export default function App() {
   }, []);
   // loops made on this device from a chosen spot, where the map data for that is published
   const [found, setFound] = useState<FoundLoop[]>([]);
+  // every hike generated here, kept on the device (Your hikes)
+  const [mine, setMine] = useState<FoundLoop[]>(loadMine);
+  const first = useRef(true);
+  useEffect(() => { if (first.current) { first.current = false; return; } saveMine(mine); }, [mine]);
+  const forget = (id: string) => setMine(m => m.filter(l => l.id !== id));
   const [ping, setPing] = useState(0);
   // loops being made wait here, drawn only as trails on the map, until the search is done
   // (Arwin, 23 Dec: no cards while they are still being made); then they become cards together
@@ -65,6 +71,7 @@ export default function App() {
   useEffect(() => {
     if (!making?.done || !drafts.length) return;
     setFound(f => [...f, ...drafts]);
+    setMine(m => [...m.filter(x => !drafts.some(d => d.id === x.id)), ...drafts]);
     setDrafts([]);
   }, [making?.done, drafts]);
   const [flow, setFlow] = useState<'find' | 'make'>('find');
@@ -129,8 +136,10 @@ export default function App() {
     return () => removeEventListener('popstate', onPop);
   }, []);
 
-  const allLoops = useMemo(() => [...(data?.loops ?? []), ...found], [data, found]);
-  const byId = useMemo(() => new Map<string, Loop>([...(data?.loops ?? []), ...found].map(l => [l.id, l])), [data, found]);
+  // published hikes, then yours, then this visit's results that aren't yours (shared links)
+  const listed = useMemo(() => [...(data?.loops ?? []), ...mine], [data, mine]);
+  const allLoops = useMemo(() => [...listed, ...found.filter(f => !mine.some(m => m.id === f.id))], [listed, found, mine]);
+  const byId = useMemo(() => new Map<string, Loop>(allLoops.map(l => [l.id, l])), [allLoops]);
   const selected = (selectedId && byId.get(selectedId)) || null;
 
   useEffect(() => {
@@ -155,10 +164,10 @@ export default function App() {
 
   // The list: nearest to a located or searched place; otherwise the loops on the visible map,
   // steepest first, or the nearest to the map's centre when none are in view.
-  const matching = useMemo(() => (data?.loops ?? []).filter(l => {
+  const matching = useMemo(() => listed.filter(l => {
     const [lo, hi] = LEN[filters.len];
     return l.km >= lo && l.km < hi && inGrades(l.gain_per_km, filters.climb);
-  }), [data, filters]);
+  }), [listed, filters]);
   const { list: plain, mode } = useMemo(() => {
     const near = (p: LngLat) => matching.map(l => ({ l, d: distanceKm(p, l.start) })).sort((a, b) => a.d - b.d);
     if (here) return { list: near(here.at), mode: 'near' as const };
@@ -308,7 +317,8 @@ export default function App() {
         <Grip sheet={sheet} onChange={setSheet} />
         <div className="scroll" ref={scroller}>
           {selected
-            ? <Detail loop={selected} detail={detail} away={here ? distanceKm(here.at, selected.start) : null} reliefs={data?.reliefs} onBack={() => select(null)} onShowStart={() => setPing(n => n + 1)} />
+            ? <Detail loop={selected} detail={detail} away={here ? distanceKm(here.at, selected.start) : null} reliefs={data?.reliefs} onBack={() => select(null)} onShowStart={() => setPing(n => n + 1)}
+                onForget={mine.some(l => l.id === selected.id) ? () => { forget(selected.id); select(null); } : undefined} />
             : flow === 'make'
             ? <MakeFlow pinLabel={pinLabel} origin={origin} makeState={makeState} spec={spec} onSpec={s => { if (s.exact && !spec.exact && isSheet()) setSheet('half'); setSpec(s); }} making={making} found={found} reliefs={data?.reliefs}
                 hovered={hovered} onPick={select} onHover={setHovered} onMake={make} onStop={() => { makeAbort.current?.abort(); makeAbort.current = null; setMaking(m => m && { ...m, done: true }); }}
@@ -318,7 +328,7 @@ export default function App() {
                   onFocus={() => { if (isSheet()) setSheet('full'); }} onPick={p => { goTo({ at: p.at, label: p.label, mine: false }); if (isSheet()) setSheet('half'); }} />} />
             : <Finder data={data} list={list} mode={mode} here={here} locating={locating} filters={filters} bias={view ? [(view[0] + view[2]) / 2, (view[1] + view[3]) / 2] : null}
                 hovered={hovered} onLocate={locate} onPlace={pickPlace} onSearchFocus={() => { if (isSheet()) setSheet('full'); }} onFilters={setFilters} onClear={() => { stopMaking(); setHere(null); }}
-                onOpenMake={openMake} gen={gen} hasHikes={hasHikes} shared={shared} pick={pick}
+                onOpenMake={openMake} gen={gen} hasHikes={hasHikes} shared={shared} pick={pick} mine={minePlaces(mine)}
                 canMake={coverReady ? at => covers(at[1], at[0]) : undefined}
                 onPick={select} onHover={setHovered} />}
         </div>

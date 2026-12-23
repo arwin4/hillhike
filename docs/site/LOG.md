@@ -399,3 +399,9 @@ Checks: site_check 69/80, 40 stories with 0 faults, generate run clean.
 1. `?toppick=1` turns it on for that browser (remembered), `?toppick=0` off. Visitors see nothing new.
 2. With it on, the visible list goes by quality score `q`; at most one Top pick leads it: the leader of its length class (5–12, 12–20, 20–30 km) furthest ahead of its runner-up, by at least `top_pick_margin`. Taller picture, a small "Top pick" label, the two `qwhy` reasons under the name.
 3. Around Arnhem it picks Posbank 19.9 km, as the ranking thread expected. Story Finder/TopPick; 40 stories, 0 faults; site check 69, unchanged.
+
+## 23 Dec 2026, round 11b: Your hikes, kept on the phone
+
+1. Arwin approved the plan: no accounts, no new screen. Every generated hike is saved in localStorage (`tf-mine`, route included so it opens after a map data update; newest 25 kept, about 80 kB each).
+2. They sit on the map and in the list with the published hikes, marked with the generate icon. Tapping the search box shows "Dorking · Your 5 hikes" first (up to three places). An opened one has "Remove from your hikes".
+3. One device only; clearing browser data removes them; the share link moves one. 41 stories, 0 faults; site check 69; pytest 31 passed.

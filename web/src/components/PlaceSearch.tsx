@@ -21,7 +21,7 @@ export async function placeNear(at: LngLat, signal?: AbortSignal): Promise<strin
 // what is typed is sent, after a pause, biased towards the map's centre.
 
 export type Place = { at: LngLat; label: string; area?: Area; /** no loops near it, but new ones can be made there */ make?: boolean };
-type Option = Place & { id: string; sub: string };
+type Option = Place & { id: string; sub: string; yours?: number };
 
 const NEAR_KM = 30;
 const fold = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -42,8 +42,8 @@ async function suggest(q: string, bias: LngLat | null, signal: AbortSignal): Pro
   });
 }
 
-export default function PlaceSearch({ areas, loops, bias, canMake, onPick, onFocus, children }: {
-  areas: Area[]; loops: Loop[]; bias: LngLat | null; canMake?: (at: LngLat) => boolean; onPick: (p: Place) => void; onFocus?: () => void; children?: React.ReactNode;
+export default function PlaceSearch({ areas, loops, mine = [], bias, canMake, onPick, onFocus, children }: {
+  areas: Area[]; loops: Loop[]; mine?: { label: string; at: LngLat; n: number }[]; bias: LngLat | null; canMake?: (at: LngLat) => boolean; onPick: (p: Place) => void; onFocus?: () => void; children?: React.ReactNode;
 }) {
   useUnits();
   const [q, setQ] = useState('');
@@ -84,7 +84,8 @@ export default function PlaceSearch({ areas, loops, bias, canMake, onPick, onFoc
 
   // what each suggestion offers: loops nearby, new loops made on the device, or nothing yet
   // (Arwin, 23 Dec: no "nearest 80 km"; it hid that loops can be made in many places)
-  const offer = (o: Option): { text: string; kind: 'has' | 'make' | 'none' } => {
+  const offer = (o: Option): { text: string; kind: 'has' | 'make' | 'none' | 'mine' } => {
+    if (o.yours) return { text: `Your ${o.yours === 1 ? 'hike' : `${o.yours} hikes`}`, kind: 'mine' };
     const n = o.area ? o.area.loops : loops.reduce((c, l) => c + (distanceKm(o.at, l.start) <= NEAR_KM ? 1 : 0), 0);
     if (n) return { text: `${n} loop${n === 1 ? '' : 's'}`, kind: 'has' };
     return canMake?.(o.at) ? { text: 'Generate hikes here', kind: 'make' } : { text: 'No loops yet', kind: 'none' };
@@ -96,9 +97,11 @@ export default function PlaceSearch({ areas, loops, bias, canMake, onPick, onFoc
     // a remote hit on top of one of our places is the same place
     const rest = remote.filter(r => !local.some(o => fold(o.label) === fold(r.label) && distanceKm(o.at, r.at) < 30));
     // places with nothing to offer go last, in their own order
-    const all = [...local, ...rest], rank = (o: Option) => (offer(o).kind === 'none' ? 1 : 0);
+    // your hikes lead the list before anything is typed: one way back to them from anywhere
+    const yours: Option[] = t ? [] : mine.slice(0, 3).map((m, i) => ({ id: `m${i}`, at: m.at, label: m.label, sub: '', yours: m.n }));
+    const all = [...yours, ...local, ...rest], rank = (o: Option) => (offer(o).kind === 'none' ? 1 : 0);
     return all.map((o, i) => [o, i] as const).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([o]) => o).slice(0, 8);
-  }, [q, ours, remote, loops, canMake]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [q, ours, remote, loops, canMake, mine]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const input = useRef<HTMLInputElement>(null), picked = useRef(0);
   const pick = (o: Option) => {
