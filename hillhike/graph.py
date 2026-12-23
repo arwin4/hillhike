@@ -176,6 +176,10 @@ class Net:
         self.escen = np.bincount(owner_all, weights=inside, minlength=len(self.ea)) / np.maximum(counts, 1)
         if np.isnan(ele).all():
             raise RuntimeError("DEM returned no data for this area")
+        if np.isnan(ele).mean() > 0.02 and any(getattr(r, "failed", False) for r in dem.rasters):
+            # gaps from a service that gave up (not from the edge of its coverage) would be
+            # filled flat below and understate the climbing; better to skip the area this run
+            raise RuntimeError(f"elevation service failed; {np.isnan(ele).mean():.0%} of samples missing")
         # fill gaps (e.g. water, bridges) by interpolation along the sample order
         bad = np.isnan(ele)
         if bad.any():

@@ -261,7 +261,13 @@ def run(cfg_path, only=None):
         if cached is not None:
             print(f"  {len(cached)} candidates cached")
             continue
-        net, starts = prepare(h, cfg, cache_dir)
+        try:
+            net, starts = prepare(h, cfg, cache_dir)
+        except RuntimeError as e:
+            # one area's data failing (an elevation service down) must not stop the others;
+            # nothing is cached for it, so the next run tries it again
+            print(f"  skipped this run: {e}")
+            continue
         print(f"  {len(starts)} start points: " + ", ".join(
             f"{s['name']} ({s['kind']}, {s['drive_min'] and round(s['drive_min'])} min)" for s in starts))
         if not starts:

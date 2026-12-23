@@ -81,6 +81,7 @@ PROVIDERS = {
         "kind": "arcgis",
         "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage",
         "epsg": 32618,
+        "tile_m": 1000.0,
         "native_res": 1.0,
     },
 }
@@ -324,7 +325,11 @@ class MapRaster(WCSRaster):
     def __init__(self, name, cache_dir, res=5.0, tile_m=2000.0):
         p = PROVIDERS[name]
         p.setdefault("coverage_hint", "")
-        super().__init__(name, cache_dir, res=res, tile_m=tile_m)
+        # the USGS service times out (504) on 2 km tiles resampled from 1 m; 1 km ones pass
+        super().__init__(name, cache_dir, res=res, tile_m=p.get("tile_m", tile_m))
+        if self.tile_m != 2000.0:   # a different tile grid must not reuse 2 km tiles
+            self.dir = self.dir.with_name(f"{self.dir.name}_t{int(self.tile_m)}")
+            self.dir.mkdir(parents=True, exist_ok=True)
         self.kind = p["kind"]
         self.layer = p.get("layer")
 
