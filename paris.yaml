@@ -17,13 +17,13 @@ pbf_files:
 margin_km: 7
 # Classic Paris hiking areas the terrain scan ranks below the northern valleys; added by hand
 hotspots:
-  - {name: Vallée de Chevreuse,  lat: 48.705, lon: 2.040, r_km: 5, dem: [ign], max_drive_min: null}
-  - {name: Fontainebleau,        lat: 48.420, lon: 2.660, r_km: 5, dem: [ign], max_drive_min: null}
-  - {name: Forêt de Montmorency, lat: 49.020, lon: 2.300, r_km: 4, dem: [ign], max_drive_min: null}
+  - {name: Vallée de Chevreuse,  lat: 48.705, lon: 2.040, r_km: 5, dem: [mapterhorn, ign], max_drive_min: null}
+  - {name: Fontainebleau,        lat: 48.420, lon: 2.660, r_km: 5, dem: [mapterhorn, ign], max_drive_min: null}
+  - {name: Forêt de Montmorency, lat: 49.020, lon: 2.300, r_km: 4, dem: [mapterhorn, ign], max_drive_min: null}
 auto_hotspots:
   region: [48.25, 1.50, 49.40, 3.20]    # south, west, north, east
   detect_dem: terrarium:11
-  dem: [ign]                            # IGN RGE ALTI bare earth for the search
+  dem: [mapterhorn, ign]                # IGN RGE ALTI through Mapterhorn tiles; the IGN WMS fills gaps
   radius_km: 5
   min_relief_m: 90                      # terrarium relief; the Vexin and Oise slopes read 120-150
   max_home_km: 75

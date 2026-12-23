@@ -26,7 +26,7 @@ pbf_files:
 margin_km: 7
 auto_hotspots:
   region: [51.92, -2.85, 52.95, -1.30]  # south, west, north, east
-  dem: [os50]                           # as for London: EA 2 m rate-limits cloud runs
+  dem: [mapterhorn, os50]               # as for London: EA 1 m through Mapterhorn, OS Terrain 50 fills gaps
   radius_km: 5
   min_relief_m: 110
   max_home_km: 65

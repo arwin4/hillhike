@@ -16,7 +16,7 @@ auto_hotspots:
   region: [43.00, -80.70, 44.40, -78.60]  # south, west, north, east
   detect_dem: terrarium:11
   sea_below_m: 60                       # Lake Ontario's surface is ~75 m; its bed reads lower
-  dem: [hrdem]                          # NRCan HRDEM laser DTM
+  dem: [mapterhorn, hrdem]              # NRCan HRDEM 2 m through Mapterhorn; the WCS fills gaps
   radius_km: 5
   min_relief_m: 100
   max_home_km: 105
