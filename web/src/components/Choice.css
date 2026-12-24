@@ -5,7 +5,7 @@
 .chips-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 3px; gap: 3px;
   border: var(--border) solid var(--line); border-radius: var(--pill); background: var(--surface); }
 .chips .react-aria-Radio { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: calc(var(--target) - 6px); padding: 0 10px;
-  border-radius: var(--pill); font-weight: 650; font-size: var(--t-ui); font-variant-numeric: tabular-nums; cursor: pointer;
+  border-radius: var(--radius-s); font-weight: 650; font-size: var(--t-ui); font-variant-numeric: tabular-nums; cursor: pointer;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background-color .15s, color .15s; }
 .chips .react-aria-Radio[data-hovered]:not([data-selected]) { background: var(--subtle); }
 .chips .react-aria-Radio[data-selected] { background: var(--ink); color: var(--surface); }

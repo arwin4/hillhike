@@ -534,3 +534,7 @@ The favicon (an F mark) is unchanged.
 1. Ctrl/Cmd + drag is our own handler (MapLibre's drag-rotate is off): dragging right now turns the map the other way, as Arwin expected; up/down tilts as before.
 2. "3D" tilts only (pitch 52), never changes the bearing.
 3. The compass is a plain reset button (north up, flat); its needle shows bearing and tilt. No dragging on it.
+
+## 24 Dec 2026: less round overall (own PR)
+
+1. `--radius` = .5rem for the pane, sheet, cards, search field, filter button, menus, tags and buttons; `--pill` now follows it. Nested items (km/mi buttons, choice segments, locate button, place-list badges) use `--radius-s` = .375rem. Tiny things stay round (`--round`): filter count, progress pips and bar; map markers untouched.

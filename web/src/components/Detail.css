@@ -10,7 +10,7 @@
 .actions { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-5); }
 .actions .btn:not(.wide) { flex: 1 1 0; }
 /* the small map in an opened loop, beside the profile */
-.detail-pv { margin: var(--s-5) 0 0; border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
+.detail-pv { margin: var(--s-5) 0 0; border-radius: var(--radius); overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
 /* the start's name reads as text; it is still a real button for keyboard and screen readers */
 .startlink { padding: 11px 0; margin: -11px 0; /* a full-height target in a line of text */ border: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-align: left; }
 @media (hover: hover) and (pointer: fine) { .startlink:hover { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; } }

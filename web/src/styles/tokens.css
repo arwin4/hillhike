@@ -17,7 +17,8 @@
   --font: "Switzer", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-head: "Outfit Variable", "Switzer", ui-sans-serif, system-ui, sans-serif;
   /* shape and depth */
-  --radius: 14px; --radius-s: 10px; --pill: 999px; --target: 44px; --border: 1.5px;
+  --radius: .5rem; --radius-s: .375rem; /* less round overall (Arwin, 24 Dec): .5rem, a bit less when nested inside a rounded box */
+  --pill: var(--radius); /* former pills follow the same rule; --round is for the few tiny things that stay round */ --round: 999px; --target: 44px; --border: 1.5px;
   --shadow: 0 1px 2px rgb(30 43 34 / .08); --lift: 0 10px 30px rgb(30 43 34 / .16);
   color-scheme: light;
 }

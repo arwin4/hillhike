@@ -1,4 +1,4 @@
 /* km or mi: a small switch on the map, beside the logo, since it applies to every screen */
 .units { pointer-events: auto; display: inline-flex; border-radius: var(--pill); background: var(--surface); box-shadow: var(--shadow), 0 0 0 1px var(--line); }
-.units button { min-width: 44px; min-height: var(--target); padding: 0 10px; border: 0; border-radius: var(--pill); background: none; font: inherit; font-size: var(--t-label); font-weight: 700; color: var(--mute); cursor: pointer; }
+.units button { min-width: 44px; min-height: var(--target); padding: 0 10px; border: 0; border-radius: var(--radius-s); background: none; font: inherit; font-size: var(--t-label); font-weight: 700; color: var(--mute); cursor: pointer; }
 .units button[aria-pressed=true] { background: var(--ink); color: var(--surface); }
