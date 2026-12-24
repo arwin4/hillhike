@@ -538,3 +538,9 @@ The favicon (an F mark) is unchanged.
 ## 24 Dec 2026: less round overall (own PR)
 
 1. `--radius` = .5rem for the pane, sheet, cards, search field, filter button, menus, tags and buttons; `--pill` now follows it. Nested items (km/mi buttons, choice segments, locate button, place-list badges) use `--radius-s` = .375rem. Tiny things stay round (`--round`): filter count, progress pips and bar; map markers untouched.
+
+## 24 Dec 2026: smooth zoom, still sharp (own PR)
+
+1. The whole-zoom snapping from PR 78 is gone (wheel, trackpad, pinch, fits).
+2. MapLibre switches raster tile levels halfway between zooms, so a tile shows at 0.71–1.41x its tile size. The 1024 px @2x Mapbox images now get tile size 384 (screens up to 2x) or 320 (denser): never enlarged on 2x screens, at most 1.3x on 3x phones. Baked-in labels come out about a quarter smaller, which also answers "labels oversized". Same for satellite. More tiles per screen: roughly 1.8x the requests of 512.
+3. Not verifiable here (Mapbox is blocked in the sandbox): needs Arwin's eyes.
