@@ -5,6 +5,7 @@ import LayerSwitch from './components/LayerSwitch';
 import { hasLaser } from './components/slope';
 import Logo from './components/Logo';
 import Finder from './components/Finder';
+import FilterTag from './components/FilterTag';
 import MakeFlow from './components/MakeFlow';
 import Detail from './components/Detail';
 import UnitToggle from './components/UnitToggle';
@@ -172,10 +173,24 @@ export default function App() {
 
   // The list: nearest to a located or searched place; otherwise the loops on the visible map,
   // steepest first, or the nearest to the map's centre when none are in view.
-  const matching = useMemo(() => listed.filter(l => {
+  const passes = useCallback((l: Loop) => {
     const [lo, hi] = LEN[filters.len];
     return l.km >= lo && l.km < hi && inGrades(l.gain_per_km, filters.climb);
-  }), [listed, filters]);
+  }, [filters]);
+  const matching = useMemo(() => listed.filter(passes), [listed, passes]);
+  // one filter for list and map (Arwin, 24 Dec): published and saved hikes that don't match leave the
+  // map too; an opened hike and the results of a search running now stay
+  const onMap = useMemo(() => {
+    const ids = new Set(listed.map(l => l.id));
+    return allLoops.filter(l => l.id === selectedId || !ids.has(l.id) || passes(l));
+  }, [allLoops, listed, passes, selectedId]);
+  const filterOn = !!(filters.len || filters.climb.length);
+  // the pane is out of the way: a small tag on the map says a filter is on; tap it to change it
+  const paneAway = isSheet() ? sheet === 'closed' : collapsed;
+  const openFilter = () => {
+    if (isSheet()) setSheet('half'); else setCollapsed(false);
+    setTimeout(() => document.getElementById('filter-pop')?.showPopover(), 320);
+  };
   const { list: plain, mode } = useMemo(() => {
     const near = (p: LngLat) => matching.map(l => ({ l, d: distanceKm(p, l.start) })).filter(x => x.d <= REACH_KM).sort((a, b) => a.d - b.d);
     if (here) return { list: near(here.at), mode: 'near' as const };
@@ -335,9 +350,10 @@ export default function App() {
           <span className="sr">{collapsed ? 'Show the list' : 'Hide the list'}</span>
         </button>
       </header>
-      {data && <MapView areas={data.areas} loops={allLoops} selected={selected} detail={detail} hovered={hovered}
+      {data && <MapView areas={data.areas} loops={onMap} selected={selected} detail={detail} hovered={hovered}
         me={here?.at ?? null} focus={focus} sheet={sheet /* putting the desktop panel away leaves the map where it is (Arwin, 23 Dec) */} onSelect={select} onHover={setHovered} onView={(b, z) => { setView(b); setZoom(z); }}
         layer={layer} steep={steep} ping={ping} trails={making && !making.done ? drafts.map(l => l.line) : null} seeking={making && !making.done ? making.at : null} pin={exactOn ? pin : null} onPin={exactOn && !making ? (p => { pinMoved.current = true; movePin(p); }) : undefined} />}
+      {filterOn && paneAway && !selected && <FilterTag filters={filters} onOpen={openFilter} onClear={() => setFilters({ len: '', climb: [] })} />}
       {data && <LayerSwitch layer={layer} steep={steep} satellite={hasSatellite} note={steepNote} onLayer={setLayer} onSteep={setSteep} />}
       <section ref={panelRef} id="panel" className={`panel ${sheet}${collapsed ? ' aside' : ''}`} inert={collapsed && !isSheet() ? true : undefined} aria-label={selected ? title(selected) : 'Find a loop'}>
         <Grip sheet={sheet} onChange={setSheet} />

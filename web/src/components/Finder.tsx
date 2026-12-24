@@ -27,11 +27,15 @@ export default function Finder({ data, list, mode, here, locating, filters, bias
     <>
       <h1>Let’s find a hilly hike near you</h1>
       {/* one control for where: type a place, or tap Near me */}
+      {/* search and the one filter for list and map, side by side (Arwin, 24 Dec) */}
+      <div className="searchrow">
       {data && <PlaceSearch areas={data.areas} loops={counted ?? data.loops} mine={mine} bias={bias} canMake={canMake} onPick={onPlace} onFocus={onSearchFocus}>
         <button type="button" className="near" onClick={onLocate} disabled={locating === 'asking'} aria-label={locating === 'asking' ? 'Finding you' : 'Near me'} title="Near me">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
         </button>
       </PlaceSearch>}
+        <FilterMenu data={data} filters={filters} onFilters={onFilters} />
+      </div>
       {locating === 'denied' && <Warning>Location is blocked for this site. Search for a place instead, or allow location in your browser settings.</Warning>}
       {locating === 'failed' && <Warning>Your location could not be found. Search for a place instead.</Warning>}
       {shared === 'busy' && <Hint live>Rebuilding the shared loop…</Hint>}
@@ -41,7 +45,6 @@ export default function Finder({ data, list, mode, here, locating, filters, bias
       <div className="listhead">
         <h2>{head}</h2>
         {here && <button type="button" className="clear" onClick={onClear}>Clear</button>}
-        <FilterMenu data={data} filters={filters} onFilters={onFilters} />
       </div>
       {far && <RequestArea me={here?.mine ? here.at : null} far />}
       {list.length === 0 && (filters.len || filters.climb.length

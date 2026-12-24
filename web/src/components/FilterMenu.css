@@ -1,10 +1,10 @@
 .filter { flex: none; display: contents; }
-.filter-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: var(--target); margin: -6px -10px -6px 0; padding: 0 12px;
-  border: 0; border-radius: var(--pill); background: none; font: inherit; font-size: var(--t-small); font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ink); cursor: pointer;
+.filter-btn { position: relative; flex: none; display: grid; place-items: center; width: 54px; height: 54px; padding: 0;
+  border: var(--border) solid var(--ink); border-radius: 50%; background: var(--surface); color: var(--ink); cursor: pointer;
   anchor-name: --filter; transition: background-color 150ms ease-out, color 150ms ease-out; }
 @media (hover: hover) and (pointer: fine) { .filter-btn:hover { background: var(--subtle); } }
 .filter-btn:focus-visible { outline: 3px solid var(--sun); outline-offset: 0; }
-.filter-btn .count { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: var(--pill); background: var(--sun); color: var(--ink); font-size: var(--t-fine); }
+.filter-btn .count { position: absolute; top: -4px; right: -4px; display: grid; place-items: center; box-shadow: 0 0 0 2px var(--paper); font-weight: 700; min-width: 20px; height: 20px; padding: 0 5px; border-radius: var(--pill); background: var(--sun); color: var(--ink); font-size: var(--t-fine); }
 /* open: the button turns ink and the panel hangs from it */
 .filter:has(.filter-pop:popover-open) .filter-btn { background: var(--ink); color: var(--surface); }
 
@@ -32,3 +32,6 @@
     @starting-style { transform: translateY(-4px) scale(.96); } }
 }
 @media (prefers-reduced-motion: reduce) { .filter-pop { transition-duration: 80ms; } }
+.searchrow { display: flex; align-items: center; gap: var(--s-2); margin: 18px 0 4px; }
+.searchrow > .find-wrap { margin: 0; }
+.searchrow > .find-wrap { flex: 1; min-width: 0; }
