@@ -102,6 +102,10 @@ def search_fp(h, cfg):
 
 
 # ---- per-hotspot preparation ----------------------------------------------------
+class TooUrban(ValueError):
+    pass
+
+
 def prepare(h, cfg, cache_dir):
     name = h["name"]
     gpath = net_path(h, cfg, cache_dir)
@@ -116,6 +120,10 @@ def prepare(h, cfg, cache_dir):
     else:
         print(f"  downloading paths from Overpass")
         ways = osm.fetch_ways(bbox, cache_dir)
+    cap = cfg["search"].get("max_area_ways", 150000)
+    if len(ways) > cap:
+        # a city district, not hiking country, and too big for a runner's memory
+        raise TooUrban(f"{len(ways)} ways, over search.max_area_ways ({cap})")
     print(f"  {len(ways)} ways; downloading elevation")
     rasters = [make_raster(p, cache_dir, res=cfg["dem_resolution_m"]) for p in h["dem"]]
     dem = DEM(rasters)
@@ -339,6 +347,10 @@ def run(cfg_path, only=None, shard=None, search_only=False):
             continue
         try:
             net, starts = prepare(h, cfg, cache_dir)
+        except TooUrban as e:
+            print(f"  left out: {e}")
+            pool_all[f"{name}|{fp}"] = []
+            continue
         except RuntimeError as e:
             # one area's data failing (an elevation service down) must not stop the others;
             # nothing is cached for it, so the next run tries it again

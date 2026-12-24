@@ -137,6 +137,9 @@ similar length per area.
 
 **Better loops at the cost of run time:** raise `search.trials_per_start` and `improve_iters`.
 
+**Areas inside a city:** an area with more paths than `search.max_area_ways` (150,000) is left out:
+it is a city district rather than hiking country, and it would exhaust a cloud runner's memory.
+
 **Faster search:** `search.engine: rust` runs the same search in the Rust core (`core/`, built
 with cargo on first use), about 5.8× faster. Python measures every loop it returns again, so the
 scores, rules and export are unchanged. With `trials_per_start: 20` it finds loops as good as or
