@@ -508,3 +508,10 @@ The favicon (an F mark) is unchanged.
 2. Small-caps labels (list count, Length/Climbing/Steepness, choice labels): weight 400, tracking `--caps-track` = .016em (about 0.21 px at 13 px), one token.
 3. 404: heading "Sorry, this path leads nowhere" in Outfit, the line under it removed, the new logo.
 4. site_check 70/80, no faults; pytest 34 passed.
+
+## 24 Dec 2026: tilt on request only (Arwin's asks; self-started rounds stopped)
+
+1. Opening a hike keeps the current angle (no automatic 52° slant).
+2. A "3D" button under the compass toggles that slant (pitch 52, bearing -12); `aria-pressed` follows the map. Desktop only, like the compass; phones tilt with two fingers.
+3. Ctrl + drag tilts and rotates (MapLibre's own). Cmd + drag does the same on a Mac: a Cmd press on the map is passed on as a Ctrl press, since Ctrl + click is a right click there. Checked in Playwright: Cmd drag → pitch 30, bearing -64.
+4. Layer button moved down to sit under the 3D button.
