@@ -552,3 +552,8 @@ The favicon (an F mark) is unchanged.
 3. Tapping a region zooms to it and opens the generate step there. "Back to the hikes" brings the hikes back and returns to the view the visitor left. While picking, the step shows only that hint and button.
 4. Modern web guidance: checked `accessibility` (live regions, label in name). The merged tag's accessible name starts with its visible text ("6 regions: London, …"); the pick hint is a polite status, not an alert.
 5. Checks: phone and desktop walkthrough from Munich (outside coverage) to Arnhem and back, no page errors; site_check 70/80 as before; tests 34 passed.
+
+## 24 Dec 2026: map comparison page (Arwin asked about a map drawn live)
+
+1. /compare-map.html (not linked, noindex): the map as it is now (Mapbox raster pictures) beside the same view drawn live from vector tiles, kept in step. The right side switches between Mapbox Outdoors (vector, direct HTTPS addresses as Mapbox documents for MapLibre) and OpenFreeMap Liberty. Place buttons and a 3D toggle.
+2. Built because every tile host is blocked in the sandbox, so pictures can't be made here; Arwin judges on their own phone and desktop before anything switches. Mapbox's v12 styles load with validation off; layers MapLibre can't draw are skipped.
