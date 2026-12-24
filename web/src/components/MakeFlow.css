@@ -3,9 +3,9 @@
 /* while searching: five pips that fill as loops are kept, and a thin bar for the routes tried */
 .seeking { margin-top: var(--s-2); }
 .pips { display: flex; gap: var(--s-2); margin: var(--s-2) 0 var(--s-3); padding: 0; list-style: none; }
-.pips li { flex: 1; height: 10px; border-radius: var(--pill); background: var(--subtle); box-shadow: inset 0 0 0 1.5px var(--line); }
+.pips li { flex: 1; height: 10px; border-radius: var(--round); background: var(--subtle); box-shadow: inset 0 0 0 1.5px var(--line); }
 .pips li.on { background: var(--sun); box-shadow: inset 0 0 0 1.5px var(--ink); }
-.seek-bar { height: 4px; border-radius: var(--pill); background: var(--subtle); overflow: hidden; }
+.seek-bar { height: 4px; border-radius: var(--round); background: var(--subtle); overflow: hidden; }
 .seek-bar i { display: block; block-size: 100%; border-radius: inherit; background: var(--ink); transition: inline-size .4s ease-out; }
 @media (prefers-reduced-motion: no-preference) {
   .pips li.on { animation: pip .45s cubic-bezier(.3, 1.6, .5, 1); }

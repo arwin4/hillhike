@@ -13,7 +13,7 @@
 /* the panel: a floating card on wide screens, a bottom sheet on phones */
 /* on wide screens the card is as tall as its content, up to the window */
 .panel { position: absolute; z-index: 2; top: 68px; left: 12px; max-height: calc(100dvh - 80px); width: 420px; display: flex; flex-direction: column;
-  background: var(--paper); border-radius: 20px; box-shadow: var(--lift), 0 0 0 1px var(--line); overflow: hidden; }
+  background: var(--paper); border-radius: var(--radius); box-shadow: var(--lift), 0 0 0 1px var(--line); overflow: hidden; }
 .grip { display: none; }
 .scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 24px 22px 20px; }
 /* wide screens: the panel slides away (see .aside below); the phone sheet sets its own transition */
@@ -21,7 +21,7 @@
 @media (max-width: 759px), (pointer: coarse) and (orientation: portrait) {
   .bar { top: max(10px, env(safe-area-inset-top)); left: 10px; }
   /* the sheet is full height and slides: full, half (52dvh showing) or closed (just the tab) */
-  .panel { top: calc(64px + env(safe-area-inset-top)); left: 0; right: 0; bottom: 0; width: auto; max-height: none; border-radius: 20px 20px 0 0;
+  .panel { top: calc(64px + env(safe-area-inset-top)); left: 0; right: 0; bottom: 0; width: auto; max-height: none; border-radius: var(--radius) var(--radius) 0 0;
     transition: translate 300ms ease-out; }
   @media (prefers-reduced-motion: no-preference) {
     .panel { transition: translate 360ms linear(0, .5 18%, 1.03 40%, .99 60%, 1); }
