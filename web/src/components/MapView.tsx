@@ -34,13 +34,16 @@ function baseStyle(): StyleSpecification {
   };
   const layers: StyleSpecification['layers'] = [{ id: 'paper', type: 'background', paint: { 'background-color': '#F4F1E9' } }];
   if (token) {
-    // @2x tiles shown at 512 px look soft on 3x phone screens; at 384 px they are drawn denser
-    sources.mapbox = { type: 'raster', tileSize: devicePixelRatio > 2.2 ? 384 : 512, maxzoom: 18,
+    // Smooth zoom that stays sharp (Arwin, 24 Dec), instead of snapping to whole levels. Raster tiles
+    // switch level halfway between zooms, so each is shown at 0.71x to 1.41x its tile size; the
+    // 1024 px @2x images are given a tile size small enough that they are (almost) never enlarged on
+    // the screen: 384 px up to 2x screens, 320 px on denser phones. Labels come out a little smaller.
+    sources.mapbox = { type: 'raster', tileSize: TILE, maxzoom: 18,
       tiles: [`https://api.mapbox.com/styles/v1/mapbox/outdoors-v12/tiles/512/{z}/{x}/{y}@2x?access_token=${token}`],
       attribution: '© Mapbox © OpenStreetMap contributors' };
     layers.push({ id: 'mapbox', type: 'raster', source: 'mapbox', paint: { 'raster-saturation': -0.15 } });
     // satellite imagery (Mapbox raster tiles), switched on by the layer switch
-    sources.satellite = { type: 'raster', tileSize: devicePixelRatio > 2.2 ? 384 : 512, maxzoom: 19,
+    sources.satellite = { type: 'raster', tileSize: TILE, maxzoom: 19,
       // the same styles endpoint as the map above: the token is known to work there (the v4 tileset
       // endpoint loaded nothing on Arwin's phone, 23 Dec)
       tiles: [`https://api.mapbox.com/styles/v1/mapbox/satellite-v9/tiles/512/{z}/{x}/{y}@2x?access_token=${token}`],
@@ -88,6 +91,7 @@ function chevron(): ImageData {
   return g.getImageData(0, 0, n, n);
 }
 
+const TILE = devicePixelRatio > 2.2 ? 320 : 384; // see the Mapbox sources in baseStyle
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // an opened loop keeps the visitor's angle: no automatic tilt (Arwin, 24 Dec); leave room for the panel
@@ -280,21 +284,6 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
         Math.max(...pts.map(q => q.lng)), Math.max(...pts.map(q => q.lat))], map.getZoom());
     };
     map.on('moveend', report);
-    // The Mapbox background is raster tiles with their labels baked in. Between whole zoom levels
-    // they are stretched (up to 1.4x), which made place names and road shields look oversized and
-    // soft (Arwin, 23 Dec). So the map settles on a whole zoom level after each move, as Leaflet
-    // does; the hike lines are vector and don't care.
-    // A move the site makes (fitting an area or a hike) settles one level out, so nothing it
-    // fitted gets cut off; a visitor's own zoom settles on the nearest level.
-    const settle = (byHand: boolean) => {
-      const z = map.getZoom(), r = byHand ? Math.round(z) : Math.floor(z + 0.01);
-      if (Math.abs(z - r) > 0.01 && r <= map.getMaxZoom() && r >= map.getMinZoom())
-        map.easeTo({ zoom: r, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180 });
-    };
-    if (__MAPBOX_TOKEN__) {
-      map.on('moveend', e => settle(!!(e as { originalEvent?: unknown }).originalEvent));
-      map.once('load', () => settle(false));
-    }
     map.once('load', report);
     map.on('click', e => {
       // while an exact start is being set, a tap moves the pin instead of opening a loop
