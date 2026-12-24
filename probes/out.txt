@@ -1,25 +1,13 @@
-== https://download.bbbike.org/osm/bbbike/Melbourne/Melbourne.osm.pbf
-curl: (28) Connection timed out after 30001 milliseconds
-(no answer)
-== https://download.bbbike.org/osm/bbbike/Melbourne/Melbourne.poly
-curl: (28) Connection timed out after 30001 milliseconds
-(no answer)
-== https://download.openstreetmap.fr/extracts/oceania/australia/victoria-latest.osm.pbf
-curl: (7) Failed to connect to download.openstreetmap.fr port 443 after 452 ms: Could not connect to server
-(no answer)
-== https://download.openstreetmap.fr/extracts/oceania/australia-latest.osm.pbf
-curl: (7) Failed to connect to download.openstreetmap.fr port 443 after 154 ms: Could not connect to server
-(no answer)
-== https://download.openstreetmap.fr/extracts/oceania/australia/
-curl: (7) Failed to connect to download.openstreetmap.fr port 443 after 145 ms: Could not connect to server
-(no answer)
-== https://download.openstreetmap.fr/extracts/oceania/
-curl: (7) Failed to connect to download.openstreetmap.fr port 443 after 144 ms: Could not connect to server
-(no answer)
-== https://download.geofabrik.de/australia-oceania/australia-latest.osm.pbf
 HTTP/1.1 301 Moved Permanently
-== BBBike Melbourne boundary
-curl: (28) Connection timed out after 30000 milliseconds
-== openstreetmap.fr oceania/australia listing
-curl: (7) Failed to connect to download.openstreetmap.fr port 443 after 141 ms: Could not connect to server
-curl: (7) Failed to connect to download.openstreetmap.fr port 443 after 145 ms: Could not connect to server
+Location: https://download.geofabrik.de/australia-oceania/australia/australia-latest.osm.pbf
+HTTP/1.1 307 Temporary Redirect
+Location: https://download.geofabrik.de/australia-oceania/australia/australia-261223.osm.pbf
+HTTP/1.1 200 OK
+Last-Modified: Thu, 24 Dec 2026 00:05:24 GMT
+Content-Length: 984767769
+HTTP/1.1 301 Moved Permanently
+Location: https://download.geofabrik.de/australia-oceania/australia/australia-latest.osm.pbf
+HTTP/1.1 307 Temporary Redirect
+Location: https://download.geofabrik.de/australia-oceania/australia/australia-261223.osm.pbf
+HTTP/1.1 200 OK
+Content-Length: 984767769
