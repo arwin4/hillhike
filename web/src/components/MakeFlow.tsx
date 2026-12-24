@@ -11,12 +11,12 @@ import './MakeFlow.css';
 
 // Making new loops on this device: its own short flow. Where from, how long, how hilly, then the
 // loops as they come. The choices start from the list's filters but never change them.
-export default function MakeFlow({ origin, makeState, spec, onSpec, making, found, reliefs, hovered, onPick, onHover, onMake, onStop, onAgain, onBack, regions, hillier = [], search, pinLabel }: {
+export default function MakeFlow({ origin, makeState, spec, onSpec, making, found, reliefs, hovered, onPick, onHover, onMake, onStop, onAgain, onBack, onShowRegions, regionPick, onEndRegions, hillier = [], search, pinLabel }: {
   pinLabel?: string | null;
   origin: Here | null; makeState: 'wait' | 'ok' | 'outside'; spec: Spec; onSpec: (s: Spec) => void;
   making: (Progress & { from: string; kept: number; max: number }) | null; found: FoundLoop[]; reliefs?: Index['reliefs'];
   hovered: string | null; onPick: (id: string) => void; onHover: (id: string | null) => void;
-  onMake: () => void; onStop: () => void; onAgain: () => void; onBack: () => void; regions?: { label: string; go: () => void }[]; hillier?: { label: string; go: () => void }[]; search?: React.ReactNode;
+  onMake: () => void; onStop: () => void; onAgain: () => void; onBack: () => void; onShowRegions?: () => void; regionPick?: boolean; onEndRegions?: () => void; hillier?: { label: string; go: () => void }[]; search?: React.ReactNode;
 }) {
   useUnits();
   const made = found.filter(l => l.region !== 'Shared loop');
@@ -35,12 +35,18 @@ export default function MakeFlow({ origin, makeState, spec, onSpec, making, foun
       <h1>Generate your own hikes</h1>
       {/* while making and after, the choices fold into one line, so the map gets the room */}
       {making && <p className="spec-line">{spec.exact ? 'Exact spot' : startLabel} · {km(spec.len)} {unitDist()} · {gradesText(spec.climb)}</p>}
-      {!making && <>
+      {/* picking a region: the map has the job, so the step shows only how to get back */}
+      {!making && regionPick && <div className="where-box">
+        <Hint id="make-where" live>Tap a region on the map.</Hint>
+        <button type="button" className="btn" onClick={onEndRegions}>Back to the hikes</button>
+      </div>}
+      {!making && !regionPick && <>
       {choice('exact', [[false, startLabel], [true, 'Exact spot']], 'Start')}
       {spec.exact && <Hint id="make-pin">{pinLabel ? <>Start near <b>{pinLabel}</b></> : 'Tap or drag the pin on the map.'}</Hint>}
       {makeState === 'outside' && <div className="where-box">
-        <p className="note small where" id="make-where">Generating doesn’t work here yet. It works in the shaded areas:</p>
-        {!!regions?.length && <div className="regions">{regions.map(r => <button key={r.label} type="button" className="btn" onClick={r.go}>{r.label}</button>)}</div>}
+        <Warning id="make-where" live={false} className="small">Generating doesn’t work here yet.</Warning>
+        {/* one button shows every region on the map, hikes hidden (Arwin, 24 Dec) */}
+        <button type="button" className="btn" onClick={onShowRegions}>Show where it works</button>
         {search}
       </div>}
       {choice('len', [['short', km('short')], ['mid', km('mid')], ['long', km('long')]], `Length, ${unitDist()}`)}

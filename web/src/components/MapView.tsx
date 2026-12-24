@@ -4,7 +4,7 @@ import { Map as MlMap, Marker, setWorkerUrl, type ExpressionSpecification, type 
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './MapView.css';
-import type { Sheet } from '../model';
+import { boxAround, type Sheet } from '../model';
 import { addSlopeProtocol } from './slope';
 import { SETS } from '../search';
 import { isSheet, nearestArea, type Area, type Loop, type LoopDetail, type LngLat } from '../data';
@@ -176,6 +176,8 @@ interface Props {
   onView: (b: [number, number, number, number], zoom: number) => void;
   /** the exact start for new loops, and how it moves (a tap or a drag); none outside that step */
   pin?: LngLat | null;
+  /** "Show where it works": the regions where hikes can be generated, as named, tappable boxes */
+  regionPick?: { label: string; box: [LngLat, LngLat]; go: () => void }[] | null;
   onPin?: (p: LngLat) => void;
   layer?: Layer;
   steep?: boolean;
@@ -186,7 +188,7 @@ interface Props {
   seeking?: LngLat | null;
 }
 
-export default function MapView({ areas, loops, selected, detail, hovered, me, focus, sheet, onSelect, onHover, onView, pin, onPin, layer = 'map', steep = false, ping = 0, trails = null, seeking = null }: Props) {
+export default function MapView({ areas, loops, selected, detail, hovered, me, focus, sheet, onSelect, onHover, onView, pin, onPin, layer = 'map', steep = false, ping = 0, trails = null, seeking = null, regionPick = null }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
   const ready = useRef(false);
@@ -250,6 +252,9 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
         }));
         (map.getSource('coverage') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features });
       });
+      map.addSource('regions', { type: 'geojson', data: empty });
+      map.addLayer({ id: 'regions-fill', type: 'fill', source: 'regions', paint: { 'fill-color': '#E8A33D', 'fill-opacity': 0.22 } });
+      map.addLayer({ id: 'regions-line', type: 'line', source: 'regions', paint: { 'line-color': '#1E2B22', 'line-width': 2, 'line-dasharray': [2, 1.5] } });
       map.addLayer({ id: 'picked-start', type: 'circle', source: 'picked-start', paint: {
         'circle-radius': 12, 'circle-color': '#FFFFFF', 'circle-stroke-color': '#1E2B22', 'circle-stroke-width': 4 } });
       map.addLayer({ id: 'me', type: 'circle', source: 'me', paint: {
@@ -345,6 +350,47 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
   useEffect(() => whenReady(m => {
     (m.getSource('me') as GeoJSONSource).setData(me ? { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: me } } : empty);
   }), [me]);
+
+  // the regions where hikes can be generated: an outline each and a name to tap. Names that would
+  // overlap at this zoom merge into one "N regions" tag that zooms in on them, so each stays readable
+  // and tappable at world zoom
+  const regionMarks = useRef<Marker[]>([]);
+  const regionPlace = useRef<(() => void) | null>(null);
+  useEffect(() => whenReady(m => {
+    const boxes = (regionPick ?? []).map(r => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'Polygon' as const,
+      coordinates: [[[r.box[0][0], r.box[0][1]], [r.box[1][0], r.box[0][1]], [r.box[1][0], r.box[1][1]], [r.box[0][0], r.box[1][1]], [r.box[0][0], r.box[0][1]]]] } }));
+    (m.getSource('regions') as GeoJSONSource).setData({ type: 'FeatureCollection', features: boxes });
+    const place = () => {
+      regionMarks.current.splice(0).forEach(mk => mk.remove());
+      if (!regionPick?.length) return;
+      type Group = { at: LngLat; x: number; y: number; w: number; items: typeof regionPick };
+      const groups: Group[] = [];
+      for (const r of regionPick) {
+        const at: LngLat = [(r.box[0][0] + r.box[1][0]) / 2, (r.box[0][1] + r.box[1][1]) / 2];
+        const pt = m.project(at), w = 30 + 8 * r.label.length;
+        const g = groups.find(g => Math.abs(g.x - pt.x) < (g.w + w) / 2 + 8 && Math.abs(g.y - pt.y) < 52);
+        if (g) { g.items.push(r); g.w = Math.max(g.w, 110); }
+        else groups.push({ at, x: pt.x, y: pt.y, w, items: [r] });
+      }
+      for (const g of groups) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'region-tag';
+        b.textContent = g.items.length === 1 ? g.items[0].label : `${g.items.length} regions`;
+        if (g.items.length > 1) b.setAttribute('aria-label', `${g.items.length} regions: ${g.items.map(r => r.label).join(', ')}. Zoom in`);
+        b.addEventListener('click', e => {
+          e.stopPropagation();
+          if (g.items.length === 1) { g.items[0].go(); return; }
+          m.fitBounds(boxAround(g.items.flatMap(r => r.box)), { padding: padding(), duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900 });
+        });
+        regionMarks.current.push(new Marker({ element: b }).setLngLat(g.at).addTo(m));
+      }
+    };
+    if (regionPlace.current) m.off('zoomend', regionPlace.current);
+    regionPlace.current = regionPick?.length ? place : null;
+    place();
+    if (regionPick?.length) m.on('zoomend', place);
+  }), [regionPick]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { regionMarks.current.splice(0).forEach(mk => mk.remove()); }, []);
 
   // wait for the sheet to settle first: the padding is measured from it, and a full sheet leaves no room
   useEffect(() => {

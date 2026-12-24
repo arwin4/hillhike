@@ -37,3 +37,8 @@
 .slant-ctrl .maplibregl-ctrl-group { margin: 0 !important; }
 .reset-btn { display: grid; place-items: center; color: var(--ink); }
 .reset-btn svg { transition: transform 120ms linear; }
+/* "Show where it works": a region's name, tappable at world zoom */
+.region-tag { min-height: var(--target); padding: 0 14px; border: var(--border) solid var(--ink); border-radius: var(--radius); background: var(--surface);
+  box-shadow: var(--shadow); font: inherit; font-size: var(--t-small); font-weight: 650; color: var(--ink); white-space: nowrap; cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .region-tag:hover { background: var(--sun); } }
+.region-tag:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }

@@ -544,3 +544,11 @@ The favicon (an F mark) is unchanged.
 1. The whole-zoom snapping from PR 78 is gone (wheel, trackpad, pinch, fits).
 2. MapLibre switches raster tile levels halfway between zooms, so a tile shows at 0.71–1.41x its tile size. The 1024 px @2x Mapbox images now get tile size 384 (screens up to 2x) or 320 (denser): never enlarged on 2x screens, at most 1.3x on 3x phones. Baked-in labels come out about a quarter smaller, which also answers "labels oversized". Same for satellite. More tiles per screen: roughly 1.8x the requests of 512.
 3. Not verifiable here (Mapbox is blocked in the sandbox): needs Arwin's eyes.
+
+## 24 Dec 2026: "Show where it works" (Arwin)
+
+1. Outside the regions where generating works, the generate step now says so in one line and offers one button, "Show where it works", instead of a list of region buttons.
+2. The button zooms the map out to every region, hides the hikes, and draws each region as a dashed outline with its name as a tag. Tags that would overlap at the current zoom merge into one "N regions" tag that zooms in on them, so names stay readable and tappable at world zoom. The regions come from the published tile indexes, so new ones appear by themselves.
+3. Tapping a region zooms to it and opens the generate step there. "Back to the hikes" brings the hikes back and returns to the view the visitor left. While picking, the step shows only that hint and button.
+4. Modern web guidance: checked `accessibility` (live regions, label in name). The merged tag's accessible name starts with its visible text ("6 regions: London, …"); the pick hint is a polite status, not an alert.
+5. Checks: phone and desktop walkthrough from Munich (outside coverage) to Arnhem and back, no page errors; site_check 70/80 as before; tests 34 passed.
