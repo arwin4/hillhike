@@ -13,5 +13,6 @@ export default defineConfig({
     // the feedback Worker (feedback/ in the repo); HILLHIKE_FEEDBACK_URL overrides it, '' hides the forms
     __FEEDBACK_URL__: JSON.stringify(process.env.HILLHIKE_FEEDBACK_URL?.trim() ?? FEEDBACK_URL),
   },
-  build: { outDir: 'dist', chunkSizeWarningLimit: 1500 },
+  // compare-map.html: a page for judging the raster map against a vector one (not linked)
+  build: { outDir: 'dist', chunkSizeWarningLimit: 1500, rollupOptions: { input: { main: 'index.html', compare: 'compare-map.html' } } },
 });
