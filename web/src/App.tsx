@@ -313,11 +313,27 @@ export default function App() {
   // where generating works, as places to tap in the generate step when the map is elsewhere
   // (Arwin, 23 Dec: from Cologne the old "pick a place first" just sent them back to the search)
   const mid = (b: [LngLat, LngLat]): LngLat => [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2];
-  const regions = coverBoxes.map(box => {
+  const [regionPick, setRegionPick] = useState(false);
+  const regions = useMemo(() => coverBoxes.map(box => {
     const at = mid(box), a = data && [...data.areas].sort((x, y) => distanceKm(at, areaCentre(x)) - distanceKm(at, areaCentre(y)))[0];
-    const label = a ? `Around ${a.title}` : 'Here';
-    return { label, go: () => { goTo({ at, label: label.replace(/^Around /, ''), mine: false }); if (isSheet()) setSheet('half'); } };
-  });
+    const label = a ? a.title : 'Here';
+    return { label, box, go: () => {
+      setRegionPick(false); goTo({ at, label, mine: false });
+      setFocus({ key: Date.now(), bounds: box }); if (isSheet()) setSheet('half');
+    } };
+  }), [coverBoxes, data]); // eslint-disable-line react-hooks/exhaustive-deps
+  // back from the regions returns to the view the visitor left
+  const beforeRegions = useRef<[LngLat, LngLat] | null>(null);
+  const endRegions = () => {
+    setRegionPick(false);
+    if (beforeRegions.current) setFocus({ key: Date.now(), bounds: beforeRegions.current });
+  };
+  const showRegions = () => {
+    beforeRegions.current = view ? [[view[0], view[1]], [view[2], view[3]]] : null;
+    setRegionPick(true); if (isSheet()) setSheet('half');
+    setFocus({ key: Date.now(), bounds: boxAround(coverBoxes.flat()) });
+  };
+  useEffect(() => { if (flow !== 'make') setRegionPick(false); }, [flow]);
 
   // nothing made from a covered place (mostly tarmac, as in the Ruhr valley): the nearest hill areas
   // that have published hikes, to try instead
@@ -350,7 +366,7 @@ export default function App() {
           <span className="sr">{collapsed ? 'Show the list' : 'Hide the list'}</span>
         </button>
       </header>
-      {data && <MapView areas={data.areas} loops={onMap} selected={selected} detail={detail} hovered={hovered}
+      {data && <MapView areas={data.areas} loops={regionPick ? [] : onMap} regionPick={regionPick ? regions : null} selected={selected} detail={detail} hovered={hovered}
         me={here?.at ?? null} focus={focus} sheet={sheet /* putting the desktop panel away leaves the map where it is (Arwin, 23 Dec) */} onSelect={select} onHover={setHovered} onView={(b, z) => { setView(b); setZoom(z); }}
         layer={layer} steep={steep} ping={ping} trails={making && !making.done ? drafts.map(l => l.line) : null} seeking={making && !making.done ? making.at : null} pin={exactOn ? pin : null} onPin={exactOn && !making ? (p => { pinMoved.current = true; movePin(p); }) : undefined} />}
       {filterOn && paneAway && !selected && <FilterTag filters={filters} onOpen={openFilter} onClear={() => setFilters({ len: '', climb: [] })} />}
@@ -365,7 +381,7 @@ export default function App() {
             ? <MakeFlow pinLabel={pinLabel} origin={origin} makeState={makeState} spec={spec} onSpec={s => { if (s.exact && !spec.exact && isSheet()) setSheet('half'); setSpec(s); }} making={making} found={found} reliefs={data?.reliefs}
                 hovered={hovered} onPick={select} onHover={setHovered} onMake={make} onStop={() => { makeAbort.current?.abort(); makeAbort.current = null; setMaking(m => m && { ...m, done: true }); }}
                 onAgain={() => { stopMaking(); }} onBack={() => { stopMaking(); setFlow('find'); }}
-                regions={regions} hillier={hillier}
+                onShowRegions={showRegions} regionPick={regionPick} onEndRegions={endRegions} hillier={hillier}
                 search={data && <PlaceSearch areas={data.areas} loops={data.loops} bias={centre} canMake={coverReady ? at => covers(at[1], at[0]) : undefined}
                   onFocus={() => { if (isSheet()) setSheet('full'); }} onPick={p => { goTo({ at: p.at, label: p.label, mine: false }); if (isSheet()) setSheet('half'); }} />} />
             : <Finder data={data} list={list} mode={mode} here={here} locating={locating} filters={filters} bias={view ? [(view[0] + view[2]) / 2, (view[1] + view[3]) / 2] : null}
