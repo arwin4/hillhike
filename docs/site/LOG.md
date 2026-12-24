@@ -520,3 +520,11 @@ The favicon (an F mark) is unchanged.
 
 1. The logo has no pill or glass (Arwin: it isn't a button). Desktop with the pane out: the bar becomes the pane's top row, logo left, km/mi and the fold button right, plain. Pane folded and on phones: the logo sits on the map with a light paper-coloured halo.
 2. Opened-hike labels (Length, Climbing, Steepness): weight 600; "on this map" stays 400.
+
+## 24 Dec 2026: one filter for list and map (own PR)
+
+1. The filter now decides what the map shows too: published and saved hikes that don't match leave the map. An opened hike and hikes being generated stay.
+2. Filter is a round button beside the search field (count badge when set), no longer in the "on this map" row.
+3. With the pane folded (desktop) or the sheet closed (phone) and a filter on, a tag under the logo says it ("Very steep · 6–9 mi"): tap opens the pane and the filter, × clears.
+4. One rule for all small-caps labels (base.css): weight 600, `--caps-track`.
+5. site_check 70/80; Playwright: Very steep → map 51 → 7 hikes, tag shown when folded.

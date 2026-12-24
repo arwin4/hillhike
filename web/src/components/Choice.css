@@ -1,7 +1,7 @@
 /* one pick from a few (Choice.tsx, React Aria RadioGroup): a joined segmented control, one row,
    equal parts that never wrap (Arwin, 23 Dec: no loose pills, one line per choice) */
 .chips { margin: 16px 0 0; display: grid; grid-template-columns: auto; }
-.chips-label { margin-bottom: 8px; font-size: var(--t-label); font-weight: 400; letter-spacing: var(--caps-track); text-transform: uppercase; color: var(--mute); }
+.chips-label { margin-bottom: 8px; font-size: var(--t-label); color: var(--mute); }
 .chips-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 3px; gap: 3px;
   border: var(--border) solid var(--line); border-radius: var(--pill); background: var(--surface); }
 .chips .react-aria-Radio { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: calc(var(--target) - 6px); padding: 0 10px;
