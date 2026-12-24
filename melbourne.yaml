@@ -9,7 +9,7 @@ drive_times: false
 cache_dir: cache_melbourne
 out_dir: out_melbourne
 geofabrik:
-  australia-oceania/australia: data/australia.osm.pbf
+  australia-oceania/australia/australia: data/australia.osm.pbf   # Geofabrik moved it here (Dec 2026)
 pbf_files:
   - data/australia.osm.pbf
 margin_km: 7
