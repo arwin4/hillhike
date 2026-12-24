@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Map as MlMap, Marker, NavigationControl, setWorkerUrl, type ExpressionSpecification, type StyleSpecification, type GeoJSONSource, type Point } from 'maplibre-gl';
+import { Map as MlMap, Marker, setWorkerUrl, type ExpressionSpecification, type StyleSpecification, type GeoJSONSource, type Point } from 'maplibre-gl';
 // the map's worker is bundled as its own file; MapLibre would otherwise look for it beside the bundle
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -97,37 +97,63 @@ function fitLoop(m: MlMap, loop: Loop) {
     padding: padding(), duration: still() ? 0 : 1200 });
 }
 
-// "3D" under the compass: toggles the slant opened loops used to get, so the climbs read as hills
-const SLANT = { pitch: 52, bearing: -12 };
+// Top right: a compass that only resets (north up, flat; Arwin, 24 Dec: "make it act as a reset"),
+// its needle showing the bearing, and "3D", which toggles the slant opened loops used to get
+const SLANT = { pitch: 52 }; // tilts only: the button never turns the map (Arwin, 24 Dec)
 class SlantControl {
   private box?: HTMLDivElement;
   onAdd(m: MlMap) {
     const box = this.box = document.createElement('div');
-    box.className = 'maplibregl-ctrl maplibregl-ctrl-group';
+    box.className = 'maplibregl-ctrl slant-ctrl';
+    const reset = document.createElement('div');
+    reset.className = 'maplibregl-ctrl-group';
+    const r = document.createElement('button');
+    r.type = 'button'; r.className = 'reset-btn'; r.title = 'North up, flat'; r.setAttribute('aria-label', 'Reset the view: north up, flat');
+    r.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l4 9h-8z" fill="currentColor"/><path d="M12 21l-4-9h8z" fill="currentColor" opacity=".3"/></svg>';
+    const needle = r.firstElementChild as SVGElement;
+    const turn = () => { needle.style.transform = `rotateX(${m.getPitch()}deg) rotate(${-m.getBearing()}deg)`; };
+    m.on('rotate', turn); m.on('pitch', turn); turn();
+    r.addEventListener('click', () => m.easeTo({ bearing: 0, pitch: 0, duration: still() ? 0 : 600 }));
+    reset.append(r);
+    const group = document.createElement('div');
+    group.className = 'maplibregl-ctrl-group';
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'slant-btn'; b.textContent = '3D'; b.title = '3D view (or Ctrl/⌘ + drag)';
     const sync = () => b.setAttribute('aria-pressed', String(m.getPitch() > 1));
     b.addEventListener('click', () => {
       const on = m.getPitch() > 1;
-      m.easeTo({ ...(on ? { pitch: 0, bearing: 0 } : SLANT), duration: still() ? 0 : 700 });
+      m.easeTo({ ...(on ? { pitch: 0 } : SLANT), duration: still() ? 0 : 700 });
     });
     m.on('pitchend', sync); sync();
-    box.append(b);
+    group.append(b);
+    box.append(reset, group);
     return box;
   }
   onRemove() { this.box?.remove(); }
 }
 
-// Ctrl + drag tilts and rotates (MapLibre's own); on a Mac Cmd + drag does the same, since Ctrl + click
-// there is a right click: pass a Cmd press on as a Ctrl press
-function cmdDragRotates(m: MlMap) {
-  const canvas = m.getCanvasContainer();
-  canvas.addEventListener('mousedown', e => {
-    if (!e.metaKey || e.ctrlKey || e.button !== 0 || !e.isTrusted) return;
-    e.stopImmediatePropagation(); e.preventDefault();
-    canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY,
-      screenX: e.screenX, screenY: e.screenY, button: 0, buttons: e.buttons, ctrlKey: true, metaKey: false }));
+// Ctrl + drag (Cmd + drag on a Mac, where Ctrl + click is a right click) tilts and rotates. Our own
+// handler rather than MapLibre's: Arwin found its rotation the wrong way round (24 Dec), so here
+// dragging right turns the map the other way. Nothing turns the map by itself.
+function modDragRotates(m: MlMap) {
+  m.dragRotate.disable();
+  const box = m.getCanvasContainer();
+  box.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0 || !(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    let x = e.clientX, y = e.clientY;
+    box.setPointerCapture(e.pointerId);
+    box.style.cursor = 'grabbing';
+    const move = (ev: PointerEvent) => {
+      const dx = ev.clientX - x, dy = ev.clientY - y; x = ev.clientX; y = ev.clientY;
+      m.jumpTo({ bearing: m.getBearing() + dx * 0.8, pitch: Math.min(70, Math.max(0, m.getPitch() - dy * 0.5)) });
+    };
+    const up = () => { box.removeEventListener('pointermove', move); box.removeEventListener('pointerup', up); box.removeEventListener('pointercancel', up);
+      box.style.cursor = ''; m.fire('pitchend'); };
+    box.addEventListener('pointermove', move); box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
   }, { capture: true });
+  // MapLibre's pan must not start under the same press
+  box.addEventListener('mousedown', e => { if (e.button === 0 && (e.ctrlKey || e.metaKey)) e.stopImmediatePropagation(); }, { capture: true });
 }
 
 const empty = { type: 'FeatureCollection' as const, features: [] };
@@ -172,10 +198,9 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
     });
     mapRef.current = map;
     (window as unknown as { __tfMap?: MlMap }).__tfMap = map; // read by scripts/site_check.js
-    // only the compass: scroll, double-click and pinch already zoom
-    map.addControl(new NavigationControl({ visualizePitch: true, showZoom: false }), 'top-right');
+    // no zoom buttons: scroll, double-click and pinch already zoom
     map.addControl(new SlantControl(), 'top-right');
-    cmdDragRotates(map);
+    modDragRotates(map);
     map.on('load', () => {
       map.addSource('loops', { type: 'geojson', data: empty, promoteId: 'id' });
       map.addSource('starts', { type: 'geojson', data: empty, promoteId: 'id' });

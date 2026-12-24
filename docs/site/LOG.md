@@ -528,3 +528,9 @@ The favicon (an F mark) is unchanged.
 3. With the pane folded (desktop) or the sheet closed (phone) and a filter on, a tag under the logo says it ("Very steep · 6–9 mi"): tap opens the pane and the filter, × clears.
 4. One rule for all small-caps labels (base.css): weight 600, `--caps-track`.
 5. site_check 70/80; Playwright: Very steep → map 51 → 7 hikes, tag shown when folded.
+
+## 24 Dec 2026: rotation and the compass (own PR)
+
+1. Ctrl/Cmd + drag is our own handler (MapLibre's drag-rotate is off): dragging right now turns the map the other way, as Arwin expected; up/down tilts as before.
+2. "3D" tilts only (pitch 52), never changes the bearing.
+3. The compass is a plain reset button (north up, flat); its needle shows bearing and tilt. No dragging on it.
