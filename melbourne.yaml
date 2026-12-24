@@ -9,7 +9,7 @@ drive_times: false
 cache_dir: cache_melbourne
 out_dir: out_melbourne
 geofabrik:
-  australia-oceania/australia: data/australia.osm.pbf
+  australia-oceania/australia/australia: data/australia.osm.pbf   # Geofabrik moved it here (Dec 2026)
 pbf_files:
   - data/australia.osm.pbf
 margin_km: 7
@@ -23,6 +23,21 @@ hotspots:
   - {name: Brisbane Ranges, lat: -37.83, lon: 144.24, r_km: 5, dem: [gedtm30], max_drive_min: null}
   - {name: Arthurs Seat, lat: -38.36, lon: 144.95, r_km: 4, dem: [gedtm30], max_drive_min: null}
   - {name: Warrandyte, lat: -37.74, lon: 145.22, r_km: 4, dem: [gedtm30], max_drive_min: null}
+auto_hotspots:
+  region: [-38.50, 144.00, -37.20, 145.90]   # south, west, north, east
+  detect_dem: terrarium:11
+  sea_below_m: -2
+  dem: [gedtm30]
+  radius_km: 5
+  min_relief_m: 150
+  max_home_km: 90
+  station_within_km: 30
+  suppress_km: 8
+  max_count: 8
+  reference:
+    - {name: Dandenong Ranges, lat: -37.86, lon: 145.36}
+    - {name: Macedon Ranges, lat: -37.39, lon: 144.58}
+    - {name: You Yangs, lat: -37.94, lon: 144.43}
 dem_resolution_m: 10
 constraints: {min_km: 5, max_km: 30, max_paved_frac: 0.10}
 
