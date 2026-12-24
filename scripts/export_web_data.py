@@ -44,6 +44,7 @@ AREAS = {  # area id -> title; an area is exported when its inputs exist
     "newyork": "New York",
     "toronto": "Toronto",
     "washington": "Washington, DC",
+    "chicago": "Chicago",
     "boston": "Boston",
     "philadelphia": "Philadelphia",
     "brussels": "Brussels",

@@ -27,12 +27,12 @@ auto_hotspots:
   detect_dem: terrarium:11
   sea_below_m: -2
   dem: [mapterhorn, usgs13]             # USGS 3DEP 1 m through Mapterhorn; the 1/3" (10 m) COG tiles fill gaps
-  radius_km: 5
-  min_relief_m: 150
-  max_home_km: 110
+  radius_km: 7
+  min_relief_m: 100
+  max_home_km: 130
   station_within_km: 30
   suppress_km: 8
-  max_count: 16
+  max_count: 24
   reference:
     - {name: Harpers Ferry / Maryland Heights, lat: 39.33, lon: -77.73}
     - {name: Sugarloaf Mountain, lat: 39.26, lon: -77.39}
@@ -67,8 +67,8 @@ surface_weights:         # routing cost multipliers per metre
   busy_road: 8.0
 
 search:
-  starts_per_hotspot: 10
-  trials_per_start: 20   # loops built per start point (20 with the Rust search)
+  starts_per_hotspot: 20   # deeper rerun: few loops pass the paved cap here
+  trials_per_start: 60   # loops built per start point (deeper: feasible loops are rare here)
   engine: rust           # same search ~5.8x faster (core/, built with cargo)
   improve_iters: 80      # improvement moves per loop
   climb_bonus: 40        # how strongly the router is pulled onto slopes

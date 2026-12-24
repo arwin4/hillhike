@@ -17,12 +17,12 @@ auto_hotspots:
   detect_dem: terrarium:11
   sea_below_m: 60                       # Lake Ontario's surface is ~75 m; its bed reads lower
   dem: [mapterhorn, hrdem]              # NRCan HRDEM 2 m through Mapterhorn; the WCS fills gaps
-  radius_km: 5
-  min_relief_m: 100
-  max_home_km: 105
+  radius_km: 7
+  min_relief_m: 80
+  max_home_km: 130
   station_within_km: 25                 # GO stations are sparse outside the city
   suppress_km: 8
-  max_count: 14
+  max_count: 24
   reference:
     - {name: Rattlesnake Point,          lat: 43.470, lon: -79.910}
     - {name: Mono Cliffs,                lat: 44.000, lon: -80.070}
@@ -58,8 +58,8 @@ surface_weights:         # routing cost multipliers per metre
   busy_road: 8.0
 
 search:
-  starts_per_hotspot: 10
-  trials_per_start: 20   # loops built per start point (20 with the Rust search)
+  starts_per_hotspot: 20   # deeper rerun: few loops pass the paved cap here
+  trials_per_start: 60   # loops built per start point (deeper: feasible loops are rare here)
   engine: rust           # same search ~5.8x faster (core/, built with cargo)
   improve_iters: 80      # improvement moves per loop
   climb_bonus: 40        # how strongly the router is pulled onto slopes
