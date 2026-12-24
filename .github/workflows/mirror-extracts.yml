@@ -1,0 +1,48 @@
+name: Mirror OSM extracts
+# Copies Geofabrik extracts into this week's shared release (osm-<year>w<week>) once, so city
+# builds and tile builds read them from there instead of each asking Geofabrik.
+on:
+  workflow_dispatch:
+    inputs:
+      regions:
+        description: 'Geofabrik paths as a JSON list, e.g. ["europe/france/centre"]'
+        required: true
+  push:
+    branches: ["claude/**"]
+    paths: [".github/workflows/mirror-extracts.yml", "mirror.json"]
+
+permissions:
+  contents: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download each extract once (mirror first, then Geofabrik, one at a time)
+        env:
+          HILLHIKE_OSM_MIRROR: ${{ github.repository }}
+          HILLHIKE_OSM_MIRROR_UPLOAD: "1"
+          GH_TOKEN: ${{ github.token }}
+          REGIONS: ${{ github.event.inputs.regions }}
+        run: |
+          python -m pip install -q -r requirements.txt
+          [ -n "$REGIONS" ] || REGIONS=$(cat mirror.json)
+          python - <<'PY'
+          import json, os, shutil, time
+          from hillhike import pbf
+          failed = []
+          for r in json.loads(os.environ["REGIONS"]):
+              try:
+                  p = pbf.download(r, "tmp")
+                  print("ok", r, p.stat().st_size)
+                  p.unlink()
+              except Exception as e:  # one refusal shouldn't stop the rest
+                  print("FAILED", r, e); failed.append(r)
+              time.sleep(30)          # be gentle with Geofabrik
+          print("failed:", failed)
+          PY
