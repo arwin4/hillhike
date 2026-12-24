@@ -1,9 +1,9 @@
 /* map controls in the site's style */
-.maplibregl-ctrl-group { border-radius: 14px !important; box-shadow: var(--shadow), 0 0 0 1px var(--line) !important; overflow: hidden; }
+.maplibregl-ctrl-group { border-radius: var(--radius) !important; box-shadow: var(--shadow), 0 0 0 1px var(--line) !important; overflow: hidden; }
 .maplibregl-ctrl-group button { width: 44px !important; height: 44px !important; }
 /* map credits: small and quiet, on one line (Arwin, 23 Dec); the info button keeps a larger hit area */
 .app .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib { margin: 0 8px 8px 0; }
-.app .maplibregl-ctrl-attrib.maplibregl-compact { position: relative; min-height: 24px; min-width: 24px; padding: 0; border-radius: 12px;
+.app .maplibregl-ctrl-attrib.maplibregl-compact { position: relative; min-height: 24px; min-width: 24px; padding: 0; border-radius: var(--radius-s);
   background: rgb(255 255 255 / .72); box-shadow: none; display: flex; align-items: center; }
 .app .maplibregl-ctrl-attrib.maplibregl-compact-show { padding: 0 36px 0 9px; } /* clear of the 44 px button */
 .app .maplibregl-ctrl-attrib-inner { max-width: calc(100vw - 60px); padding: 5px 0; font: 10px/14px var(--font); color: var(--ink2); text-align: right; }
@@ -33,3 +33,7 @@
 @keyframes ping { from { transform: scale(.6); opacity: 1; } to { transform: scale(4); opacity: 0; } }
 .slant-btn { font: inherit; font-family: var(--font-head); font-size: var(--t-small); font-weight: 700; color: var(--ink); }
 .slant-btn[aria-pressed="true"] { background: var(--ink) !important; color: var(--paper, #fff); }
+.slant-ctrl { display: grid; gap: 10px; }
+.slant-ctrl .maplibregl-ctrl-group { margin: 0 !important; }
+.reset-btn { display: grid; place-items: center; color: var(--ink); }
+.reset-btn svg { transition: transform 120ms linear; }
