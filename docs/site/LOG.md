@@ -515,3 +515,8 @@ The favicon (an F mark) is unchanged.
 2. A "3D" button under the compass toggles that slant (pitch 52, bearing -12); `aria-pressed` follows the map. Desktop only, like the compass; phones tilt with two fingers.
 3. Ctrl + drag tilts and rotates (MapLibre's own). Cmd + drag does the same on a Mac: a Cmd press on the map is passed on as a Ctrl press, since Ctrl + click is a right click there. Checked in Playwright: Cmd drag → pitch 30, bearing -64.
 4. Layer button moved down to sit under the 3D button.
+
+## 24 Dec 2026: logo part of the pane (own PR, revert alone)
+
+1. The logo has no pill or glass (Arwin: it isn't a button). Desktop with the pane out: the bar becomes the pane's top row, logo left, km/mi and the fold button right, plain. Pane folded and on phones: the logo sits on the map with a light paper-coloured halo.
+2. Opened-hike labels (Length, Climbing, Steepness): weight 600; "on this map" stays 400.

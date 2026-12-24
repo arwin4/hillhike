@@ -2,9 +2,13 @@
 .app > .map { position: absolute; inset: 0; background: var(--paper); } /* beats .maplibregl-map's position: relative */
 
 .bar { position: absolute; z-index: 3; top: 12px; left: 12px; display: flex; gap: var(--s-2); pointer-events: none; }
-.brand { pointer-events: auto; display: inline-flex; align-items: center; min-height: var(--target); padding: 0 18px;
-  border-radius: var(--pill); background: var(--surface); box-shadow: var(--shadow), 0 0 0 1px var(--line); text-decoration: none; }
-.logo { display: block; height: 20px; width: auto; color: var(--ink); }
+.brand { pointer-events: auto; display: inline-flex; align-items: center; min-height: var(--target); padding: 0 8px;
+  border-radius: 10px; text-decoration: none; }
+/* the logo isn't a button, so no pill or glass (Arwin, 24 Dec): it sits in the pane's top row, or on
+   the map with a light halo that keeps it readable over map and satellite */
+.logo { display: block; height: 20px; width: auto; color: var(--ink);
+  filter: drop-shadow(0 0 1px var(--paper)) drop-shadow(0 0 3px var(--paper)) drop-shadow(0 0 6px rgb(255 255 255 / .7)); }
+.brand:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 
 /* the panel: a floating card on wide screens, a bottom sheet on phones */
 /* on wide screens the card is as tall as its content, up to the window */
@@ -32,6 +36,16 @@
   .maplibregl-ctrl-bottom-right { transition: bottom 300ms ease-out; bottom: calc(52px + env(safe-area-inset-bottom)); }
   .app:has(.panel.half) .maplibregl-ctrl-bottom-right { bottom: 52dvh; }
   .scroll { padding: 0 18px calc(20px + env(safe-area-inset-bottom)); }
+}
+
+/* wide screens with the panel out: the bar becomes the panel's top row (logo left, units and the
+   fold button right), so the logo is part of the pane rather than a floating button */
+@media (min-width: 760px) and (not (pointer: coarse)), (min-width: 760px) and (orientation: landscape) {
+  .app:has(.panel:not(.aside)) .bar { width: 420px; padding: 10px 12px 0 14px; }
+  .app:has(.panel:not(.aside)) .brand { margin-right: auto; }
+  .app:has(.panel:not(.aside)) :is(.units, .side-toggle) { background: transparent !important; box-shadow: none !important;
+    -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .panel { top: 12px; max-height: calc(100dvh - 24px); padding-top: 54px; }
 }
 
 /* wide screens: the panel slides away for the whole map; the bar's button (or P) brings it back */

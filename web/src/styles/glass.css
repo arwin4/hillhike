@@ -11,7 +11,7 @@
 /* no media query around this: browsers that don't know prefers-reduced-transparency (most of
    them) treat "no-preference" as false, which hid the whole trial; the opt-out is below instead */
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-    .brand, .units, .side-toggle, .layers-btn, .maplibregl-ctrl-group,
+    .units, .side-toggle, .layers-btn, .maplibregl-ctrl-group,
     .app .maplibregl-ctrl-attrib.maplibregl-compact, .pvbox .facts {
       background: var(--glass-fill) !important; -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
       box-shadow: var(--glass-edge) !important;
@@ -30,7 +30,7 @@
     .units button[aria-pressed=true] { background: var(--ink); color: var(--surface); }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .brand, .units, .side-toggle, .layers-btn, .maplibregl-ctrl-group, .pvbox .facts,
+  .units, .side-toggle, .layers-btn, .maplibregl-ctrl-group, .pvbox .facts,
   .layers-menu, .filter-pop {
     background: var(--surface) !important; backdrop-filter: none; -webkit-backdrop-filter: none;
   }
