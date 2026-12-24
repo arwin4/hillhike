@@ -88,11 +88,46 @@ function chevron(): ImageData {
   return g.getImageData(0, 0, n, n);
 }
 
-// tilt into the terrain so the climbs read as hills; leave room for the panel
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// an opened loop keeps the visitor's angle: no automatic tilt (Arwin, 24 Dec); leave room for the panel
 function fitLoop(m: MlMap, loop: Loop) {
   const [w, s, e, n] = loop.bbox;
-  m.fitBounds([[w, s], [e, n]], { pitch: 52, bearing: -12, maxZoom: 14,
-    padding: padding(), duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1200 });
+  m.fitBounds([[w, s], [e, n]], { pitch: m.getPitch(), bearing: m.getBearing(), maxZoom: 14,
+    padding: padding(), duration: still() ? 0 : 1200 });
+}
+
+// "3D" under the compass: toggles the slant opened loops used to get, so the climbs read as hills
+const SLANT = { pitch: 52, bearing: -12 };
+class SlantControl {
+  private box?: HTMLDivElement;
+  onAdd(m: MlMap) {
+    const box = this.box = document.createElement('div');
+    box.className = 'maplibregl-ctrl maplibregl-ctrl-group';
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'slant-btn'; b.textContent = '3D'; b.title = '3D view (or Ctrl/⌘ + drag)';
+    const sync = () => b.setAttribute('aria-pressed', String(m.getPitch() > 1));
+    b.addEventListener('click', () => {
+      const on = m.getPitch() > 1;
+      m.easeTo({ ...(on ? { pitch: 0, bearing: 0 } : SLANT), duration: still() ? 0 : 700 });
+    });
+    m.on('pitchend', sync); sync();
+    box.append(b);
+    return box;
+  }
+  onRemove() { this.box?.remove(); }
+}
+
+// Ctrl + drag tilts and rotates (MapLibre's own); on a Mac Cmd + drag does the same, since Ctrl + click
+// there is a right click: pass a Cmd press on as a Ctrl press
+function cmdDragRotates(m: MlMap) {
+  const canvas = m.getCanvasContainer();
+  canvas.addEventListener('mousedown', e => {
+    if (!e.metaKey || e.ctrlKey || e.button !== 0 || !e.isTrusted) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY,
+      screenX: e.screenX, screenY: e.screenY, button: 0, buttons: e.buttons, ctrlKey: true, metaKey: false }));
+  }, { capture: true });
 }
 
 const empty = { type: 'FeatureCollection' as const, features: [] };
@@ -139,6 +174,8 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
     (window as unknown as { __tfMap?: MlMap }).__tfMap = map; // read by scripts/site_check.js
     // only the compass: scroll, double-click and pinch already zoom
     map.addControl(new NavigationControl({ visualizePitch: true, showZoom: false }), 'top-right');
+    map.addControl(new SlantControl(), 'top-right');
+    cmdDragRotates(map);
     map.on('load', () => {
       map.addSource('loops', { type: 'geojson', data: empty, promoteId: 'id' });
       map.addSource('starts', { type: 'geojson', data: empty, promoteId: 'id' });

@@ -1,5 +1,5 @@
 /* top right, under the zoom buttons on wide screens; alone in that corner on phones */
-.layers { position: absolute; z-index: 2; top: 64px; /* under the compass, the only map control left */ right: 10px; display: grid; justify-items: end; gap: var(--s-2); }
+.layers { position: absolute; z-index: 2; top: 118px; /* under the compass and the 3D button */ right: 10px; display: grid; justify-items: end; gap: var(--s-2); }
 .layers-btn { display: grid; place-items: center; width: var(--target); height: var(--target); padding: 0; border: 0; border-radius: var(--radius);
   background: var(--surface); color: var(--ink); box-shadow: var(--shadow), 0 0 0 1px var(--line); cursor: pointer; }
 .layers-btn[data-hovered], .layers-btn[data-pressed] { background: var(--subtle); }

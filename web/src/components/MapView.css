@@ -31,3 +31,5 @@
 .ping::before, .ping::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--sun-deep); animation: ping 1s cubic-bezier(.2, .6, .3, 1) 2 both; }
 .ping::after { animation-delay: .25s; }
 @keyframes ping { from { transform: scale(.6); opacity: 1; } to { transform: scale(4); opacity: 0; } }
+.slant-btn { font: inherit; font-family: var(--font-head); font-size: var(--t-small); font-weight: 700; color: var(--ink); }
+.slant-btn[aria-pressed="true"] { background: var(--ink) !important; color: var(--paper, #fff); }
