@@ -589,6 +589,9 @@ def scan_areas(cfg_path):
     base = Path(cfg_path).resolve().parent
     cache_dir = base / cfg["cache_dir"]
     cache_dir.mkdir(exist_ok=True)
+    if not cfg.get("auto_hotspots"):
+        print("no auto_hotspots in this profile; areas are the hand-picked ones")
+        return
     hot, info = detect(cfg, base, cache_dir)
     print(f"{len(hot)} areas; grid {info['grid']}, {info['eligible_cells']} eligible cells")
     for h in hot:
