@@ -676,6 +676,9 @@ def main():
     rs = sub.add_parser("reshape", help="redraw the published loops from the candidate pools (same list)")
     rs.add_argument("routes", help="site/<city>-src/routes.js")
     rs.add_argument("pools", nargs="+", help="candidates.pkl files")
+    sn = sub.add_parser("snap", help="redraw the published loops on the map paths (no pools needed)")
+    sn.add_argument("--config", default="config.yaml")
+    sn.add_argument("routes", help="site/<city>-src/routes.js")
     sc = sub.add_parser("score")
     sc.add_argument("gpx")
     sc.add_argument("--config", default="config.yaml")
@@ -705,6 +708,11 @@ def main():
         tiles.build(cfg, cache_dir, a.out or base / "site" / "tiles" / cfg["tiles"]["name"])
     elif a.cmd == "reshape":
         sys.exit(1 if reshape(a.routes, a.pools) else 0)
+    elif a.cmd == "snap":
+        from .snap import reshape_file
+        cfg = load_cfg(a.config)
+        base = Path(a.config).resolve().parent
+        reshape_file(a.routes, [base / f for f in cfg["pbf_files"] if (base / f).exists()])
     elif a.cmd == "scan":
         scan_areas(a.config)
     elif a.cmd == "surface":
