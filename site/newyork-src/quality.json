@@ -1,82 +1,74 @@
 [
 {
-"file": "02-hills-near-suffern-30km-1425m.gpx",
-"q": 89.6,
-"why": [
-"No doubling back",
-"Away from villages"
-]
-},
-{
-"file": "03-hills-near-breakneck-ridge-20km-1202m.gpx",
-"q": 95.2,
+"file": "01-hills-near-suffern-27km-1478m.gpx",
+"q": 99.3,
 "why": [
 "100% woods & heath",
-"No long straights"
+"1% tarmac"
 ]
 },
 {
-"file": "04-hills-near-patterson-14km-751m.gpx",
-"q": 86.0,
+"file": "02-hills-near-cortlandt-30km-1170m.gpx",
+"q": 91.2,
 "why": [
-"No doubling back",
-"Away from villages"
+"100% woods & heath",
+"No doubling back"
 ]
 },
 {
-"file": "05-hills-near-patterson-10km-564m.gpx",
-"q": 93.7,
+"file": "03-hills-near-breakneck-ridge-2-15km-879m.gpx",
+"q": 89.9,
+"why": [
+"93% woods & heath",
+"No doubling back"
+]
+},
+{
+"file": "04-hills-near-harriman-17km-837m.gpx",
+"q": 99.4,
+"why": [
+"99% woods & heath",
+"No tarmac"
+]
+},
+{
+"file": "05-hills-near-breakneck-ridge-10km-659m.gpx",
+"q": 93.5,
 "why": [
 "No tarmac",
 "No long straights"
 ]
 },
 {
-"file": "06-hills-near-suffern-14km-562m.gpx",
-"q": 92.6,
+"file": "06-hills-near-patterson-9km-560m.gpx",
+"q": 93.1,
 "why": [
-"2% tarmac",
+"No tarmac",
 "No long straights"
 ]
 },
 {
-"file": "07-hills-near-suffern-10km-498m.gpx",
-"q": 90.8,
+"file": "07-hills-near-cortlandt-17km-604m.gpx",
+"q": 91.6,
+"why": [
+"3% tarmac",
+"No long straights"
+]
+},
+{
+"file": "08-hills-near-suffern-9km-473m.gpx",
+"q": 90.7,
 "why": [
 "1% tarmac",
 "No doubling back"
 ]
 },
 {
-"file": "08-hills-near-harriman-9km-449m.gpx",
-"q": 99.6,
-"why": [
-"100% woods & heath",
-"No tarmac"
-]
-},
-{
-"file": "09-hills-near-salisbury-mills-cornwall-10km-445m.gpx",
-"q": 87.6,
+"file": "09-hills-near-suffern-17km-631m.gpx",
+"q": 86.6,
 "why": [
 "No long straights",
-"No doubling back"
-]
-},
-{
-"file": "10-hills-near-breakneck-ridge-2-9km-450m.gpx",
-"q": 98.5,
-"why": [
-"100% woods & heath",
-"No tarmac"
-]
-},
-{
-"file": "11-hills-near-cortlandt-11km-336m.gpx",
-"q": 94.5,
-"why": [
-"100% woods & heath",
-"No long straights"
+"Away from villages"
 ]
 }
 ]
