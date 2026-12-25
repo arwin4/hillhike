@@ -272,11 +272,13 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
       map.addLayer({ id: 'trail-new', type: 'line', source: 'trail-new', layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: { 'line-color': '#A65F12', 'line-width': 3.5, 'line-gradient': trailGradient(0, '#A65F12') } });
       map.addLayer({ id: 'loops-case', type: 'line', source: 'loops', layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': '#FFFFFF', 'line-opacity': 0.85, 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 2.5, 13, 6] } });
+        paint: { 'line-color': '#FFFFFF', 'line-opacity': ['case', ['boolean', ['feature-state', 'open'], false], 0, 0.85], 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 2.5, 13, 6] } });
       map.addLayer({ id: 'loops', type: 'line', source: 'loops', layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: { 'line-color': ['case', ['boolean', ['feature-state', 'hover'], false], '#A65F12', '#1E2B22'],
           'line-width': ['interpolate', ['linear'], ['zoom'], 7, 1.2, 13, 3],
-          'line-opacity': ['case', ['boolean', ['feature-state', 'dim'], false], 0.25, 0.9] } });
+          // the opened loop is drawn by 'picked' from its full line; its simplified copy here would
+          // show as a second line cutting the corners (Arwin, 25 Dec)
+          'line-opacity': ['case', ['boolean', ['feature-state', 'open'], false], 0, ['boolean', ['feature-state', 'dim'], false], 0.25, 0.9] } });
       map.addLayer({ id: 'picked-case', type: 'line', source: 'picked', layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: { 'line-color': '#FFFFFF', 'line-width': 9 } });
       map.addLayer({ id: 'picked', type: 'line', source: 'picked', layout: { 'line-join': 'round', 'line-cap': 'round' },
@@ -363,7 +365,7 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
 
   useEffect(() => whenReady(m => {
     // other loops step back for an opened one, and while new ones are being made
-    loops.forEach(l => m.setFeatureState({ source: 'loops', id: l.id }, { dim: (!!selected && l.id !== selected.id) || !!seeking }));
+    loops.forEach(l => m.setFeatureState({ source: 'loops', id: l.id }, { dim: (!!selected && l.id !== selected.id) || !!seeking, open: l.id === selected?.id }));
     const line = detail?.line ?? selected?.line;
     (m.getSource('picked') as GeoJSONSource).setData(line && selected
       ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } } : empty);
