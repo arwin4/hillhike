@@ -573,3 +573,7 @@ The favicon (an F mark) is unchanged.
 3. Satellite hides the vector layers (so only the imagery's credits show) and keeps the style's own hidden layers hidden when switching back. Satellite and the card pictures are unchanged.
 4. Checked with a stand-in Mapbox style (Mapbox is blocked in the sandbox): layers in the right order, unknown properties dropped, satellite toggle, no errors. site_check 70/80 (builds without a token). Arwin checks the real look.
 5. To revert: remove the addOutdoors call in MapView's load handler and show the 'mapbox' raster layer again.
+
+## 25 Dec 2026: Mapbox wordmark
+
+1. With a token, the Mapbox wordmark (66×17, the SVG from Mapbox's own map library stylesheet) sits just above the text credits, bottom right, on phone and desktop. Their terms ask for it on maps drawn from their tiles. A picture, not a link: the credits beside it already link to Mapbox.
