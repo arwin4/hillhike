@@ -7,7 +7,7 @@ import './MapView.css';
 import { boxAround, type Sheet } from '../model';
 import { addSlopeProtocol } from './slope';
 import { fromMapbox, outdoorsStyle } from '../mapboxVector';
-import { SETS } from '../search';
+import { coverageReady, offeredBoxes } from '../search';
 import { isSheet, nearestArea, type Area, type Loop, type LoopDetail, type LngLat } from '../data';
 
 declare const __MAPBOX_TOKEN__: string;
@@ -35,12 +35,9 @@ function baseStyle(): StyleSpecification {
   };
   const layers: StyleSpecification['layers'] = [{ id: 'paper', type: 'background', paint: { 'background-color': '#F4F1E9' } }];
   if (token) {
-    // Smooth zoom that stays sharp (Arwin, 24 Dec), instead of snapping to whole levels. Raster tiles
-    // switch level halfway between zooms, so each is shown at 0.71x to 1.41x its tile size; the
-    // 1024 px @2x images are given a tile size small enough that they are (almost) never enlarged on
-    // the screen: 384 px up to 2x screens, 320 px on denser phones. Labels come out a little smaller.
-    // the raster pictures are only the fallback now: the map is drawn live from vector tiles
-    // (addOutdoors), and these are shown only if that style can't be loaded
+    // The map is drawn live from vector tiles (addOutdoors); these raster pictures are the fallback
+    // when that style can't be loaded. They get a tile size (TILE) small enough that the 1024 px
+    // @2x images are (almost) never enlarged on screen, so smooth zoom stays sharp (Arwin, 24 Dec).
     outdoorsStyle();
     sources.mapbox = { type: 'raster', tileSize: TILE, maxzoom: 18,
       tiles: [`https://api.mapbox.com/styles/v1/mapbox/outdoors-v12/tiles/512/{z}/{x}/{y}@2x?access_token=${token}`],
@@ -290,22 +287,18 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
       map.addLayer({ id: 'starts', type: 'circle', source: 'starts', paint: {
         'circle-radius': ['case', ['boolean', ['feature-state', 'hover'], false], 9, 7],
         'circle-color': '#E9A23B', 'circle-stroke-color': '#1E2B22', 'circle-stroke-width': 2.5 } });
-      // the picked loop's start: a big ring, so it reads as "begin here" among the other starts
       // where new loops can be made on the device: the published network tiles, lightly shaded
       map.addSource('coverage', { type: 'geojson', data: empty });
       // shown zoomed out only: close in, the whole view would be tinted
       map.addLayer({ id: 'coverage', type: 'fill', source: 'coverage', maxzoom: 10,
         paint: { 'fill-color': '#E8A33D', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 5, 0.3, 8, 0.2, 10, 0], 'fill-antialias': false } }, 'loops-case');
-      Promise.all(SETS.map(n => fetch(`/tiles/${n}/index.json`).then(r => (r.ok ? r.json() : null), () => null))).then(all => {
-        const features = all.flatMap(j => !j ? [] : ((j.offer ?? j.tiles) as number[][]).map(([i, k]) => { // offered tiles, where a set lists them
-          const s0 = i * j.tile_dlat, w0 = k * j.tile_dlon, s1 = s0 + j.tile_dlat, w1 = w0 + j.tile_dlon;
-          return { type: 'Feature' as const, properties: {}, geometry: { type: 'Polygon' as const, coordinates: [[[w0, s0], [w1, s0], [w1, s1], [w0, s1], [w0, s0]]] } };
-        }));
-        (map.getSource('coverage') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features });
-      });
+      coverageReady.then(() => (map.getSource('coverage') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection',
+        features: offeredBoxes().flat().map(([w0, s0, w1, s1]) => ({ type: 'Feature' as const, properties: {},
+          geometry: { type: 'Polygon' as const, coordinates: [[[w0, s0], [w1, s0], [w1, s1], [w0, s1], [w0, s0]]] } })) }));
       map.addSource('regions', { type: 'geojson', data: empty });
       map.addLayer({ id: 'regions-fill', type: 'fill', source: 'regions', paint: { 'fill-color': '#E8A33D', 'fill-opacity': 0.22 } });
       map.addLayer({ id: 'regions-line', type: 'line', source: 'regions', paint: { 'line-color': '#1E2B22', 'line-width': 2, 'line-dasharray': [2, 1.5] } });
+      // the picked loop's start: a big ring, so it reads as "begin here" among the other starts
       map.addLayer({ id: 'picked-start', type: 'circle', source: 'picked-start', paint: {
         'circle-radius': 12, 'circle-color': '#FFFFFF', 'circle-stroke-color': '#1E2B22', 'circle-stroke-width': 4 } });
       map.addLayer({ id: 'me', type: 'circle', source: 'me', paint: {
@@ -431,7 +424,7 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
         b.addEventListener('click', e => {
           e.stopPropagation();
           if (g.items.length === 1) { g.items[0].go(); return; }
-          m.fitBounds(boxAround(g.items.flatMap(r => r.box)), { padding: padding(), duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900 });
+          m.fitBounds(boxAround(g.items.flatMap(r => r.box)), { padding: padding(), duration: still() ? 0 : 900 });
         });
         regionMarks.current.push(new Marker({ element: b }).setLngLat(g.at).addTo(m));
       }
@@ -447,7 +440,7 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
   useEffect(() => {
     if (!focus) return;
     const t = setTimeout(() => whenReady(m => m.fitBounds(focus.bounds, { pitch: 0, bearing: 0, maxZoom: 11, padding: padding(),
-      duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1200 })), isSheet() ? 380 : 0);
+      duration: still() ? 0 : 1200 })), isSheet() ? 380 : 0);
     return () => clearTimeout(t);
   }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -467,6 +460,7 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
 
   // each loop the search keeps draws itself along its route, then steps back as a faint trail
   const drawn = useRef(0);
+  const drawing = useRef(0);
   useEffect(() => whenReady(m => {
     const lines = trails ?? [];
     const old = lines.length > 1 ? lines.slice(0, -1) : [];
@@ -475,17 +469,18 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
     (m.getSource('trail-new') as GeoJSONSource).setData(fc(lines.slice(-1)));
     if (lines.length <= drawn.current) { drawn.current = lines.length; return; }
     drawn.current = lines.length;
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches, t0 = performance.now(), ms = 1400;
-    let raf = 0;
+    const t0 = performance.now(), ms = 1400;
+    // one drawing at a time: a newer loop takes over from one still being drawn
+    cancelAnimationFrame(drawing.current);
     const step = (t: number) => {
-      const p = still ? 1 : Math.min(1, (t - t0) / ms), e = 1 - (1 - p) ** 3;
+      const p = still() ? 1 : Math.min(1, (t - t0) / ms), e = 1 - (1 - p) ** 3;
       m.setPaintProperty('trail-new', 'line-gradient', trailGradient(e, '#A65F12'));
       m.setPaintProperty('trail-new-case', 'line-gradient', trailGradient(e, '#FFFFFF'));
-      if (p < 1) raf = requestAnimationFrame(step);
+      if (p < 1) drawing.current = requestAnimationFrame(step);
     };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
+    drawing.current = requestAnimationFrame(step);
   }), [trails?.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => cancelAnimationFrame(drawing.current), []);
 
   // where the search is looking: a soft pulse at the start (still when motion is reduced)
   const seek = useRef<Marker | null>(null);
@@ -505,7 +500,7 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
     if (!ping || !selected) return;
     whenReady(m => {
       fitLoop(m, selected);
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (still()) return;
       const el = document.createElement('div');
       el.className = 'ping';
       const mk = new Marker({ element: el }).setLngLat(selected.start).addTo(m);

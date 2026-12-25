@@ -231,11 +231,16 @@ jobs:
         if: github.event.inputs.surface_only != 'true'
         run: python -m hillhike surface --config ${{ steps.prof.outputs.file }}
 
+      - name: Quality score per loop (Top pick; a minute of land cover and terrain reads)
+        if: github.event.inputs.surface_only != 'true'
+        run: python scripts/rank_quality.py ${{ steps.prof.outputs.out }}/routes.js - quality-full.json "" ${{ steps.prof.outputs.file }} || echo "no quality scores this run"
+
       - name: Copy the token-free inputs
         if: github.event.inputs.surface_only != 'true'
         run: |
           mkdir -p pack/site/${{ matrix.city }}-src/basemap pack/site/${{ matrix.city }}-src/gpx
           cp ${{ steps.prof.outputs.out }}/routes.js ${{ steps.prof.outputs.out }}/leaflet.js pack/site/${{ matrix.city }}-src/
+          cp ${{ steps.prof.outputs.out }}/quality.json pack/site/${{ matrix.city }}-src/ 2>/dev/null || true
           cp ${{ steps.prof.outputs.out }}/basemap/* pack/site/${{ matrix.city }}-src/basemap/
           cp ${{ steps.prof.outputs.out }}/gpx/* pack/site/${{ matrix.city }}-src/gpx/
 

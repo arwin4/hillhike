@@ -128,7 +128,8 @@ def main(out=ROOT / "web" / "public" / "data"):
             continue
         routes = read_js_json(src / "routes.js")
         qf = src / "quality.json"   # scripts/rank_quality.py
-        quality = {e["n"]: e for e in json.loads(qf.read_text())} if qf.exists() else {}
+        # matched by GPX file; scores from before a rebuild match nothing and are left out
+        quality = {e.get("file"): e for e in json.loads(qf.read_text())} if qf.exists() else {}
         boxes = read_js_json(src / "basemap" / "areas.js")  # hill area -> [[s, w], [n, e]]
         for key, ((s, w), (n, e)) in boxes.items():
             if (src / "basemap" / f"{key}.jpg").exists() and key not in reliefs:
@@ -159,7 +160,7 @@ def main(out=ROOT / "web" / "public" / "data"):
                 "gpx": f"data/gpx/{r['file']}" if gpx else None,
                 "relief": r.get("area") if r.get("area") in reliefs else None,
                 # quality score 0-100 (hillhike/quality.py) and up to two short reasons
-                **({"q": round(quality[i]["q"]), "qwhy": quality[i]["why"]} if i in quality else {}),
+                **({"q": round(quality[r["file"]]["q"]), "qwhy": quality[r["file"]]["why"]} if r["file"] in quality else {}),
             })
             # the profile is resampled to at most 400 points: plenty for a chart
             step = max(1, len(r["ele"]) // 400)

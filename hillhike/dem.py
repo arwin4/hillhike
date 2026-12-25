@@ -87,20 +87,6 @@ PROVIDERS = {
     },
 }
 
-# Credits shown on the overview page, per provider.
-CREDITS = {
-    "ahn": "AHN", "nrw": "Geobasis NRW",
-    "ea": "Environment Agency LIDAR (OGL)", "ea1m": "Environment Agency LIDAR (OGL)",
-    "os50": "OS Terrain 50 © Crown copyright",
-    "terrarium": "Mapzen Terrain Tiles (AWS)", "terrarium:13": "Mapzen Terrain Tiles (AWS)",
-    "ign": "IGN RGE ALTI", "usgs18": "USGS 3DEP", "usgs13": "USGS 3DEP",
-    "hrdem": "NRCan HRDEM", "ga5m": "Geoscience Australia",
-    "gedtm30": "GEDTM30 (OpenGeoHub, CC BY 4.0)",
-    "glo30": "Copernicus DEM GLO-30 © DLR/Airbus",
-    "ea10": "Environment Agency LIDAR (OGL)",
-    "mapterhorn": "Mapterhorn (mapterhorn.com/attribution)",
-}
-
 # Worldwide 30 m models, read as Cloud-Optimized GeoTIFFs (windows only, by range requests).
 # GEDTM30 is bare earth (vegetation and buildings removed by a model); GLO-30 is a surface
 # model (treetops) and is here only as a baseline for comparisons.

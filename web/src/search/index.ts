@@ -14,7 +14,7 @@
 //     fromLink) when the recipe no longer rebuilds the loop
 import { decodeTrack, encodeTrack, measure } from './share';
 import wasmUrl from './hillhike_core.wasm?url';
-import { loadIndex, type LngLat, type Loop, type Relief } from '../data';
+import { loadIndex, type LngLat, type Loop, type Relief, type SurfaceRun } from '../data';
 
 /** Tile sets the site serves. Add a name here once its tiles are in site/tiles/<name>/. */
 /** tile sets on the server; the map app also shades their tiles to show where loops can be made */
@@ -54,8 +54,6 @@ export interface FoundLoop extends Loop {
    *  lasting until the next starts; missing on tiles built before 23 Dec and on link copies */
   surface?: SurfaceRun[];
 }
-
-export type SurfaceRun = [number, 'paved' | 'gravel' | 'earth', 'tag' | 'guess'];
 
 export interface Progress {
   tried: number;
@@ -150,6 +148,13 @@ export const coverageReady: Promise<void> = Promise.all(SETS.map(async name => {
 const key = (s: TileSet, lat: number, lon: number) => `${Math.floor(lat / s.dlat)}_${Math.floor(lon / s.dlon)}`;
 const setFor = (lat: number, lon: number) => sets.find(s => s.offer.has(key(s, lat, lon)));
 
+/** Each loaded set's offered tiles as [west, south, east, north] boxes (empty until coverageReady
+ *  resolves): the map shades them, and the generate step offers one region per set. */
+export const offeredBoxes = () => sets.map(s => [...s.offer].map(t => {
+  const [i, j] = t.split('_').map(Number);
+  return [j * s.dlon, i * s.dlat, (j + 1) * s.dlon, (i + 1) * s.dlat] as [number, number, number, number];
+}));
+
 /** True where network tiles exist for the point (false until coverageReady resolves). */
 export function covers(lat: number, lon: number): boolean {
   return !!setFor(lat, lon);
@@ -233,7 +238,7 @@ function toLoop(raw: RawLoop, recipe: Recipe, rs: Record<string, Relief>): Found
     km: Math.round(raw.km * 10) / 10,
     gain: Math.round(raw.gain),
     gain_per_km: Math.round(raw.gain / raw.km),
-    paved: Math.round(raw.paved_frac * 100),
+    paved: raw.paved_frac, // a share, as in published loops
     drive_min: null,
     start: line[0],
     bbox,

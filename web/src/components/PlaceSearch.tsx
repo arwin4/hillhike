@@ -2,7 +2,7 @@ import './PlaceSearch.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ComboBox, Input, Label, ListBox, ListBoxItem, Popover } from 'react-aria-components';
 import { useUnits } from '../units';
-import { distanceKm, type Area, type Loop, type LngLat } from '../data';
+import { areaCentre, distanceKm, type Area, type Loop, type LngLat } from '../data';
 
 const PHOTON = 'https://photon.komoot.io';
 
@@ -25,7 +25,6 @@ type Option = Place & { id: string; sub: string; yours?: number; off?: { text: s
 
 const NEAR_KM = 30;
 const fold = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-const centre = (a: Area): LngLat => [(a.bounds[0][0] + a.bounds[1][0]) / 2, (a.bounds[0][1] + a.bounds[1][1]) / 2];
 
 async function suggest(q: string, bias: LngLat | null, signal: AbortSignal): Promise<Option[]> {
   const near = bias ? `&lat=${bias[1].toFixed(2)}&lon=${bias[0].toFixed(2)}` : '';
@@ -66,7 +65,7 @@ export default function PlaceSearch({ areas, loops, mine = [], bias, canMake, on
 
   // our places, nearest to the map first, so the list is useful once there are many
   const ours: Option[] = useMemo(() => {
-    const o = areas.map(a => ({ id: `a${a.id}`, at: centre(a), label: a.title, sub: '', area: a }));
+    const o = areas.map(a => ({ id: `a${a.id}`, at: areaCentre(a), label: a.title, sub: '', area: a }));
     return bias ? o.sort((x, y) => distanceKm(bias, x.at) - distanceKm(bias, y.at)) : o;
   }, [areas, bias?.[0], bias?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
 

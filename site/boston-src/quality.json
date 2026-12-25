@@ -1,0 +1,66 @@
+[
+{
+"file": "01-blue-hills-20km-915m.gpx",
+"q": 93.5,
+"why": [
+"No tarmac",
+"No long straights"
+]
+},
+{
+"file": "02-blue-hills-22km-853m.gpx",
+"q": 92.5,
+"why": [
+"97% woods & heath",
+"No long straights"
+]
+},
+{
+"file": "03-hills-near-wachusett-9km-492m.gpx",
+"q": 92.6,
+"why": [
+"No tarmac",
+"No long straights"
+]
+},
+{
+"file": "04-blue-hills-9km-457m.gpx",
+"q": 89.7,
+"why": [
+"3% tarmac",
+"No long straights"
+]
+},
+{
+"file": "05-hills-near-wachusett-14km-462m.gpx",
+"q": 92.4,
+"why": [
+"99% woods & heath",
+"No doubling back"
+]
+},
+{
+"file": "06-hills-near-fitchburg-6km-341m.gpx",
+"q": 85.8,
+"why": [
+"Away from villages",
+"No doubling back"
+]
+},
+{
+"file": "07-hills-near-north-leominster-8km-325m.gpx",
+"q": 93.5,
+"why": [
+"No tarmac",
+"No long straights"
+]
+},
+{
+"file": "08-middlesex-fells-21km-592m.gpx",
+"q": 96.7,
+"why": [
+"100% woods & heath",
+"2% tarmac"
+]
+}
+]

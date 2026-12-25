@@ -1,6 +1,6 @@
 [
 {
-"n": 1,
+"file": "01-hills-near-drachenfels-30km-1357m.gpx",
 "q": 86.4,
 "why": [
 "No long straights",
@@ -8,23 +8,23 @@
 ]
 },
 {
-"n": 2,
-"q": 92.0,
+"file": "02-hills-near-zerkall-30km-1352m.gpx",
+"q": 92.2,
 "why": [
 "94% woods & heath",
 "6% tarmac"
 ]
 },
 {
-"n": 3,
-"q": 89.0,
+"file": "03-hills-near-heimbach-eifel-30km-1174m.gpx",
+"q": 88.9,
 "why": [
 "94% woods & heath",
 "No long straights"
 ]
 },
 {
-"n": 4,
+"file": "04-hills-near-zerkall-18km-828m.gpx",
 "q": 86.1,
 "why": [
 "Few straights",
@@ -32,38 +32,31 @@
 ]
 },
 {
-"n": 5,
-"q": 80.9,
+"file": "05-hills-near-obermaubach-27km-913m.gpx",
+"q": 80.3,
 "why": [
 "Away from villages",
 "No doubling back"
 ]
 },
 {
-"n": 6,
-"q": 83.4,
-"why": [
-"No doubling back"
-]
-},
-{
-"n": 7,
-"q": 92.7,
+"file": "07-hills-near-meinerzhagen-30km-940m.gpx",
+"q": 92.9,
 "why": [
 "98% woods & heath",
 "6% tarmac"
 ]
 },
 {
-"n": 8,
-"q": 83.2,
+"file": "08-hills-near-herchen-24km-798m.gpx",
+"q": 83.6,
 "why": [
 "Away from villages",
 "No doubling back"
 ]
 },
 {
-"n": 9,
+"file": "09-hills-near-obermaubach-11km-596m.gpx",
 "q": 94.1,
 "why": [
 "95% woods & heath",
@@ -71,28 +64,31 @@
 ]
 },
 {
-"n": 10,
-"q": 82.2,
-"why": []
-},
-{
-"n": 11,
-"q": 83.2,
+"file": "10-hills-near-engelskirchen-18km-692m.gpx",
+"q": 83.0,
 "why": [
-"No long straights",
+"Few straights",
 "No doubling back"
 ]
 },
 {
-"n": 12,
-"q": 86.0,
+"file": "11-hills-near-obermaubach-17km-622m.gpx",
+"q": 83.3,
 "why": [
 "No long straights",
 "Away from villages"
 ]
 },
 {
-"n": 13,
+"file": "12-hills-near-meinerzhagen-2-13km-495m.gpx",
+"q": 85.9,
+"why": [
+"No long straights",
+"Away from villages"
+]
+},
+{
+"file": "13-hills-near-engelskirchen-11km-478m.gpx",
 "q": 84.1,
 "why": [
 "Few straights",
@@ -100,15 +96,15 @@
 ]
 },
 {
-"n": 14,
-"q": 86.9,
+"file": "14-hills-near-r-nderoth-11km-476m.gpx",
+"q": 87.0,
 "why": [
 "No long straights",
 "7% tarmac"
 ]
 },
 {
-"n": 15,
+"file": "15-hills-near-meinerzhagen-2-11km-457m.gpx",
 "q": 90.7,
 "why": [
 "3% tarmac",
@@ -116,7 +112,7 @@
 ]
 },
 {
-"n": 16,
+"file": "16-hills-near-zerkall-10km-428m.gpx",
 "q": 87.4,
 "why": [
 "No long straights",
@@ -124,30 +120,30 @@
 ]
 },
 {
-"n": 17,
-"q": 91.3,
+"file": "17-hills-near-heimbach-eifel-11km-430m.gpx",
+"q": 91.1,
 "why": [
 "98% woods & heath",
 "Away from villages"
 ]
 },
 {
-"n": 18,
+"file": "18-hills-near-herchen-12km-412m.gpx",
 "q": 83.7,
 "why": [
 "No doubling back"
 ]
 },
 {
-"n": 19,
-"q": 88.9,
+"file": "19-hills-near-meinerzhagen-10km-380m.gpx",
+"q": 89.0,
 "why": [
 "94% woods & heath",
 "No doubling back"
 ]
 },
 {
-"n": 20,
+"file": "20-hills-near-drachenfels-13km-409m.gpx",
 "q": 83.9,
 "why": [
 "Away from villages",
@@ -155,15 +151,14 @@
 ]
 },
 {
-"n": 21,
-"q": 82.6,
+"file": "21-hills-near-herchen-16km-425m.gpx",
+"q": 82.0,
 "why": [
-"No doubling back",
-"Away from villages"
+"No doubling back"
 ]
 },
 {
-"n": 22,
+"file": "22-hills-near-meinerzhagen-12km-359m.gpx",
 "q": 83.7,
 "why": [
 "No long straights",
@@ -171,19 +166,19 @@
 ]
 },
 {
-"n": 23,
-"q": 82.9,
+"file": "23-hills-near-j-lich-selgersdorf-22km-484m.gpx",
+"q": 83.3,
 "why": [
 "4% tarmac",
 "Away from villages"
 ]
 },
 {
-"n": 24,
-"q": 96.1,
+"file": "24-hills-near-j-lich-selgersdorf-18km-400m.gpx",
+"q": 94.6,
 "why": [
 "No tarmac",
-"97% woods & heath"
+"98% woods & heath"
 ]
 }
 ]

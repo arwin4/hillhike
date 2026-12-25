@@ -18,16 +18,12 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from hillhike import quality, route  # noqa: E402
-
-
-def load_routes(path):
-    t = Path(path).read_text()
-    return json.loads(t[t.index("=") + 1:].strip().rstrip(";"))
+from scripts.export_web_data import read_js_json  # noqa: E402
 
 
 def main(routes_js, extras_json, out_json, no_extras="", config="config.yaml"):
     no_extras = set(filter(None, no_extras.split(",")))  # areas the OSM extracts do not cover
-    routes = load_routes(routes_js)
+    routes = read_js_json(Path(routes_js))
     cfg = yaml.safe_load(Path(config).read_text())
     ex = json.loads(Path(extras_json).read_text()) if extras_json != "-" else None
     if ex:
@@ -54,7 +50,9 @@ def main(routes_js, extras_json, out_json, no_extras="", config="config.yaml"):
     # compact copy next to routes.js for scripts/export_web_data.py
     mean = {k: np.mean([o["parts"][k] for o in out if o["parts"][k] is not None] or [np.nan])
             for k in quality.WEIGHTS}
-    compact = [{"n": o["i"], "q": round(o["score"], 1),
+    # keyed by GPX file, which names the loop's region, length and climbing: after a rebuild a
+    # stale entry matches no loop and is dropped, instead of landing on whichever loop took its number
+    compact = [{"file": routes[o["i"] - 1]["file"], "q": round(o["score"], 1),
                 "why": quality.reasons(o["parts"], o["facts"], mean)} for o in out]
     (Path(routes_js).parent / "quality.json").write_text(json.dumps(compact, indent=0))
 

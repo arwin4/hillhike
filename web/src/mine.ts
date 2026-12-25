@@ -1,5 +1,6 @@
 import type { FoundLoop } from './search';
 import { distanceKm, type LngLat } from './data';
+import { recall, remember } from './store';
 
 // "Your hikes": every hike generated on this device stays here until it is removed (Arwin, 23 Dec).
 // Kept with its route, not only its recipe, so it still opens after the map data is updated. One
@@ -10,16 +11,17 @@ const MAX = 25; // a route is about 80 kB here; 25 stays well inside the browser
 const r5 = (n: number) => Math.round(n * 1e5) / 1e5;
 
 export function loadMine(): FoundLoop[] {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? '[]') as FoundLoop[]; } catch { return []; }
+  try { return JSON.parse(recall(KEY) ?? '[]') as FoundLoop[]; } catch { return []; }
 }
 
 export function saveMine(list: FoundLoop[]) {
   let keep = list.slice(-MAX).map(l => ({ ...l, line: l.line.map(([x, y]) => [r5(x), r5(y)] as LngLat), ele: l.ele.map(e => Math.round(e * 10) / 10) }));
   // a full store drops the oldest until it fits
   while (keep.length) {
-    try { localStorage.setItem(KEY, JSON.stringify(keep)); return; } catch { keep = keep.slice(1); }
+    if (remember(KEY, JSON.stringify(keep))) return;
+    keep = keep.slice(1);
   }
-  try { localStorage.removeItem(KEY); } catch { /* storage is off: they last this visit only */ }
+  remember(KEY, null); // storage is off: they last this visit only
 }
 
 /** Your hikes by the place they were generated around, for the search box. */
