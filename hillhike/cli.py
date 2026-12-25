@@ -18,7 +18,7 @@ import yaml
 
 from . import caraccess, osm
 from .dem import DEM, make_raster
-from .geo import LocalProj, haversine, resample
+from .geo import LocalProj, haversine, keep_shape, resample
 from .graph import CLASSIFY_VERSION, Net
 from .output import bundle_index, slug, write_gpx, write_index
 from .route import evaluate, feasible, metrics
@@ -482,16 +482,19 @@ def export(cfg, pool_all, out_dir):
         desc = (f"{m['km']:.1f} km, {m['gain']:.0f} m gain ({m['gain_per_km']:.0f} m/km), "
                 f"{m['paved_frac'] * 100:.0f}% paved. Start: {c['start']['name']} "
                 f"({c['start']['kind']}).")
-        # thin to ~15 m spacing for the GPX
-        lat, lon, ele = c["lat"][::3], c["lon"][::3], c["ele"][::3]
-        write_gpx(out_dir / fname, name, desc, lat, lon, ele)
+        # every third point (~15 m) plus the bends, so the GPX follows the paths (keep_shape)
+        proj = LocalProj(float(np.mean(c["lat"])), float(np.mean(c["lon"])))
+        xy = np.column_stack(proj.fwd(np.asarray(c["lat"]), np.asarray(c["lon"])))
+        g, p = keep_shape(xy, 1.0, 3), keep_shape(xy, 1.0, 4)
+        lat, lon, ele = np.asarray(c["lat"]), np.asarray(c["lon"]), np.asarray(c["ele"])
+        write_gpx(out_dir / fname, name, desc, lat[g], lon[g], ele[g])
         index.append({
             "name": c["region"], "file": fname, "km": m["km"], "gain": m["gain"],
             "gain_per_km": m["gain_per_km"], "paved_frac": m["paved_frac"],
             "start": f"{c['start']['name']} ({c['start']['kind']})",
             "start_ll": [round(c["start"]["lat"], 5), round(c["start"]["lon"], 5)],
             "drive_min": c["start"].get("drive_min"),
-            "path": [[round(a, 5), round(b, 5)] for a, b in zip(c["lat"][::4], c["lon"][::4])],
+            "path": [[round(float(a), 6), round(float(b), 6)] for a, b in zip(lat[p], lon[p])],
             "ele": [round(float(z)) for z in c["ele"][::8]],
         })
     write_basemap(cfg, chosen, out_dir)
