@@ -18,7 +18,7 @@ permissions:
 jobs:
   tiles:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
 
@@ -48,7 +48,7 @@ jobs:
           HILLHIKE_OSM_MIRROR_UPLOAD: "1"
           GH_TOKEN: ${{ github.token }}
         # a hang (an elevation service that stops answering) dumps every thread's stack after 200 min (Toronto took over 75)
-        run: timeout --signal=ABRT 200m python -X faulthandler -m hillhike tiles --config ${{ inputs.config || 'london.yaml' }}
+        run: timeout --signal=ABRT 320m python -X faulthandler -m hillhike tiles --config ${{ inputs.config || 'london.yaml' }}
 
       - name: Commit them
         run: |
