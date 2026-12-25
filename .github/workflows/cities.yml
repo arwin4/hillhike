@@ -170,6 +170,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Extra swap (the land cover read for the background map holds whole extracts in memory)
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 12G /swapfile2 && sudo chmod 600 /swapfile2 && sudo mkswap /swapfile2 && sudo swapon /swapfile2
+          free -h
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

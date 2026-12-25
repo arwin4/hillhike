@@ -452,6 +452,8 @@ def write_basemap(cfg, chosen, out_dir):
         dem = DEM(rasters)
         dem.ensure_bbox(b)
         meta = basemap.render_image(k, b, dem, cover.get(k, {}), jpg)
+        if not net_path(h, cfg, cache_dir).exists():   # candidates came from a cache, the network didn't
+            prepare(h, cfg, cache_dir)
         net, _ = pickle.loads(net_path(h, cfg, cache_dir).read_bytes())
         pfile = cache_dir / f"places_{akey[k]}.json"
         places = json.loads(pfile.read_text()) if pfile.exists() else []
