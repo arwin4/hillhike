@@ -14,7 +14,7 @@
 //     fromLink) when the recipe no longer rebuilds the loop
 import { decodeTrack, encodeTrack, measure } from './share';
 import wasmUrl from './hillhike_core.wasm?url';
-import { loadIndex, type LngLat, type Loop, type Relief } from '../data';
+import { loadIndex, type LngLat, type Loop, type Relief, type SurfaceRun } from '../data';
 
 /** Tile sets the site serves. Add a name here once its tiles are in site/tiles/<name>/. */
 /** tile sets on the server; the map app also shades their tiles to show where loops can be made */
@@ -54,8 +54,6 @@ export interface FoundLoop extends Loop {
    *  lasting until the next starts; missing on tiles built before 23 Dec and on link copies */
   surface?: SurfaceRun[];
 }
-
-export type SurfaceRun = [number, 'paved' | 'gravel' | 'earth', 'tag' | 'guess'];
 
 export interface Progress {
   tried: number;
