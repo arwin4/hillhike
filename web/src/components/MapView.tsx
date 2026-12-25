@@ -33,7 +33,14 @@ function baseStyle(): StyleSpecification {
     dem: { type: 'raster-dem', tiles: [DEM], tileSize: 512, encoding: 'terrarium', maxzoom: 14, attribution: DEM_CREDIT },
     relief: { type: 'raster-dem', tiles: [DEM], tileSize: 512, encoding: 'terrarium', maxzoom: 14 },
   };
-  const layers: StyleSpecification['layers'] = [{ id: 'paper', type: 'background', paint: { 'background-color': '#F4F1E9' } }];
+  const layers: StyleSpecification['layers'] = [PAPER];
+  // low ground in warm paper, hills through moss to heather and stone; drawn from Mapterhorn, so it
+  // is also the last resort when Mapbox can't be reached at all (a VPN, 25 Dec)
+  layers.push({ id: 'relief', type: 'color-relief', source: 'relief', layout: { visibility: token ? 'none' : 'visible' }, paint: {
+    'color-relief-opacity': 1,
+    'color-relief-color': ['interpolate', ['linear'], ['elevation'],
+      -10, '#CFE2EA', 0, '#EDE9DC', 40, '#E8E6D2', 120, '#D6E6C5', 250, '#BFD7AE', 450, '#D9CFB8', 900, '#C9B9A6', 2000, '#F4F1E9'],
+  } });
   if (token) {
     // The map is drawn live from vector tiles (addOutdoors); these raster pictures are the fallback
     // when that style can't be loaded. They get a tile size (TILE) small enough that the 1024 px
@@ -50,13 +57,6 @@ function baseStyle(): StyleSpecification {
       tiles: [`https://api.mapbox.com/styles/v1/mapbox/satellite-v9/tiles/512/{z}/{x}/{y}@2x?access_token=${token}`],
       attribution: '© Mapbox © Maxar © OpenStreetMap contributors' };
     layers.push({ id: 'satellite', type: 'raster', source: 'satellite', layout: { visibility: 'none' } });
-  } else {
-    // low ground in warm paper, hills through moss to heather and stone
-    layers.push({ id: 'relief', type: 'color-relief', source: 'relief', paint: {
-      'color-relief-opacity': 1,
-      'color-relief-color': ['interpolate', ['linear'], ['elevation'],
-        -10, '#CFE2EA', 0, '#EDE9DC', 40, '#E8E6D2', 120, '#D6E6C5', 250, '#BFD7AE', 450, '#D9CFB8', 900, '#C9B9A6', 2000, '#F4F1E9'],
-    } });
   }
   layers.push({ id: 'shade', type: 'hillshade', source: 'relief', paint: {
     'hillshade-method': 'igor', 'hillshade-exaggeration': token ? 0.25 : 0.55,
@@ -69,15 +69,41 @@ function baseStyle(): StyleSpecification {
   return { version: 8, sources, layers };
 }
 
+const PAPER: LayerSpecification = { id: 'paper', type: 'background', paint: { 'background-color': '#F4F1E9' } };
+
 // Mapbox Outdoors, drawn live: its sources and layers go under the satellite imagery, so the
 // imagery, our shading, steepness and routes all stay on top as before. Falls back to the raster
 // pictures when the style can't be had.
 let vectorIds: string[] = []; // the style's own visible layers, hidden under satellite
 let rasterFallback = false;
+// The fallback is our own relief with the Mapbox pictures over it: when Mapbox is unreachable the
+// pictures stay empty and the relief shows, instead of a blank map.
+function fallback(m: MlMap) {
+  if (rasterFallback) return;
+  rasterFallback = true;
+  const sat = m.getLayoutProperty('satellite', 'visibility') === 'visible';
+  for (const id of vectorIds) if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', 'none');
+  vectorIds = [];
+  if (!m.getLayer('paper')) m.addLayer(PAPER, m.getStyle().layers[0]?.id);
+  for (const id of ['relief', 'mapbox']) if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', sat ? 'none' : 'visible');
+}
+
+// The style itself can load while its tiles don't (Arwin's phone behind a VPN, 25 Dec: the land
+// colour drew, no water, roads or names). Fall back when the first tiles fail, or none arrive.
+function watchTiles(m: MlMap, sources: string[]) {
+  const ours = new Set(sources);
+  let ok = false, fails = 0;
+  const loaded = (e: { sourceId?: string; tile?: unknown }) => { if (e.sourceId && ours.has(e.sourceId) && e.tile) { ok = true; fails = 0; } };
+  const failed = (ev: object) => { const e = ev as { sourceId?: string }; if (e.sourceId && ours.has(e.sourceId) && ++fails >= (ok ? 8 : 3)) done(true); };
+  const timer = setTimeout(() => { if (!ok) done(true); }, 12000);
+  function done(fail: boolean) { clearTimeout(timer); m.off('sourcedata', loaded); m.off('error', failed); if (fail) fallback(m); }
+  m.on('sourcedata', loaded);
+  m.on('error', failed);
+}
+
 async function addOutdoors(m: MlMap) {
   const st = await outdoorsStyle();
-  const fallback = () => { rasterFallback = true; if (m.getLayer('mapbox') && m.getLayoutProperty('satellite', 'visibility') !== 'visible') m.setLayoutProperty('mapbox', 'visibility', 'visible'); };
-  if (!st || !Array.isArray(st.layers)) { fallback(); return; }
+  if (!st || !Array.isArray(st.layers)) { fallback(m); return; }
   try {
     if (st.glyphs) m.setGlyphs(st.glyphs);
     if (typeof st.sprite === 'string') m.setSprite(st.sprite);
@@ -102,9 +128,10 @@ async function addOutdoors(m: MlMap) {
       vectorIds.push(l.id);
     }
     m.removeLayer('paper'); // also redraws with the new layers
+    watchTiles(m, Object.entries(st.sources).filter(([, src]) => src.type === 'vector').map(([id]) => id));
   } catch (e) {
     console.warn('Mapbox Outdoors could not be drawn live; using the pictures', e);
-    fallback();
+    fallback(m);
   }
 }
 
@@ -450,7 +477,7 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
     if (m.getLayer('satellite')) m.setLayoutProperty('satellite', 'visibility', sat ? 'visible' : 'none');
     // the map underneath is hidden under imagery, so only the imagery's credits show
     for (const id of vectorIds) if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', sat ? 'none' : 'visible');
-    if (m.getLayer('mapbox') && rasterFallback) m.setLayoutProperty('mapbox', 'visibility', sat ? 'none' : 'visible');
+    if (rasterFallback) for (const id of ['relief', 'mapbox']) if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', sat ? 'none' : 'visible');
     m.setLayoutProperty('slope', 'visibility', steep ? 'visible' : 'none');
     m.setLayoutProperty('shade', 'visibility', sat ? 'none' : 'visible');
     m.setPaintProperty('loops-case', 'line-color', sat ? '#1E2B22' : '#FFFFFF');

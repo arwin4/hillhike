@@ -33,7 +33,8 @@
   .panel.half .scroll { padding-bottom: calc(48dvh - 64px - env(safe-area-inset-top) + 20px); }
   .panel.closed { translate: 0 calc(100% - 52px - env(safe-area-inset-bottom)); }
   /* the map credits ride just above the sheet, so they stay readable whatever its height */
-  .maplibregl-ctrl-bottom-right { transition: bottom 300ms ease-out; bottom: calc(52px + env(safe-area-inset-bottom)); }
+  /* .app first: MapLibre's own stylesheet loads later and would set bottom: 0 again */
+  .app .maplibregl-ctrl-bottom-right { transition: bottom 300ms ease-out; bottom: calc(52px + env(safe-area-inset-bottom)); }
   .app:has(.panel.half) .maplibregl-ctrl-bottom-right { bottom: 52dvh; }
   .scroll { padding: 0 18px calc(20px + env(safe-area-inset-bottom)); }
 }
