@@ -1,6 +1,93 @@
 [
 {
-"file": "01-hills-near-plettenberg-29km-1269m.gpx",
+"file": "01-hills-near-altena-westfalen-30km-1467m.gpx",
+"q": 83.7,
+"why": [
+"No doubling back"
+]
+},
+{
+"file": "02-hills-near-dahl-29km-1319m.gpx",
+"q": 85.0,
+"why": [
+"No long straights",
+"No doubling back"
+]
+},
+{
+"file": "03-hills-near-l-denscheid-30km-1280m.gpx",
+"q": 85.1,
+"why": [
+"No long straights",
+"No doubling back"
+]
+},
+{
+"file": "04-hills-near-plettenberg-29km-1229m.gpx",
+"q": 89.2,
+"why": [
+"4% tarmac",
+"Away from villages"
+]
+},
+{
+"file": "05-hills-near-iserlohn-30km-1255m.gpx",
+"q": 85.4,
+"why": [
+"No doubling back",
+"No long straights"
+]
+},
+{
+"file": "06-hills-near-altena-westfalen-20km-971m.gpx",
+"q": 86.8,
+"why": [
+"6% tarmac",
+"Away from villages"
+]
+},
+{
+"file": "07-hills-near-binolen-27km-1049m.gpx",
+"q": 87.4,
+"why": [
+"4% tarmac",
+"Away from villages"
+]
+},
+{
+"file": "08-hills-near-wetter-ruhr-19km-911m.gpx",
+"q": 85.0,
+"why": [
+"97% woods & heath",
+"No doubling back"
+]
+},
+{
+"file": "09-hills-near-iserlohn-18km-848m.gpx",
+"q": 85.8,
+"why": [
+"99% woods & heath",
+"Away from villages"
+]
+},
+{
+"file": "10-hills-near-binolen-19km-812m.gpx",
+"q": 88.3,
+"why": [
+"5% tarmac",
+"Away from villages"
+]
+},
+{
+"file": "11-hills-near-hagen-heubing-16km-755m.gpx",
+"q": 85.6,
+"why": [
+"98% woods & heath",
+"No long straights"
+]
+},
+{
+"file": "12-hills-near-dahl-9km-540m.gpx",
 "q": 85.9,
 "why": [
 "No long straights",
@@ -8,154 +95,113 @@
 ]
 },
 {
-"file": "02-hills-near-iserlohn-29km-1205m.gpx",
-"q": 90.0,
-"why": [
-"1% tarmac",
-"Away from villages"
-]
-},
-{
-"file": "03-hills-near-dahl-28km-1206m.gpx",
+"file": "13-hills-near-wuppertal-barmen-13km-585m.gpx",
 "q": 84.6,
-"why": []
-},
-{
-"file": "04-hills-near-binolen-30km-1157m.gpx",
-"q": 85.6,
-"why": [
-"Away from villages",
-"No doubling back"
-]
-},
-{
-"file": "05-hills-near-l-denscheid-21km-963m.gpx",
-"q": 86.5,
-"why": [
-"No long straights",
-"No doubling back"
-]
-},
-{
-"file": "06-hills-near-altena-westfalen-18km-866m.gpx",
-"q": 84.5,
-"why": [
-"Away from villages"
-]
-},
-{
-"file": "07-hills-near-altena-westfalen-24km-920m.gpx",
-"q": 84.6,
-"why": [
-"Away from villages",
-"No doubling back"
-]
-},
-{
-"file": "08-hills-near-plettenberg-19km-801m.gpx",
-"q": 87.7,
-"why": [
-"5% tarmac",
-"No long straights"
-]
-},
-{
-"file": "09-hills-near-wetter-ruhr-15km-722m.gpx",
-"q": 87.3,
-"why": [
-"No long straights",
-"No doubling back"
-]
-},
-{
-"file": "10-hills-near-l-denscheid-19km-792m.gpx",
-"q": 83.0,
-"why": []
-},
-{
-"file": "11-hills-near-dahl-12km-661m.gpx",
-"q": 84.9,
 "why": [
 "No doubling back",
-"Away from villages"
+"93% woods & heath"
 ]
 },
 {
-"file": "12-hills-near-iserlohn-19km-723m.gpx",
-"q": 91.8,
+"file": "14-hills-near-iserlohn-10km-519m.gpx",
+"q": 85.5,
 "why": [
-"1% tarmac",
-"99% woods & heath"
+"Away from villages",
+"No doubling back"
 ]
 },
 {
-"file": "13-hills-near-hagen-heubing-12km-616m.gpx",
-"q": 87.8,
-"why": [
-"99% woods & heath",
-"No long straights"
-]
-},
-{
-"file": "14-hills-near-hagen-heubing-14km-616m.gpx",
-"q": 87.9,
-"why": [
-"No long straights",
-"6% tarmac"
-]
-},
-{
-"file": "15-hills-near-dahl-9km-492m.gpx",
-"q": 85.3,
+"file": "15-hills-near-dahl-13km-554m.gpx",
+"q": 85.0,
 "why": [
 "No long straights",
 "No doubling back"
 ]
 },
 {
-"file": "16-hills-near-iserlohn-10km-470m.gpx",
-"q": 86.7,
+"file": "16-hills-near-schalksm-hle-14km-560m.gpx",
+"q": 90.0,
 "why": [
-"100% woods & heath",
+"92% woods & heath",
 "No long straights"
 ]
 },
 {
-"file": "17-hills-near-binolen-14km-469m.gpx",
-"q": 85.3,
+"file": "17-hills-near-l-denscheid-13km-535m.gpx",
+"q": 83.9,
 "why": [
+"Away from villages",
 "No doubling back"
 ]
 },
 {
-"file": "18-hills-near-altena-westfalen-6km-369m.gpx",
-"q": 91.5,
+"file": "18-hills-near-binolen-12km-465m.gpx",
+"q": 84.5,
 "why": [
-"95% woods & heath",
-"No long straights"
+"8% tarmac",
+"No doubling back"
 ]
 },
 {
-"file": "19-hills-near-l-denscheid-9km-375m.gpx",
+"file": "19-hills-near-l-denscheid-12km-474m.gpx",
 "q": 89.5,
 "why": [
-"1% tarmac",
-"Away from villages"
-]
-},
-{
-"file": "20-hills-near-binolen-10km-383m.gpx",
-"q": 86.4,
-"why": [
-"6% tarmac",
+"92% woods & heath",
 "No long straights"
 ]
 },
 {
-"file": "22-hills-near-schalksm-hle-7km-211m.gpx",
-"q": 92.2,
+"file": "20-hills-near-wetter-ruhr-12km-458m.gpx",
+"q": 85.9,
 "why": [
-"94% woods & heath",
+"No long straights",
+"No doubling back"
+]
+},
+{
+"file": "21-hills-near-hagen-heubing-10km-426m.gpx",
+"q": 89.6,
+"why": [
+"5% tarmac",
+"100% woods & heath"
+]
+},
+{
+"file": "22-hills-near-sonnborner-stra-e-8km-330m.gpx",
+"q": 86.1,
+"why": [
+"97% woods & heath",
+"No long straights"
+]
+},
+{
+"file": "23-hills-near-wuppertal-barmen-7km-295m.gpx",
+"q": 86.6,
+"why": [
+"No long straights",
+"8% tarmac"
+]
+},
+{
+"file": "24-hills-near-schalksm-hle-10km-335m.gpx",
+"q": 84.3,
+"why": [
+"No long straights",
+"Away from villages"
+]
+},
+{
+"file": "25-hills-near-altena-westfalen-9km-294m.gpx",
+"q": 85.1,
+"why": [
+"7% tarmac",
+"No long straights"
+]
+},
+{
+"file": "26-hills-near-plettenberg-9km-397m.gpx",
+"q": 78.3,
+"why": [
 "No long straights"
 ]
 }
