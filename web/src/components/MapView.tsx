@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'react';
-import { Map as MlMap, Marker, setWorkerUrl, type ExpressionSpecification, type StyleSpecification, type GeoJSONSource, type Point } from 'maplibre-gl';
+import { Map as MlMap, Marker, setWorkerUrl, type ExpressionSpecification, type StyleSpecification, type GeoJSONSource, type Point, type LayerSpecification } from 'maplibre-gl';
 // the map's worker is bundled as its own file; MapLibre would otherwise look for it beside the bundle
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './MapView.css';
 import { boxAround, type Sheet } from '../model';
 import { addSlopeProtocol } from './slope';
+import { fromMapbox, outdoorsStyle } from '../mapboxVector';
 import { SETS } from '../search';
 import { isSheet, nearestArea, type Area, type Loop, type LoopDetail, type LngLat } from '../data';
 
@@ -38,10 +39,13 @@ function baseStyle(): StyleSpecification {
     // switch level halfway between zooms, so each is shown at 0.71x to 1.41x its tile size; the
     // 1024 px @2x images are given a tile size small enough that they are (almost) never enlarged on
     // the screen: 384 px up to 2x screens, 320 px on denser phones. Labels come out a little smaller.
+    // the raster pictures are only the fallback now: the map is drawn live from vector tiles
+    // (addOutdoors), and these are shown only if that style can't be loaded
+    outdoorsStyle();
     sources.mapbox = { type: 'raster', tileSize: TILE, maxzoom: 18,
       tiles: [`https://api.mapbox.com/styles/v1/mapbox/outdoors-v12/tiles/512/{z}/{x}/{y}@2x?access_token=${token}`],
       attribution: '© Mapbox © OpenStreetMap contributors' };
-    layers.push({ id: 'mapbox', type: 'raster', source: 'mapbox', paint: { 'raster-saturation': -0.15 } });
+    layers.push({ id: 'mapbox', type: 'raster', source: 'mapbox', layout: { visibility: 'none' }, paint: { 'raster-saturation': -0.15 } });
     // satellite imagery (Mapbox raster tiles), switched on by the layer switch
     sources.satellite = { type: 'raster', tileSize: TILE, maxzoom: 19,
       // the same styles endpoint as the map above: the token is known to work there (the v4 tileset
@@ -66,6 +70,45 @@ function baseStyle(): StyleSpecification {
   sources.slope = { type: 'raster', tiles: ['slope://{z}/{x}/{y}'], tileSize: 512, minzoom: STEEP_ZOOM, maxzoom: 14 };
   layers.push({ id: 'slope', type: 'raster', source: 'slope', minzoom: STEEP_ZOOM, layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.5, 'raster-resampling': 'linear' } });
   return { version: 8, sources, layers };
+}
+
+// Mapbox Outdoors, drawn live: its sources and layers go under the satellite imagery, so the
+// imagery, our shading, steepness and routes all stay on top as before. Falls back to the raster
+// pictures when the style can't be had.
+let vectorIds: string[] = []; // the style's own visible layers, hidden under satellite
+let rasterFallback = false;
+async function addOutdoors(m: MlMap) {
+  const st = await outdoorsStyle();
+  const fallback = () => { rasterFallback = true; if (m.getLayer('mapbox') && m.getLayoutProperty('satellite', 'visibility') !== 'visible') m.setLayoutProperty('mapbox', 'visibility', 'visible'); };
+  if (!st || !Array.isArray(st.layers)) { fallback(); return; }
+  try {
+    if (st.glyphs) m.setGlyphs(st.glyphs);
+    if (typeof st.sprite === 'string') m.setSprite(st.sprite);
+    // added straight to the style without validation, as the compare page loads it (validateStyle
+    // off): Mapbox's style has properties MapLibre doesn't know, and map.addLayer would validate,
+    // and serialise the whole style, once per layer
+    const style = (m as unknown as { style: { addSource: Function; addLayer: Function } }).style;
+    // a layer with a property MapLibre can't draw is tried again with validation, which drops just
+    // that layer rather than the whole map
+    const add = (l: LayerSpecification) => {
+      try { style.addLayer(l, 'satellite', { validate: false }); }
+      catch { if (m.getLayer(l.id)) m.removeLayer(l.id); m.addLayer(l, 'satellite'); }
+    };
+    for (const [id, src] of Object.entries(st.sources)) if (!m.getSource(id)) style.addSource(id, src, { validate: false });
+    const sat = m.getLayoutProperty('satellite', 'visibility') === 'visible';
+    vectorIds = [];
+    for (const l of st.layers) {
+      if (m.getLayer(l.id)) continue;
+      const own = (l as { layout?: { visibility?: string } }).layout;
+      if (own?.visibility === 'none') { add(l); continue; }
+      add({ ...l, layout: { ...own, ...(sat ? { visibility: 'none' } : {}) } } as typeof l);
+      vectorIds.push(l.id);
+    }
+    m.removeLayer('paper'); // also redraws with the new layers
+  } catch (e) {
+    console.warn('Mapbox Outdoors could not be drawn live; using the pictures', e);
+    fallback();
+  }
 }
 
 // a route drawn up to `p` (0–1) of its length
@@ -198,7 +241,7 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
 
   useEffect(() => {
     const map = new MlMap({
-      container: box.current!, style: baseStyle(), attributionControl: { compact: true },
+      container: box.current!, style: baseStyle(), attributionControl: { compact: true }, transformRequest: fromMapbox, validateStyle: false,
       bounds: nearestArea(areas)?.bounds ?? [[-1, 51], [0.5, 52]],
       fitBoundsOptions: { padding: isSheet() ? { top: 60, bottom: innerHeight * 0.5, left: 20, right: 20 } : { top: 60, bottom: 40, left: 470, right: 40 } }, maxPitch: 70, dragRotate: true,
     });
@@ -208,6 +251,7 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
     map.addControl(new SlantControl(), 'top-right');
     modDragRotates(map);
     map.on('load', () => {
+      if (__MAPBOX_TOKEN__) addOutdoors(map);
       map.addSource('loops', { type: 'geojson', data: empty, promoteId: 'id' });
       map.addSource('starts', { type: 'geojson', data: empty, promoteId: 'id' });
       map.addSource('picked', { type: 'geojson', data: empty });
@@ -404,7 +448,9 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
   useEffect(() => whenReady(m => {
     const sat = layer === 'satellite' && !!m.getLayer('satellite');
     if (m.getLayer('satellite')) m.setLayoutProperty('satellite', 'visibility', sat ? 'visible' : 'none');
-    if (m.getLayer('mapbox')) m.setLayoutProperty('mapbox', 'visibility', sat ? 'none' : 'visible'); // so only the imagery's credits show
+    // the map underneath is hidden under imagery, so only the imagery's credits show
+    for (const id of vectorIds) if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', sat ? 'none' : 'visible');
+    if (m.getLayer('mapbox') && rasterFallback) m.setLayoutProperty('mapbox', 'visibility', sat ? 'none' : 'visible');
     m.setLayoutProperty('slope', 'visibility', steep ? 'visible' : 'none');
     m.setLayoutProperty('shade', 'visibility', sat ? 'none' : 'visible');
     m.setPaintProperty('loops-case', 'line-color', sat ? '#1E2B22' : '#FFFFFF');
