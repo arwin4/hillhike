@@ -565,3 +565,11 @@ The favicon (an F mark) is unchanged.
 3. A new place, Near me, or Clear now starts the desktop list from the top (a list left half-scrolled would hide the nearest hikes under the sticky search). Phones keep their own behaviour.
 4. /compare-map.html: set the MapLibre worker URL from the build, as the app does; Arwin saw "Worker failed to load" (the default path returned the 404 page).
 5. Checks: site_check 70/80 (unchanged), tests pass.
+
+## 25 Dec 2026: the map is drawn live (Arwin chose Mapbox Outdoors vector)
+
+1. With a token, the main map now draws Mapbox Outdoors from vector tiles (web/src/mapboxVector.ts): the style is fetched at start, mapbox:// addresses rewritten to Mapbox's HTTPS ones, and its sources and layers inserted under the satellite layer, so imagery, our shading, steepness and routes stay on top as before.
+2. Properties MapLibre doesn't have (Mapbox lighting, symbol elevation, slots) are dropped per property against MapLibre's style reference (@maplibre/maplibre-gl-style-spec, loaded lazily, 38 kB); a layer that still fails is dropped on its own. If the style can't be fetched, the raster pictures come back as before.
+3. Satellite hides the vector layers (so only the imagery's credits show) and keeps the style's own hidden layers hidden when switching back. Satellite and the card pictures are unchanged.
+4. Checked with a stand-in Mapbox style (Mapbox is blocked in the sandbox): layers in the right order, unknown properties dropped, satellite toggle, no errors. site_check 70/80 (builds without a token). Arwin checks the real look.
+5. To revert: remove the addOutdoors call in MapView's load handler and show the 'mapbox' raster layer again.

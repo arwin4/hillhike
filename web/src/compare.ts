@@ -1,6 +1,7 @@
 // A page for Arwin only (not linked, noindex): the map as it is now, raster pictures from Mapbox,
 // beside the same map drawn live from vector tiles, kept in step, to judge before switching.
-import { Map as MlMap, setWorkerUrl, type StyleSpecification, type RequestParameters } from 'maplibre-gl';
+import { Map as MlMap, setWorkerUrl, type StyleSpecification } from 'maplibre-gl';
+import { OUTDOORS, fromMapbox } from './mapboxVector';
 // the worker from the build, as on the live map (without it MapLibre asks for a path that doesn't exist)
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -30,21 +31,8 @@ const raster: StyleSpecification = {
   layers: [{ id: 'mb', type: 'raster', source: 'mb' }],
 };
 
-// MapLibre doesn't resolve mapbox:// addresses; Mapbox documents the direct HTTPS ones for this
-// (docs.mapbox.com/help/dive-deeper/mapbox-in-maplibre)
-const fromMapbox = (url: string): RequestParameters => {
-  if (!url.startsWith('mapbox://')) return { url };
-  const q = `access_token=${token}`;
-  if (url.startsWith('mapbox://sprites/')) {
-    const m = url.match(/^mapbox:\/\/sprites\/([^/]+)\/([^@.]+)(@2x)?\.(json|png)$/);
-    if (m) return { url: `https://api.mapbox.com/styles/v1/${m[1]}/${m[2]}/sprite${m[3] ?? ''}.${m[4]}?${q}` };
-  }
-  if (url.startsWith('mapbox://fonts/')) return { url: url.replace('mapbox://fonts/', 'https://api.mapbox.com/fonts/v1/') + `?${q}` };
-  return { url: url.replace('mapbox://', 'https://api.mapbox.com/v4/') + `.json?secure&${q}` };
-};
-
 const VECTOR: Record<string, string> = {
-  mapbox: `https://api.mapbox.com/styles/v1/mapbox/outdoors-v12?access_token=${token}`,
+  mapbox: OUTDOORS,
   ofm: 'https://tiles.openfreemap.org/styles/liberty',
 };
 
