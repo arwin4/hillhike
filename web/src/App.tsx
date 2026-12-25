@@ -267,9 +267,12 @@ export default function App() {
   };
   const stopMaking = () => { makeAbort.current?.abort(); makeAbort.current = null; setMaking(null); setDrafts([]); setFound(f => f.filter(l => l.id === selectedId)); };
 
+  // a new place starts its list from the top (the search row stays in view on wide screens, so a
+  // list left half-scrolled would hide the nearest hikes under it)
+  const listTop = () => { if (!isSheet()) requestAnimationFrame(() => scroller.current?.scrollTo({ top: 0 })); }; // the phone sheet scrolls to the list itself
   const goTo = (h: Here) => {
     stopMaking();
-    setHere(h); select(null);
+    setHere(h); select(null); listTop();
     const near = [...(data?.loops ?? [])].sort((a, b) => distanceKm(h.at, a.start) - distanceKm(h.at, b.start)).slice(0, 3);
     setFocus({ key: Date.now(), bounds: boxAround([h.at, ...near.map(l => l.start)]) });
   };
@@ -287,7 +290,7 @@ export default function App() {
   const openMake = () => { setSpec(specFrom(filters)); setFlow('make'); scroller.current?.scrollTo({ top: 0 }); };
   const pickPlace = (p: Place) => {
     if (isSheet()) setSheet('half'); // show the map and the nearest loops together
-    if (p.area) { setHere(null); select(null); setFocus({ bounds: p.area.bounds, key: Date.now() }); return; }
+    if (p.area) { setHere(null); select(null); listTop(); setFocus({ bounds: p.area.bounds, key: Date.now() }); return; }
     goTo({ at: p.at, label: p.label, mine: false });
     // nothing near it yet, but loops can be made there: go straight to making them
     if (p.make) openMake();
@@ -385,7 +388,7 @@ export default function App() {
                 search={data && <PlaceSearch areas={data.areas} loops={data.loops} bias={centre} canMake={coverReady ? at => covers(at[1], at[0]) : undefined}
                   onFocus={() => { if (isSheet()) setSheet('full'); }} onPick={p => { goTo({ at: p.at, label: p.label, mine: false }); if (isSheet()) setSheet('half'); }} />} />
             : <Finder data={data} list={list} mode={mode} here={here} locating={locating} filters={filters} bias={view ? [(view[0] + view[2]) / 2, (view[1] + view[3]) / 2] : null}
-                hovered={hovered} onLocate={locate} onPlace={pickPlace} onSearchFocus={() => { if (isSheet()) setSheet('full'); }} onFilters={setFilters} onClear={() => { stopMaking(); setHere(null); }}
+                hovered={hovered} onLocate={locate} onPlace={pickPlace} onSearchFocus={() => { if (isSheet()) setSheet('full'); }} onFilters={setFilters} onClear={() => { stopMaking(); setHere(null); listTop(); }}
                 onOpenMake={openMake} gen={gen} hasHikes={hasHikes} shared={shared} pick={pick} counted={matching} mine={minePlaces(mine)}
                 canMake={coverReady ? at => covers(at[1], at[0]) : undefined}
                 onPick={select} onHover={setHovered} />}
