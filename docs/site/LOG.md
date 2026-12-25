@@ -582,3 +582,9 @@ The favicon (an F mark) is unchanged.
 
 1. An opened hike showed two lines: the list's simplified copy (12 m Douglas-Peucker, black) under the full route (orange). The simplified copy is now hidden for the opened hike (feature state `open`), so only the full line shows.
 2. The full line and the GPX are the route itself, from OpenStreetMap way geometry, about one point per 20 m (GPX 15 m). Where Mapbox's map draws no path, or a slightly different one, that's Mapbox's map data (it lags OpenStreetMap and leaves out some small paths), not the route.
+
+## 25 Dec 2026: routes follow the bends (Arwin, via the coordinator)
+
+1. Cause confirmed: the published route line kept every fourth 5 m sample (~20 m) and the GPX every third (~15 m), so a straight line between two kept points cut each bend. Measured on three Arnhem loops against the Gelderland OpenStreetMap extract: median cut 0–0.6 m, but on arnhem-1 42 of 919 segments cut more than 5 m and 29 more than 10 m (hairpins).
+2. Fix (hillhike/geo.py keep_shape, used in cli.export): keep the same spacing plus every point Douglas-Peucker needs to stay within 1 m of the full 5 m path; coordinates at 6 decimals. Length, climbing and the other figures come from the full path before export, so they don't change.
+3. Published files change only when a city's routes are exported again (its build workflow; with the search cache restored it mostly re-exports).

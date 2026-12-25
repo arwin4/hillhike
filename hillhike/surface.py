@@ -104,7 +104,7 @@ def _seg_dist(p, a, b):
 def runs_for(path, ways, lat0):
     """Surface runs for one loop path [[lat, lon], ...] against ways near it.
 
-    The path's points lie on the edges the search walked (every fourth 5 m sample), so each
+    The path's points lie on the edges the search walked (every fourth 5 m sample plus the bends), so each
     point is matched on its own, by exact distance to the way segments: interpolating between
     points would cut corners and pick up a road beside a field path."""
     pxy = _xy(np.array([p[0] for p in path]), np.array([p[1] for p in path]), lat0)

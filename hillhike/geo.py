@@ -52,3 +52,29 @@ def resample(xy, step):
     x = np.interp(t, cum, xy[:, 0])
     y = np.interp(t, cum, xy[:, 1])
     return np.column_stack([x, y]), length
+
+
+def keep_shape(xy, tol=1.0, every=4):
+    """Indices of a 5 m-sampled path worth publishing: every `every`-th point (so surface
+    matching and the profile keep their spacing) plus each point Douglas-Peucker needs to stay
+    within `tol` metres of the full path. Taking only every fourth point cut the bends: a
+    straight line from point to point ran up to tens of metres off a hairpin (Arwin, 25 Dec)."""
+    xy = np.asarray(xy, dtype=float)
+    n = len(xy)
+    keep = np.zeros(n, bool)
+    keep[::every] = True
+    keep[[0, -1]] = True
+    stack = [(0, n - 1)]
+    while stack:
+        a, b = stack.pop()
+        if b - a < 2:
+            continue
+        d = xy[b] - xy[a]
+        L = math.hypot(*d)
+        rel = xy[a + 1:b] - xy[a]
+        off = np.abs(rel[:, 0] * d[1] - rel[:, 1] * d[0]) / L if L else np.hypot(*rel.T)
+        i = int(np.argmax(off))
+        if off[i] > tol:
+            keep[a + 1 + i] = True
+            stack += [(a, a + 1 + i), (a + 1 + i, b)]
+    return np.flatnonzero(keep)
