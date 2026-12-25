@@ -249,6 +249,11 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
     (window as unknown as { __tfMap?: MlMap }).__tfMap = map; // read by scripts/site_check.js
     // no zoom buttons: scroll, double-click and pinch already zoom
     map.addControl(new SlantControl(), 'top-right');
+    if (__MAPBOX_TOKEN__) map.addControl({
+      // a picture, not a link: the credits beside it already link to Mapbox
+      onAdd: () => { const d = document.createElement('div'); d.className = 'maplibregl-ctrl mapbox-logo'; d.setAttribute('role', 'img'); d.setAttribute('aria-label', 'Mapbox'); return d; },
+      onRemove: () => {},
+    }, 'bottom-right');
     modDragRotates(map);
     map.on('load', () => {
       if (__MAPBOX_TOKEN__) addOutdoors(map);
