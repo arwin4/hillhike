@@ -35,7 +35,6 @@ class Searcher:
         self.base = base[net.arc_order]          # in CSR order
         self.shape = (n, n)
         # per-arc data in CSR order, for the GRASP detour move
-        m2 = len(net.arc_order)
         self.arc_len = L[net.arc_order]
         self.arc_gain = net.arc_gain[net.arc_order]
         self.arc_eid = (net.arc_order // 2)
