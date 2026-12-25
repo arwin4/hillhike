@@ -577,3 +577,8 @@ The favicon (an F mark) is unchanged.
 ## 25 Dec 2026: Mapbox wordmark
 
 1. With a token, the Mapbox wordmark (66×17, the SVG from Mapbox's own map library stylesheet) sits just above the text credits, bottom right, on phone and desktop. Their terms ask for it on maps drawn from their tiles. A picture, not a link: the credits beside it already link to Mapbox.
+
+## 25 Dec 2026: one line for an opened hike (Arwin)
+
+1. An opened hike showed two lines: the list's simplified copy (12 m Douglas-Peucker, black) under the full route (orange). The simplified copy is now hidden for the opened hike (feature state `open`), so only the full line shows.
+2. The full line and the GPX are the route itself, from OpenStreetMap way geometry, about one point per 20 m (GPX 15 m). Where Mapbox's map draws no path, or a slightly different one, that's Mapbox's map data (it lags OpenStreetMap and leaves out some small paths), not the route.
