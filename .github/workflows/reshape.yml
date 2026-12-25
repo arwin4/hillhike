@@ -1,0 +1,50 @@
+name: Redraw published loops
+# Redraws each city's published loops (routes.js lines and GPX files) from the candidate pools
+# its build kept, without a new search: same loops, numbers and figures. A city whose loops are
+# not all in its pools is left unchanged and listed at the end.
+on:
+  workflow_dispatch:
+    inputs:
+      cities:
+        description: 'Cities as a JSON list, e.g. ["brussels"]'
+        required: true
+  push:
+    branches: ["claude/**"]
+    paths: [".github/workflows/reshape.yml", "reshape.json"]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  reshape:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Redraw from the kept pools
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CITIES: ${{ github.event.inputs.cities }}
+        run: |
+          python -m pip install -q -r requirements.txt
+          [ -n "$CITIES" ] || CITIES=$(cat reshape.json)
+          held=""
+          for c in $(echo "$CITIES" | python -c "import json,sys;print(' '.join(json.load(sys.stdin)))"); do
+            rm -rf pools && mkdir pools
+            for id in $(gh api "repos/${{ github.repository }}/actions/artifacts?per_page=100&name=candidates-$c" --jq '.artifacts[]|select(.expired|not)|.id'); do
+              gh api "repos/${{ github.repository }}/actions/artifacts/$id/zip" > p.zip && unzip -q -o p.zip -d pools/$id && rm p.zip
+            done
+            ls pools/*/candidates.pkl >/dev/null 2>&1 || { held="$held $c(no-pool)"; continue; }
+            python -m hillhike reshape site/$c-src/routes.js pools/*/candidates.pkl || held="$held $c"
+          done
+          echo "held:$held"
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site
+          git diff --cached --quiet || git commit -m "Redraw published loops so lines follow the bends [skip ci]"
+          git push
