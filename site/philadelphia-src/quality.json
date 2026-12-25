@@ -1,0 +1,82 @@
+[
+{
+"file": "01-hills-near-port-clinton-2-22km-968m.gpx",
+"q": 90.9,
+"why": [
+"No tarmac",
+"Few straights"
+]
+},
+{
+"file": "02-hills-near-port-clinton-19km-858m.gpx",
+"q": 85.8,
+"why": [
+"Few straights",
+"Away from villages"
+]
+},
+{
+"file": "03-hills-near-port-clinton-22km-750m.gpx",
+"q": 87.7,
+"why": [
+"Few straights",
+"Away from villages"
+]
+},
+{
+"file": "04-hills-near-port-clinton-2-10km-413m.gpx",
+"q": 91.9,
+"why": [
+"No tarmac",
+"Few straights"
+]
+},
+{
+"file": "05-hills-near-port-clinton-4-15km-466m.gpx",
+"q": 90.5,
+"why": [
+"No tarmac",
+"Few straights"
+]
+},
+{
+"file": "06-hills-near-tamaqua-3-18km-508m.gpx",
+"q": 81.8,
+"why": [
+"No doubling back",
+"Away from villages"
+]
+},
+{
+"file": "07-hills-near-tamaqua-2-22km-528m.gpx",
+"q": 86.5,
+"why": [
+"96% woods & heath",
+"No doubling back"
+]
+},
+{
+"file": "08-wissahickon-valley-9km-287m.gpx",
+"q": 91.1,
+"why": [
+"No long straights",
+"3% tarmac"
+]
+},
+{
+"file": "09-hills-near-tamaqua-4-13km-357m.gpx",
+"q": 84.9,
+"why": [
+"No tarmac",
+"No doubling back"
+]
+},
+{
+"file": "10-hills-near-tamaqua-4-10km-281m.gpx",
+"q": 88.9,
+"why": [
+"No tarmac",
+"Few straights"
+]
+}
+]
