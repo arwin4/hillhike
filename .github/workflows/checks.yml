@@ -1,0 +1,26 @@
+# Fast checks on every pull request: the Python metric tests, the Rust core and the web app's
+# types and build. A few minutes on a standard runner (free on this public repo).
+name: Checks
+
+on:
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: python -m pip install -q -r requirements.txt pytest
+      - run: python -m pytest tests -q
+      - run: cargo test --quiet
+        working-directory: core
+      - run: python3 scripts/export_web_data.py
+      - run: npm ci --no-audit --no-fund && npm run build
+        working-directory: web
