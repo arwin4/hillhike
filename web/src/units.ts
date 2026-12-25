@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { recall, remember } from './store';
 
 // Kilometres and metres, or miles and feet. The default follows the browser's region (the US and
 // the few others that walk in miles); a visitor's choice is remembered on this device only.
@@ -10,12 +11,12 @@ function guess(): Units {
   const region = (navigator.languages?.[0] ?? navigator.language ?? '').split('-')[1]?.toUpperCase();
   return region && ['US', 'LR', 'MM'].includes(region) ? 'imperial' : 'metric';
 }
-let units: Units = (() => { try { const v = localStorage.getItem(KEY); if (v === 'metric' || v === 'imperial') return v; } catch { /* private mode */ } return guess(); })();
+let units: Units = (() => { const v = recall(KEY); return v === 'metric' || v === 'imperial' ? v : guess(); })();
 const subs = new Set<() => void>();
 
 export function setUnits(u: Units) {
   units = u;
-  try { localStorage.setItem(KEY, u); } catch { /* private mode */ }
+  remember(KEY, u);
   document.documentElement.dataset.units = u;
   subs.forEach(f => f());
 }

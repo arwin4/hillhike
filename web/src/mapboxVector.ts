@@ -18,7 +18,7 @@ export function fromMapbox(url: string): RequestParameters {
   return { url: url.replace('mapbox://', 'https://api.mapbox.com/v4/') + `.json?secure&${q}` };
 }
 
-export const OUTDOORS = `https://api.mapbox.com/styles/v1/mapbox/outdoors-v12?access_token=${token}`;
+const OUTDOORS = `https://api.mapbox.com/styles/v1/mapbox/outdoors-v12?access_token=${token}`;
 
 // Mapbox's styles carry properties MapLibre doesn't have (lighting, elevation of symbols, slots);
 // they are dropped per property, against MapLibre's own style reference, so the layer still draws

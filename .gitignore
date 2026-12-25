@@ -16,5 +16,8 @@ site/assets/
 site/data/
 site/favicon.svg
 site/*/offline.html
+site/*/index.html
+site/404.html
+site/fonts/
 web/public/tiles
 web/storybook-static/
