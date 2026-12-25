@@ -588,3 +588,10 @@ The favicon (an F mark) is unchanged.
 1. Cause confirmed: the published route line kept every fourth 5 m sample (~20 m) and the GPX every third (~15 m), so a straight line between two kept points cut each bend. Measured on three Arnhem loops against the Gelderland OpenStreetMap extract: median cut 0–0.6 m, but on arnhem-1 42 of 919 segments cut more than 5 m and 29 more than 10 m (hairpins).
 2. Fix (hillhike/geo.py keep_shape, used in cli.export): keep the same spacing plus every point Douglas-Peucker needs to stay within 1 m of the full 5 m path; coordinates at 6 decimals. Length, climbing and the other figures come from the full path before export, so they don't change.
 3. Published files change only when a city's routes are exported again (its build workflow; with the search cache restored it mostly re-exports).
+
+## 25 Dec 2026: blank map behind a VPN (Arwin)
+
+1. Arwin's phone, behind a VPN, showed shading and hikes but no map. The Mapbox style loaded, its tiles didn't, and the fallback only covered a style that failed to load. Now `watchTiles` falls back after 3 failed tiles before any loads (8 after), or when none arrive within 12 s. The style request also times out after 10 s (`AbortSignal.timeout`).
+2. The fallback no longer depends on Mapbox: our relief colours (Mapterhorn) go under the Mapbox pictures. If the pictures load they cover it; if Mapbox can't be reached, the relief shows.
+3. Mapbox logo half hidden behind the closed sheet: MapLibre's stylesheet loads after ours and reset `.maplibregl-ctrl-bottom-right` to `bottom: 0`. Fixed with more specificity (`.app …`).
+4. Checked with Playwright on a Pixel 7 profile: all of api.mapbox.com refused, and the style served while its tiles fail. Both end on the relief. Credits and logo sit above the sheet when closed. site_check 70/80. No modern-web-guidance guide applies (map fallback and a specificity fix).

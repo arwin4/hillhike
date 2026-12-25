@@ -39,7 +39,8 @@ let pending: Promise<StyleSpecification | null> | null = null;
 export function outdoorsStyle(): Promise<StyleSpecification | null> {
   if (!token) return Promise.resolve(null);
   pending ??= Promise.all([
-    fetch(OUTDOORS).then(r => (r.ok ? r.json() : null), () => null),
+    // a style request that hangs (a VPN, a captive portal) gives up rather than leave the map blank
+    fetch(OUTDOORS, { signal: AbortSignal.timeout(10000) }).then(r => (r.ok ? r.json() : null), () => null),
     import('@maplibre/maplibre-gl-style-spec').then(m => m.latest as unknown as Spec, () => null),
   ]).then(([st, spec]) => (st && spec ? fit(st, spec) : st));
   return pending;
