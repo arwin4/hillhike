@@ -10,7 +10,7 @@ on:
     inputs:
       cities:
         description: 'JSON list of cities (profile names; arnhem = config.yaml)'
-        default: '["montreal","london","birmingham","randstad","cologne","ruhr","paris","newyork","washington","boston","philadelphia","brussels","montreal"]'
+        default: '["london","birmingham","randstad","cologne","ruhr","paris","newyork","washington","boston","philadelphia","brussels","montreal"]'
 
 permissions:
   contents: write

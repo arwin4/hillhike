@@ -54,15 +54,7 @@ class Searcher:
     def path(self, a, b, banned, corridor):
         if a == b:
             return [a]
-        w = self.base.copy()
-        if corridor:
-            w[self._arcs(corridor)] *= self.s["corridor_factor"]
-        if banned:
-            # soft ban: reuse stays possible but very expensive, so a leg never
-            # fails outright; the score then penalises any reuse heavily and
-            # only routes with zero reuse are accepted in the end
-            w[self._arcs(banned)] *= 200.0
-        g = csr_matrix((w, self.net.csr_indices, self.net.csr_indptr), shape=self.shape)
+        g = self._weights(banned, corridor)
         # Search only as far as a generous cost bound first (most legs are short compared
         # with the whole network); fall back to the full network if that misses b.
         crow = float(np.hypot(self.net.nx[a] - self.net.nx[b], self.net.ny[a] - self.net.ny[b]))
@@ -81,6 +73,9 @@ class Searcher:
         if corridor:
             w[self._arcs(corridor)] *= self.s["corridor_factor"]
         if banned:
+            # soft ban: reuse stays possible but very expensive, so a leg never
+            # fails outright; the score then penalises any reuse heavily and
+            # only routes with zero reuse are accepted in the end
             w[self._arcs(banned)] *= 200.0
         return csr_matrix((w, self.net.csr_indices, self.net.csr_indptr), shape=self.shape)
 
