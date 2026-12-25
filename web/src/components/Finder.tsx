@@ -28,6 +28,9 @@ export default function Finder({ data, list, mode, here, locating, filters, bias
       <h1>Let’s find a hilly hike near you</h1>
       {/* one control for where: type a place, or tap Near me */}
       {/* search and the one filter for list and map, side by side (Arwin, 24 Dec) */}
+      {/* on wide screens the search and the list's heading stay in view while the list scrolls
+          (Arwin, 25 Dec); the headline scrolls away */}
+      <div className="findtop"><div className="findtop-in">
       <div className="searchrow">
       {data && <PlaceSearch areas={data.areas} loops={counted ?? data.loops} mine={mine} bias={bias} canMake={canMake} onPick={onPlace} onFocus={onSearchFocus}>
         <button type="button" className="near" onClick={onLocate} disabled={locating === 'asking'} aria-label={locating === 'asking' ? 'Finding you' : 'Near me'} title="Near me">
@@ -46,6 +49,7 @@ export default function Finder({ data, list, mode, here, locating, filters, bias
         <h2>{head}</h2>
         {here && <button type="button" className="clear" onClick={onClear}>Clear</button>}
       </div>
+      </div></div>
       {far && <RequestArea me={here?.mine ? here.at : null} far />}
       {list.length === 0 && (filters.len || filters.climb.length
         ? <Hint live>No hikes nearby with these filters. <button type="button" className="linkish" onClick={() => onFilters({ len: '', climb: [] })}>Reset filters</button></Hint>

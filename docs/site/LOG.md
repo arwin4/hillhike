@@ -557,3 +557,11 @@ The favicon (an F mark) is unchanged.
 
 1. /compare-map.html (not linked, noindex): the map as it is now (Mapbox raster pictures) beside the same view drawn live from vector tiles, kept in step. The right side switches between Mapbox Outdoors (vector, direct HTTPS addresses as Mapbox documents for MapLibre) and OpenFreeMap Liberty. Place buttons and a 3D toggle.
 2. Built because every tile host is blocked in the sandbox, so pictures can't be made here; Arwin judges on their own phone and desktop before anything switches. Mapbox's v12 styles load with validation off; layers MapLibre can't draw are skipped.
+
+## 25 Dec 2026: sticky search on desktop, comparison page fix (Arwin)
+
+1. Wide screens: the search row and the list heading ("32 on this map", Clear) stay in view under the logo row while the list scrolls; the headline scrolls away. A divider appears only once they are stuck.
+2. Modern web guidance: `state-aware-sticky-headers`. The stuck divider uses a scroll-state container query on the sticky wrapper's child (Chrome/Edge 144+; elsewhere it sticks without the divider, as the guide recommends), and the scroll box gets scroll-padding-top so focused cards aren't hidden under it. Sticky top is -24px to cover the scroll box's own top padding.
+3. A new place, Near me, or Clear now starts the desktop list from the top (a list left half-scrolled would hide the nearest hikes under the sticky search). Phones keep their own behaviour.
+4. /compare-map.html: set the MapLibre worker URL from the build, as the app does; Arwin saw "Worker failed to load" (the default path returned the 404 page).
+5. Checks: site_check 70/80 (unchanged), tests pass.

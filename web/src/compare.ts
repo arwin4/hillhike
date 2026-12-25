@@ -1,7 +1,11 @@
 // A page for Arwin only (not linked, noindex): the map as it is now, raster pictures from Mapbox,
 // beside the same map drawn live from vector tiles, kept in step, to judge before switching.
-import { Map as MlMap, type StyleSpecification, type RequestParameters } from 'maplibre-gl';
+import { Map as MlMap, setWorkerUrl, type StyleSpecification, type RequestParameters } from 'maplibre-gl';
+// the worker from the build, as on the live map (without it MapLibre asks for a path that doesn't exist)
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
+
+setWorkerUrl(workerUrl);
 
 declare const __MAPBOX_TOKEN__: string;
 const token = __MAPBOX_TOKEN__;

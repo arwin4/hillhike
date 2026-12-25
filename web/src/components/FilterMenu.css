@@ -35,3 +35,13 @@
 .searchrow { display: flex; align-items: center; gap: var(--s-2); margin: 18px 0 4px; }
 .searchrow > .find-wrap { margin: 0; }
 .searchrow > .find-wrap { flex: 1; min-width: 0; }
+
+/* wide screens: search and list heading stick under the logo row; a divider shows only once they
+   are stuck (scroll-state query, Chrome and Edge 144+; elsewhere they stick without the divider) */
+@media (min-width: 760px) and (not (pointer: coarse)), (min-width: 760px) and (orientation: landscape) {
+  .findtop { position: sticky; top: -24px; /* the scroll box's top padding */ z-index: 3; margin: 0 -22px; container: findtop / scroll-state; }
+  .findtop-in { padding: 18px 22px 0; background: var(--paper); border-bottom: 1px solid transparent; transition: border-color 160ms; }
+  @container findtop scroll-state(stuck: top) { .findtop-in { border-bottom-color: var(--line); } }
+  .findtop .searchrow { margin-top: 0; }
+  .scroll:has(.findtop) { scroll-padding-top: 130px; }
+}
