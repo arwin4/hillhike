@@ -9,7 +9,7 @@
 },
 {
 "file": "02-hills-near-holmwood-30km-1051m.gpx",
-"q": 86.8,
+"q": 86.3,
 "why": [
 "5% tarmac",
 "98% woods & heath"
@@ -33,14 +33,14 @@
 },
 {
 "file": "05-hills-near-oxted-27km-919m.gpx",
-"q": 79.8,
+"q": 79.7,
 "why": [
 "No doubling back"
 ]
 },
 {
 "file": "06-hills-near-holmwood-18km-718m.gpx",
-"q": 86.7,
+"q": 86.6,
 "why": [
 "99% woods & heath",
 "No long straights"
@@ -50,7 +50,7 @@
 "file": "07-hills-near-wendover-21km-762m.gpx",
 "q": 82.5,
 "why": [
-"98% woods & heath",
+"97% woods & heath",
 "No doubling back"
 ]
 },
@@ -64,15 +64,15 @@
 },
 {
 "file": "09-hills-near-haslemere-2-28km-849m.gpx",
-"q": 82.8,
+"q": 82.7,
 "why": [
-"97% woods & heath",
+"96% woods & heath",
 "Few straights"
 ]
 },
 {
 "file": "10-hills-near-chilworth-12km-592m.gpx",
-"q": 84.5,
+"q": 85.1,
 "why": [
 "100% woods & heath",
 "Few straights"
@@ -80,7 +80,7 @@
 },
 {
 "file": "11-hills-near-princes-risborough-27km-836m.gpx",
-"q": 77.4,
+"q": 77.2,
 "why": [
 "No doubling back",
 "Away from villages"
@@ -96,7 +96,7 @@
 },
 {
 "file": "13-hills-near-chilworth-19km-654m.gpx",
-"q": 84.7,
+"q": 84.3,
 "why": [
 "99% woods & heath",
 "Few straights"
@@ -104,15 +104,15 @@
 },
 {
 "file": "14-hills-near-chilworth-30km-828m.gpx",
-"q": 80.3,
+"q": 79.8,
 "why": [
 "97% woods & heath",
-"No doubling back"
+"Away from villages"
 ]
 },
 {
 "file": "15-hills-near-betchworth-12km-483m.gpx",
-"q": 87.6,
+"q": 87.7,
 "why": [
 "2% tarmac",
 "100% woods & heath"
@@ -120,15 +120,15 @@
 },
 {
 "file": "16-hills-near-marlow-21km-625m.gpx",
-"q": 82.2,
+"q": 81.7,
 "why": [
-"Few straights",
-"7% tarmac"
+"7% tarmac",
+"No doubling back"
 ]
 },
 {
 "file": "17-hills-near-edenbridge-18km-545m.gpx",
-"q": 86.2,
+"q": 87.0,
 "why": [
 "5% tarmac",
 "99% woods & heath"
@@ -152,7 +152,7 @@
 },
 {
 "file": "20-hills-near-marlow-15km-476m.gpx",
-"q": 82.6,
+"q": 82.5,
 "why": [
 "Few straights",
 "7% tarmac"
@@ -160,7 +160,7 @@
 },
 {
 "file": "21-hills-near-tring-20km-540m.gpx",
-"q": 80.2,
+"q": 80.7,
 "why": [
 "8% tarmac",
 "No doubling back"
@@ -168,22 +168,23 @@
 },
 {
 "file": "22-hills-near-tring-29km-661m.gpx",
-"q": 79.1,
+"q": 79.0,
 "why": [
+"No doubling back",
 "Away from villages"
 ]
 },
 {
 "file": "23-hills-near-tring-10km-393m.gpx",
-"q": 79.2,
+"q": 78.2,
 "why": [
-"Few straights",
-"No doubling back"
+"No doubling back",
+"Few straights"
 ]
 },
 {
 "file": "24-hills-near-haslemere-2-6km-287m.gpx",
-"q": 86.0,
+"q": 85.1,
 "why": [
 "99% woods & heath",
 "No long straights"
@@ -198,7 +199,7 @@
 },
 {
 "file": "26-hills-near-otford-6km-235m.gpx",
-"q": 78.0,
+"q": 78.2,
 "why": [
 "No doubling back",
 "Away from villages"
@@ -206,7 +207,7 @@
 },
 {
 "file": "27-hills-near-betchworth-12km-343m.gpx",
-"q": 70.0,
+"q": 69.8,
 "why": [
 "No doubling back"
 ]
@@ -221,15 +222,15 @@
 },
 {
 "file": "29-hills-near-bearsted-7km-203m.gpx",
-"q": 85.1,
+"q": 85.5,
 "why": [
 "3% tarmac",
-"Away from villages"
+"Few straights"
 ]
 },
 {
 "file": "30-hills-near-borough-green-wrotham-6km-173m.gpx",
-"q": 85.7,
+"q": 85.6,
 "why": [
 "100% woods & heath",
 "No long straights"
@@ -237,7 +238,7 @@
 },
 {
 "file": "31-hills-near-princes-risborough-6km-127m.gpx",
-"q": 73.2,
+"q": 73.8,
 "why": [
 "No doubling back",
 "Away from villages"
@@ -245,9 +246,7 @@
 },
 {
 "file": "32-hills-near-princes-risborough-13km-306m.gpx",
-"q": 76.1,
-"why": [
-"Few straights"
-]
+"q": 75.4,
+"why": []
 }
 ]
