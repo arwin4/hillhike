@@ -1,0 +1,275 @@
+[
+{
+"file": "01-hills-near-edale-30km-1743m.gpx",
+"q": 89.1,
+"why": [
+"98% woods & heath",
+"7% tarmac"
+]
+},
+{
+"file": "02-hills-near-grindleford-29km-1365m.gpx",
+"q": 79.1,
+"why": [
+"Away from villages",
+"Few straights"
+]
+},
+{
+"file": "03-hills-near-glossop-28km-1342m.gpx",
+"q": 77.3,
+"why": [
+"Few straights",
+"No doubling back"
+]
+},
+{
+"file": "04-hills-near-marsden-29km-1266m.gpx",
+"q": 84.6,
+"why": [
+"96% woods & heath",
+"No long straights"
+]
+},
+{
+"file": "05-hills-near-nelson-30km-1240m.gpx",
+"q": 85.7,
+"why": [
+"100% woods & heath",
+"No long straights"
+]
+},
+{
+"file": "06-hills-near-edale-18km-1072m.gpx",
+"q": 76.8,
+"why": [
+"Few straights",
+"Away from villages"
+]
+},
+{
+"file": "07-hills-near-whaley-bridge-28km-1235m.gpx",
+"q": 74.0,
+"why": [
+"Away from villages",
+"No doubling back"
+]
+},
+{
+"file": "08-hills-near-bamford-30km-1178m.gpx",
+"q": 77.0,
+"why": [
+"Away from villages",
+"No doubling back"
+]
+},
+{
+"file": "09-hills-near-accrington-30km-1176m.gpx",
+"q": 75.3,
+"why": []
+},
+{
+"file": "10-hills-near-bamford-17km-944m.gpx",
+"q": 79.3,
+"why": [
+"Few straights",
+"Away from villages"
+]
+},
+{
+"file": "11-hills-near-hebden-bridge-19km-1015m.gpx",
+"q": 77.5,
+"why": [
+"Few straights"
+]
+},
+{
+"file": "12-hills-near-edale-8km-752m.gpx",
+"q": 78.4,
+"why": [
+"5% tarmac",
+"Away from villages"
+]
+},
+{
+"file": "13-hills-near-blackrod-24km-948m.gpx",
+"q": 83.1,
+"why": [
+"98% woods & heath",
+"No doubling back"
+]
+},
+{
+"file": "14-hills-near-hadfield-28km-1002m.gpx",
+"q": 81.6,
+"why": [
+"98% woods & heath",
+"No doubling back"
+]
+},
+{
+"file": "15-hills-near-accrington-13km-835m.gpx",
+"q": 77.1,
+"why": [
+"No long straights"
+]
+},
+{
+"file": "16-hills-near-brierfield-20km-902m.gpx",
+"q": 82.9,
+"why": [
+"97% woods & heath",
+"No doubling back"
+]
+},
+{
+"file": "17-hills-near-brockholes-18km-832m.gpx",
+"q": 84.5,
+"why": [
+"95% woods & heath",
+"Few straights"
+]
+},
+{
+"file": "18-hills-near-marsden-17km-788m.gpx",
+"q": 84.1,
+"why": [
+"100% woods & heath",
+"Few straights"
+]
+},
+{
+"file": "19-hills-near-brierfield-29km-1002m.gpx",
+"q": 76.9,
+"why": [
+"No doubling back"
+]
+},
+{
+"file": "20-hills-near-nelson-17km-783m.gpx",
+"q": 76.8,
+"why": [
+"Few straights",
+"No doubling back"
+]
+},
+{
+"file": "21-hills-near-grindleford-18km-689m.gpx",
+"q": 80.1,
+"why": [
+"7% tarmac",
+"Away from villages"
+]
+},
+{
+"file": "22-hills-near-todmorden-27km-959m.gpx",
+"q": 76.1,
+"why": [
+"7% tarmac"
+]
+},
+{
+"file": "23-hills-near-todmorden-12km-579m.gpx",
+"q": 80.1,
+"why": [
+"6% tarmac",
+"Few straights"
+]
+},
+{
+"file": "24-hills-near-accrington-10km-522m.gpx",
+"q": 79.4,
+"why": [
+"Few straights",
+"No doubling back"
+]
+},
+{
+"file": "25-hills-near-littleborough-20km-666m.gpx",
+"q": 80.7,
+"why": [
+"97% woods & heath",
+"No doubling back"
+]
+},
+{
+"file": "26-hills-near-brierfield-11km-550m.gpx",
+"q": 76.4,
+"why": [
+"Away from villages",
+"Few straights"
+]
+},
+{
+"file": "27-hills-near-blackrod-12km-512m.gpx",
+"q": 87.4,
+"why": [
+"3% tarmac",
+"100% woods & heath"
+]
+},
+{
+"file": "28-hills-near-grindleford-12km-538m.gpx",
+"q": 82.8,
+"why": [
+"3% tarmac",
+"Away from villages"
+]
+},
+{
+"file": "29-hills-near-bamford-11km-448m.gpx",
+"q": 78.1,
+"why": [
+"Few straights",
+"Away from villages"
+]
+},
+{
+"file": "30-hills-near-glossop-9km-429m.gpx",
+"q": 77.0,
+"why": [
+"6% tarmac",
+"No doubling back"
+]
+},
+{
+"file": "31-hills-near-marsden-11km-398m.gpx",
+"q": 80.6,
+"why": [
+"96% woods & heath",
+"No doubling back"
+]
+},
+{
+"file": "32-hills-near-nelson-11km-439m.gpx",
+"q": 76.9,
+"why": [
+"Few straights",
+"No doubling back"
+]
+},
+{
+"file": "33-hills-near-hebden-bridge-9km-340m.gpx",
+"q": 78.8,
+"why": [
+"Few straights",
+"Away from villages"
+]
+},
+{
+"file": "34-hills-near-brockholes-8km-322m.gpx",
+"q": 83.3,
+"why": [
+"100% woods & heath",
+"Away from villages"
+]
+},
+{
+"file": "35-hills-near-whaley-bridge-7km-250m.gpx",
+"q": 82.6,
+"why": [
+"5% tarmac",
+"Few straights"
+]
+}
+]

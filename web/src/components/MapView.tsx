@@ -1,12 +1,13 @@
 import { useEffect, useRef } from 'react';
-import { Map as MlMap, Marker, setWorkerUrl, type ExpressionSpecification, type StyleSpecification, type GeoJSONSource, type Point } from 'maplibre-gl';
+import { Map as MlMap, Marker, setWorkerUrl, type ExpressionSpecification, type StyleSpecification, type GeoJSONSource, type Point, type LayerSpecification } from 'maplibre-gl';
 // the map's worker is bundled as its own file; MapLibre would otherwise look for it beside the bundle
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './MapView.css';
 import { boxAround, type Sheet } from '../model';
 import { addSlopeProtocol } from './slope';
-import { SETS } from '../search';
+import { fromMapbox, outdoorsStyle } from '../mapboxVector';
+import { coverageReady, offeredBoxes } from '../search';
 import { isSheet, nearestArea, type Area, type Loop, type LoopDetail, type LngLat } from '../data';
 
 declare const __MAPBOX_TOKEN__: string;
@@ -34,14 +35,14 @@ function baseStyle(): StyleSpecification {
   };
   const layers: StyleSpecification['layers'] = [{ id: 'paper', type: 'background', paint: { 'background-color': '#F4F1E9' } }];
   if (token) {
-    // Smooth zoom that stays sharp (Arwin, 24 Dec), instead of snapping to whole levels. Raster tiles
-    // switch level halfway between zooms, so each is shown at 0.71x to 1.41x its tile size; the
-    // 1024 px @2x images are given a tile size small enough that they are (almost) never enlarged on
-    // the screen: 384 px up to 2x screens, 320 px on denser phones. Labels come out a little smaller.
+    // The map is drawn live from vector tiles (addOutdoors); these raster pictures are the fallback
+    // when that style can't be loaded. They get a tile size (TILE) small enough that the 1024 px
+    // @2x images are (almost) never enlarged on screen, so smooth zoom stays sharp (Arwin, 24 Dec).
+    outdoorsStyle();
     sources.mapbox = { type: 'raster', tileSize: TILE, maxzoom: 18,
       tiles: [`https://api.mapbox.com/styles/v1/mapbox/outdoors-v12/tiles/512/{z}/{x}/{y}@2x?access_token=${token}`],
       attribution: '© Mapbox © OpenStreetMap contributors' };
-    layers.push({ id: 'mapbox', type: 'raster', source: 'mapbox', paint: { 'raster-saturation': -0.15 } });
+    layers.push({ id: 'mapbox', type: 'raster', source: 'mapbox', layout: { visibility: 'none' }, paint: { 'raster-saturation': -0.15 } });
     // satellite imagery (Mapbox raster tiles), switched on by the layer switch
     sources.satellite = { type: 'raster', tileSize: TILE, maxzoom: 19,
       // the same styles endpoint as the map above: the token is known to work there (the v4 tileset
@@ -66,6 +67,45 @@ function baseStyle(): StyleSpecification {
   sources.slope = { type: 'raster', tiles: ['slope://{z}/{x}/{y}'], tileSize: 512, minzoom: STEEP_ZOOM, maxzoom: 14 };
   layers.push({ id: 'slope', type: 'raster', source: 'slope', minzoom: STEEP_ZOOM, layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.5, 'raster-resampling': 'linear' } });
   return { version: 8, sources, layers };
+}
+
+// Mapbox Outdoors, drawn live: its sources and layers go under the satellite imagery, so the
+// imagery, our shading, steepness and routes all stay on top as before. Falls back to the raster
+// pictures when the style can't be had.
+let vectorIds: string[] = []; // the style's own visible layers, hidden under satellite
+let rasterFallback = false;
+async function addOutdoors(m: MlMap) {
+  const st = await outdoorsStyle();
+  const fallback = () => { rasterFallback = true; if (m.getLayer('mapbox') && m.getLayoutProperty('satellite', 'visibility') !== 'visible') m.setLayoutProperty('mapbox', 'visibility', 'visible'); };
+  if (!st || !Array.isArray(st.layers)) { fallback(); return; }
+  try {
+    if (st.glyphs) m.setGlyphs(st.glyphs);
+    if (typeof st.sprite === 'string') m.setSprite(st.sprite);
+    // added straight to the style without validation, as the compare page loads it (validateStyle
+    // off): Mapbox's style has properties MapLibre doesn't know, and map.addLayer would validate,
+    // and serialise the whole style, once per layer
+    const style = (m as unknown as { style: { addSource: Function; addLayer: Function } }).style;
+    // a layer with a property MapLibre can't draw is tried again with validation, which drops just
+    // that layer rather than the whole map
+    const add = (l: LayerSpecification) => {
+      try { style.addLayer(l, 'satellite', { validate: false }); }
+      catch { if (m.getLayer(l.id)) m.removeLayer(l.id); m.addLayer(l, 'satellite'); }
+    };
+    for (const [id, src] of Object.entries(st.sources)) if (!m.getSource(id)) style.addSource(id, src, { validate: false });
+    const sat = m.getLayoutProperty('satellite', 'visibility') === 'visible';
+    vectorIds = [];
+    for (const l of st.layers) {
+      if (m.getLayer(l.id)) continue;
+      const own = (l as { layout?: { visibility?: string } }).layout;
+      if (own?.visibility === 'none') { add(l); continue; }
+      add({ ...l, layout: { ...own, ...(sat ? { visibility: 'none' } : {}) } } as typeof l);
+      vectorIds.push(l.id);
+    }
+    m.removeLayer('paper'); // also redraws with the new layers
+  } catch (e) {
+    console.warn('Mapbox Outdoors could not be drawn live; using the pictures', e);
+    fallback();
+  }
 }
 
 // a route drawn up to `p` (0–1) of its length
@@ -198,7 +238,7 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
 
   useEffect(() => {
     const map = new MlMap({
-      container: box.current!, style: baseStyle(), attributionControl: { compact: true },
+      container: box.current!, style: baseStyle(), attributionControl: { compact: true }, transformRequest: fromMapbox, validateStyle: false,
       bounds: nearestArea(areas)?.bounds ?? [[-1, 51], [0.5, 52]],
       fitBoundsOptions: { padding: isSheet() ? { top: 60, bottom: innerHeight * 0.5, left: 20, right: 20 } : { top: 60, bottom: 40, left: 470, right: 40 } }, maxPitch: 70, dragRotate: true,
     });
@@ -206,8 +246,14 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
     (window as unknown as { __tfMap?: MlMap }).__tfMap = map; // read by scripts/site_check.js
     // no zoom buttons: scroll, double-click and pinch already zoom
     map.addControl(new SlantControl(), 'top-right');
+    if (__MAPBOX_TOKEN__) map.addControl({
+      // a picture, not a link: the credits beside it already link to Mapbox
+      onAdd: () => { const d = document.createElement('div'); d.className = 'maplibregl-ctrl mapbox-logo'; d.setAttribute('role', 'img'); d.setAttribute('aria-label', 'Mapbox'); return d; },
+      onRemove: () => {},
+    }, 'bottom-right');
     modDragRotates(map);
     map.on('load', () => {
+      if (__MAPBOX_TOKEN__) addOutdoors(map);
       map.addSource('loops', { type: 'geojson', data: empty, promoteId: 'id' });
       map.addSource('starts', { type: 'geojson', data: empty, promoteId: 'id' });
       map.addSource('picked', { type: 'geojson', data: empty });
@@ -223,11 +269,13 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
       map.addLayer({ id: 'trail-new', type: 'line', source: 'trail-new', layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: { 'line-color': '#A65F12', 'line-width': 3.5, 'line-gradient': trailGradient(0, '#A65F12') } });
       map.addLayer({ id: 'loops-case', type: 'line', source: 'loops', layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': '#FFFFFF', 'line-opacity': 0.85, 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 2.5, 13, 6] } });
+        paint: { 'line-color': '#FFFFFF', 'line-opacity': ['case', ['boolean', ['feature-state', 'open'], false], 0, 0.85], 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 2.5, 13, 6] } });
       map.addLayer({ id: 'loops', type: 'line', source: 'loops', layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: { 'line-color': ['case', ['boolean', ['feature-state', 'hover'], false], '#A65F12', '#1E2B22'],
           'line-width': ['interpolate', ['linear'], ['zoom'], 7, 1.2, 13, 3],
-          'line-opacity': ['case', ['boolean', ['feature-state', 'dim'], false], 0.25, 0.9] } });
+          // the opened loop is drawn by 'picked' from its full line; its simplified copy here would
+          // show as a second line cutting the corners (Arwin, 25 Dec)
+          'line-opacity': ['case', ['boolean', ['feature-state', 'open'], false], 0, ['boolean', ['feature-state', 'dim'], false], 0.25, 0.9] } });
       map.addLayer({ id: 'picked-case', type: 'line', source: 'picked', layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: { 'line-color': '#FFFFFF', 'line-width': 9 } });
       map.addLayer({ id: 'picked', type: 'line', source: 'picked', layout: { 'line-join': 'round', 'line-cap': 'round' },
@@ -239,22 +287,18 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
       map.addLayer({ id: 'starts', type: 'circle', source: 'starts', paint: {
         'circle-radius': ['case', ['boolean', ['feature-state', 'hover'], false], 9, 7],
         'circle-color': '#E9A23B', 'circle-stroke-color': '#1E2B22', 'circle-stroke-width': 2.5 } });
-      // the picked loop's start: a big ring, so it reads as "begin here" among the other starts
       // where new loops can be made on the device: the published network tiles, lightly shaded
       map.addSource('coverage', { type: 'geojson', data: empty });
       // shown zoomed out only: close in, the whole view would be tinted
       map.addLayer({ id: 'coverage', type: 'fill', source: 'coverage', maxzoom: 10,
         paint: { 'fill-color': '#E8A33D', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 5, 0.3, 8, 0.2, 10, 0], 'fill-antialias': false } }, 'loops-case');
-      Promise.all(SETS.map(n => fetch(`/tiles/${n}/index.json`).then(r => (r.ok ? r.json() : null), () => null))).then(all => {
-        const features = all.flatMap(j => !j ? [] : ((j.offer ?? j.tiles) as number[][]).map(([i, k]) => { // offered tiles, where a set lists them
-          const s0 = i * j.tile_dlat, w0 = k * j.tile_dlon, s1 = s0 + j.tile_dlat, w1 = w0 + j.tile_dlon;
-          return { type: 'Feature' as const, properties: {}, geometry: { type: 'Polygon' as const, coordinates: [[[w0, s0], [w1, s0], [w1, s1], [w0, s1], [w0, s0]]] } };
-        }));
-        (map.getSource('coverage') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features });
-      });
+      coverageReady.then(() => (map.getSource('coverage') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection',
+        features: offeredBoxes().flat().map(([w0, s0, w1, s1]) => ({ type: 'Feature' as const, properties: {},
+          geometry: { type: 'Polygon' as const, coordinates: [[[w0, s0], [w1, s0], [w1, s1], [w0, s1], [w0, s0]]] } })) }));
       map.addSource('regions', { type: 'geojson', data: empty });
       map.addLayer({ id: 'regions-fill', type: 'fill', source: 'regions', paint: { 'fill-color': '#E8A33D', 'fill-opacity': 0.22 } });
       map.addLayer({ id: 'regions-line', type: 'line', source: 'regions', paint: { 'line-color': '#1E2B22', 'line-width': 2, 'line-dasharray': [2, 1.5] } });
+      // the picked loop's start: a big ring, so it reads as "begin here" among the other starts
       map.addLayer({ id: 'picked-start', type: 'circle', source: 'picked-start', paint: {
         'circle-radius': 12, 'circle-color': '#FFFFFF', 'circle-stroke-color': '#1E2B22', 'circle-stroke-width': 4 } });
       map.addLayer({ id: 'me', type: 'circle', source: 'me', paint: {
@@ -314,7 +358,7 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
 
   useEffect(() => whenReady(m => {
     // other loops step back for an opened one, and while new ones are being made
-    loops.forEach(l => m.setFeatureState({ source: 'loops', id: l.id }, { dim: (!!selected && l.id !== selected.id) || !!seeking }));
+    loops.forEach(l => m.setFeatureState({ source: 'loops', id: l.id }, { dim: (!!selected && l.id !== selected.id) || !!seeking, open: l.id === selected?.id }));
     const line = detail?.line ?? selected?.line;
     (m.getSource('picked') as GeoJSONSource).setData(line && selected
       ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } } : empty);
@@ -380,7 +424,7 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
         b.addEventListener('click', e => {
           e.stopPropagation();
           if (g.items.length === 1) { g.items[0].go(); return; }
-          m.fitBounds(boxAround(g.items.flatMap(r => r.box)), { padding: padding(), duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900 });
+          m.fitBounds(boxAround(g.items.flatMap(r => r.box)), { padding: padding(), duration: still() ? 0 : 900 });
         });
         regionMarks.current.push(new Marker({ element: b }).setLngLat(g.at).addTo(m));
       }
@@ -396,7 +440,7 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
   useEffect(() => {
     if (!focus) return;
     const t = setTimeout(() => whenReady(m => m.fitBounds(focus.bounds, { pitch: 0, bearing: 0, maxZoom: 11, padding: padding(),
-      duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1200 })), isSheet() ? 380 : 0);
+      duration: still() ? 0 : 1200 })), isSheet() ? 380 : 0);
     return () => clearTimeout(t);
   }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -404,7 +448,9 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
   useEffect(() => whenReady(m => {
     const sat = layer === 'satellite' && !!m.getLayer('satellite');
     if (m.getLayer('satellite')) m.setLayoutProperty('satellite', 'visibility', sat ? 'visible' : 'none');
-    if (m.getLayer('mapbox')) m.setLayoutProperty('mapbox', 'visibility', sat ? 'none' : 'visible'); // so only the imagery's credits show
+    // the map underneath is hidden under imagery, so only the imagery's credits show
+    for (const id of vectorIds) if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', sat ? 'none' : 'visible');
+    if (m.getLayer('mapbox') && rasterFallback) m.setLayoutProperty('mapbox', 'visibility', sat ? 'none' : 'visible');
     m.setLayoutProperty('slope', 'visibility', steep ? 'visible' : 'none');
     m.setLayoutProperty('shade', 'visibility', sat ? 'none' : 'visible');
     m.setPaintProperty('loops-case', 'line-color', sat ? '#1E2B22' : '#FFFFFF');
@@ -414,6 +460,7 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
 
   // each loop the search keeps draws itself along its route, then steps back as a faint trail
   const drawn = useRef(0);
+  const drawing = useRef(0);
   useEffect(() => whenReady(m => {
     const lines = trails ?? [];
     const old = lines.length > 1 ? lines.slice(0, -1) : [];
@@ -422,17 +469,18 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
     (m.getSource('trail-new') as GeoJSONSource).setData(fc(lines.slice(-1)));
     if (lines.length <= drawn.current) { drawn.current = lines.length; return; }
     drawn.current = lines.length;
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches, t0 = performance.now(), ms = 1400;
-    let raf = 0;
+    const t0 = performance.now(), ms = 1400;
+    // one drawing at a time: a newer loop takes over from one still being drawn
+    cancelAnimationFrame(drawing.current);
     const step = (t: number) => {
-      const p = still ? 1 : Math.min(1, (t - t0) / ms), e = 1 - (1 - p) ** 3;
+      const p = still() ? 1 : Math.min(1, (t - t0) / ms), e = 1 - (1 - p) ** 3;
       m.setPaintProperty('trail-new', 'line-gradient', trailGradient(e, '#A65F12'));
       m.setPaintProperty('trail-new-case', 'line-gradient', trailGradient(e, '#FFFFFF'));
-      if (p < 1) raf = requestAnimationFrame(step);
+      if (p < 1) drawing.current = requestAnimationFrame(step);
     };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
+    drawing.current = requestAnimationFrame(step);
   }), [trails?.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => cancelAnimationFrame(drawing.current), []);
 
   // where the search is looking: a soft pulse at the start (still when motion is reduced)
   const seek = useRef<Marker | null>(null);
@@ -452,7 +500,7 @@ export default function MapView({ areas, loops, selected, detail, hovered, me, f
     if (!ping || !selected) return;
     whenReady(m => {
       fitLoop(m, selected);
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (still()) return;
       const el = document.createElement('div');
       el.className = 'ping';
       const mk = new Marker({ element: el }).setLngLat(selected.start).addTo(m);

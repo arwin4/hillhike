@@ -1,14 +1,6 @@
 [
 {
-"n": 1,
-"q": 85.9,
-"why": [
-"No long straights",
-"No doubling back"
-]
-},
-{
-"n": 2,
+"file": "02-hills-near-suffern-30km-1425m.gpx",
 "q": 89.6,
 "why": [
 "No doubling back",
@@ -16,7 +8,7 @@
 ]
 },
 {
-"n": 3,
+"file": "03-hills-near-breakneck-ridge-20km-1202m.gpx",
 "q": 95.2,
 "why": [
 "100% woods & heath",
@@ -24,7 +16,7 @@
 ]
 },
 {
-"n": 4,
+"file": "04-hills-near-patterson-14km-751m.gpx",
 "q": 86.0,
 "why": [
 "No doubling back",
@@ -32,15 +24,15 @@
 ]
 },
 {
-"n": 5,
-"q": 93.2,
+"file": "05-hills-near-patterson-10km-564m.gpx",
+"q": 93.7,
 "why": [
 "No tarmac",
 "No long straights"
 ]
 },
 {
-"n": 6,
+"file": "06-hills-near-suffern-14km-562m.gpx",
 "q": 92.6,
 "why": [
 "2% tarmac",
@@ -48,15 +40,15 @@
 ]
 },
 {
-"n": 7,
-"q": 90.9,
+"file": "07-hills-near-suffern-10km-498m.gpx",
+"q": 90.8,
 "why": [
 "1% tarmac",
 "No doubling back"
 ]
 },
 {
-"n": 8,
+"file": "08-hills-near-harriman-9km-449m.gpx",
 "q": 99.6,
 "why": [
 "100% woods & heath",
@@ -64,15 +56,15 @@
 ]
 },
 {
-"n": 9,
-"q": 87.7,
+"file": "09-hills-near-salisbury-mills-cornwall-10km-445m.gpx",
+"q": 87.6,
 "why": [
 "No long straights",
 "No doubling back"
 ]
 },
 {
-"n": 10,
+"file": "10-hills-near-breakneck-ridge-2-9km-450m.gpx",
 "q": 98.5,
 "why": [
 "100% woods & heath",
@@ -80,7 +72,7 @@
 ]
 },
 {
-"n": 11,
+"file": "11-hills-near-cortlandt-11km-336m.gpx",
 "q": 94.5,
 "why": [
 "100% woods & heath",

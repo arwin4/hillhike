@@ -49,17 +49,6 @@ def _xy(lat, lon, lat0):
     return np.c_[R * lon * np.cos(np.radians(lat0)), R * lat]
 
 
-def _densify(xy, step):
-    """Points every `step` metres along a polyline, with each point's distance along it."""
-    seg = np.diff(xy, axis=0)
-    ln = np.hypot(seg[:, 0], seg[:, 1])
-    cum = np.r_[0, np.cumsum(ln)]
-    d = np.arange(0, cum[-1] + 1e-9, step)
-    if d[-1] < cum[-1]:
-        d = np.r_[d, cum[-1]]
-    return np.c_[np.interp(d, cum, xy[:, 0]), np.interp(d, cum, xy[:, 1])], d
-
-
 def _read_ways(files, boxes, weights):
     """Ways touching any of the boxes (s, w, n, e): list of (lat, lon, class, source)."""
     import osmium
@@ -104,7 +93,7 @@ def _seg_dist(p, a, b):
 def runs_for(path, ways, lat0):
     """Surface runs for one loop path [[lat, lon], ...] against ways near it.
 
-    The path's points lie on the edges the search walked (every fourth 5 m sample), so each
+    The path's points lie on the edges the search walked (every fourth 5 m sample plus the bends), so each
     point is matched on its own, by exact distance to the way segments: interpolating between
     points would cut corners and pick up a road beside a field path."""
     pxy = _xy(np.array([p[0] for p in path]), np.array([p[1] for p in path]), lat0)

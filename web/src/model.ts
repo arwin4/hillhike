@@ -1,5 +1,6 @@
 // Types and small helpers shared by the app's screens.
 import { roundDist } from './units';
+import { recall, remember } from './store';
 import type { FoundLoop } from './search';
 import type { Loop, LngLat } from './data';
 
@@ -53,12 +54,10 @@ export const boxAround = (pts: LngLat[]): [LngLat, LngLat] => [
 /** A trial switched on by a link (?name=1, remembered in this browser; ?name=0 turns it off), so
  *  Arwin can compare it on a phone before visitors see it. */
 export function flag(name: string, dflt = false): boolean {
-  try {
-    const q = new URLSearchParams(location.search).get(name);
-    if (q !== null) localStorage.setItem(`tf-${name}`, q === '0' ? '0' : '1');
-    const v = localStorage.getItem(`tf-${name}`);
-    return v === null ? dflt : v === '1';
-  } catch { return dflt; }
+  const q = new URLSearchParams(location.search).get(name);
+  if (q !== null) remember(`tf-${name}`, q === '0' ? '0' : '1');
+  const v = recall(`tf-${name}`) ?? q;
+  return v === null ? dflt : v !== '0';
 }
 // on for everyone since 23 Dec (Arwin); ?toppick=0 still turns it off in one browser
 export const topPickOn = flag('toppick', true);

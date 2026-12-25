@@ -13,7 +13,8 @@ import { Grip, useSheetTouch } from './components/Sheet';
 import PlaceSearch, { placeNear, type Place } from './components/PlaceSearch';
 import { fmtDist, useUnits } from './units';
 import { loadMine, minePlaces, saveMine } from './mine';
-import { SETS, coverageReady, covers, findLoops, loopFromShareId, shareId, type FoundLoop, type Progress } from './search';
+import { recall, remember } from './store';
+import { coverageReady, covers, offeredBoxes, findLoops, loopFromShareId, shareId, type FoundLoop, type Progress } from './search';
 import { areaCentre, distanceKm, isSheet, loadIndex, loadLoop, type Index, type Loop, type LoopDetail, type LngLat } from './data';
 import { FAR_KM, LEN, REACH_KM, SPEC_KM, inGrades, areaFromUrl, boxAround, loopFromUrl, specFrom, startOf, title, type Filters, type Here, type Locating, type Sheet, type Spec, topPick, topPickOn } from './model';
 
@@ -28,25 +29,26 @@ export default function App() {
   const [locating, setLocating] = useState<Locating>('idle');
   const [filters, setFilters] = useState<Filters>({ len: '', climb: [] });
   const [view, setView] = useState<[number, number, number, number] | null>(null);
+  const centre: LngLat | null = view ? [(view[0] + view[2]) / 2, (view[1] + view[3]) / 2] : null;
   const [focus, setFocus] = useState<{ bounds: [LngLat, LngLat]; key: number } | null>(null);
   const [sheet, setSheet] = useState<Sheet>('half');
   // on wide screens the panel can be put away for the whole map (a button, or P); remembered
   // the base map (map or satellite) and the steepness overlay on top of either, both remembered
-  const [layer, setLayer] = useState<Layer>(() => (localStorage.getItem('tf-layer') === 'satellite' && hasSatellite ? 'satellite' : 'map'));
-  const [steep, setSteep] = useState(() => localStorage.getItem('tf-steep') === '1' || localStorage.getItem('tf-layer') === 'steep');
-  useEffect(() => { localStorage.setItem('tf-layer', layer); localStorage.setItem('tf-steep', steep ? '1' : '0'); }, [layer, steep]);
+  const [layer, setLayer] = useState<Layer>(() => (recall('tf-layer') === 'satellite' && hasSatellite ? 'satellite' : 'map'));
+  const [steep, setSteep] = useState(() => recall('tf-steep') === '1' || recall('tf-layer') === 'steep');
+  useEffect(() => { remember('tf-layer', layer); remember('tf-steep', steep ? '1' : '0'); }, [layer, steep]);
   // steepness is drawn only over laser data; say so where the map's centre has none
   const [coarse, setCoarse] = useState(false);
   const [zoom, setZoom] = useState(0);
   useEffect(() => {
     if (!steep || !view || zoom < STEEP_ZOOM) return;
     let live = true;
-    hasLaser([(view[0] + view[2]) / 2, (view[1] + view[3]) / 2]).then(ok => { if (live) setCoarse(!ok); });
+    hasLaser(centre!).then(ok => { if (live) setCoarse(!ok); });
     return () => { live = false; };
   }, [steep, view, zoom]);
   const steepNote = zoom < STEEP_ZOOM ? 'Zoom in to see steepness' : coarse ? 'No steepness data here yet' : undefined;
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('tf-panel') === 'hidden');
-  useEffect(() => { localStorage.setItem('tf-panel', collapsed ? 'hidden' : 'shown'); }, [collapsed]);
+  const [collapsed, setCollapsed] = useState(() => recall('tf-panel') === 'hidden');
+  useEffect(() => { remember('tf-panel', collapsed ? 'hidden' : 'shown'); }, [collapsed]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== 'p' || e.ctrlKey || e.metaKey || e.altKey || e.repeat || isSheet()) return;
@@ -80,16 +82,13 @@ export default function App() {
   const [shared, setShared] = useState<'idle' | 'busy' | 'gone' | 'removed'>('idle');
   const [coverReady, setCoverReady] = useState(false);
   const makeAbort = useRef<AbortController | null>(null);
-  useEffect(() => { coverageReady.then(() => setCoverReady(true)); }, []);
-  // one box per region where new loops can be made (its offered tiles, else all of them);
-  // "Show where" goes to the one nearest the visitor's spot
+  // one box per region where new loops can be made (its offered tiles); "Show where" goes to the
+  // one nearest the visitor's spot
   const [coverBoxes, setCoverBoxes] = useState<[LngLat, LngLat][]>([]);
   useEffect(() => {
-    Promise.all(SETS.map(n => fetch(`/tiles/${n}/index.json`).then(r => (r.ok ? r.json() : null), () => null))).then(all => {
-      setCoverBoxes(all.filter(Boolean).map(j => {
-        const t = (j.offer ?? j.tiles) as number[][];
-        return boxAround(t.flatMap(([i, k]) => [[k * j.tile_dlon, i * j.tile_dlat], [(k + 1) * j.tile_dlon, (i + 1) * j.tile_dlat]] as LngLat[]));
-      }));
+    coverageReady.then(() => {
+      setCoverReady(true);
+      setCoverBoxes(offeredBoxes().filter(b => b.length).map(b => boxAround(b.flatMap(([w, s, e, n]) => [[w, s], [e, n]] as LngLat[]))));
     });
   }, []);
   const panelRef = useRef<HTMLElement>(null);
@@ -214,7 +213,7 @@ export default function App() {
   }, [plain, mode, data]);
 
   // new loops start from the picked place or your location, else from the middle of the visible map
-  const origin: Here | null = here ?? (view ? { at: [(view[0] + view[2]) / 2, (view[1] + view[3]) / 2], label: 'the map’s centre', mine: false } : null);
+  const origin: Here | null = here ?? (centre ? { at: centre, label: 'the map’s centre', mine: false } : null);
   // an exact start is a pin on the map: it starts on the origin, and a tap or a drag moves it
   const [pin, setPin] = useState<LngLat | null>(null);
   const exactOn = flow === 'make' && spec.exact && !selected;
@@ -267,9 +266,12 @@ export default function App() {
   };
   const stopMaking = () => { makeAbort.current?.abort(); makeAbort.current = null; setMaking(null); setDrafts([]); setFound(f => f.filter(l => l.id === selectedId)); };
 
+  // a new place starts its list from the top (the search row stays in view on wide screens, so a
+  // list left half-scrolled would hide the nearest hikes under it)
+  const listTop = () => { if (!isSheet()) requestAnimationFrame(() => scroller.current?.scrollTo({ top: 0 })); }; // the phone sheet scrolls to the list itself
   const goTo = (h: Here) => {
     stopMaking();
-    setHere(h); select(null);
+    setHere(h); select(null); listTop();
     const near = [...(data?.loops ?? [])].sort((a, b) => distanceKm(h.at, a.start) - distanceKm(h.at, b.start)).slice(0, 3);
     setFocus({ key: Date.now(), bounds: boxAround([h.at, ...near.map(l => l.start)]) });
   };
@@ -287,7 +289,7 @@ export default function App() {
   const openMake = () => { setSpec(specFrom(filters)); setFlow('make'); scroller.current?.scrollTo({ top: 0 }); };
   const pickPlace = (p: Place) => {
     if (isSheet()) setSheet('half'); // show the map and the nearest loops together
-    if (p.area) { setHere(null); select(null); setFocus({ bounds: p.area.bounds, key: Date.now() }); return; }
+    if (p.area) { setHere(null); select(null); listTop(); setFocus({ bounds: p.area.bounds, key: Date.now() }); return; }
     goTo({ at: p.at, label: p.label, mine: false });
     // nothing near it yet, but loops can be made there: go straight to making them
     if (p.make) openMake();
@@ -298,7 +300,6 @@ export default function App() {
   // zoomed in by hand); see Finder for where it goes in the list.
   const GEN_ZOOM = 10;
   const [centreName, setCentreName] = useState<string | null>(null);
-  const centre: LngLat | null = view ? [(view[0] + view[2]) / 2, (view[1] + view[3]) / 2] : null;
   const genAt = here?.at ?? (zoom >= GEN_ZOOM ? centre : null);
   const genOk = !!genAt && coverReady && covers(genAt[1], genAt[0]);
   useEffect(() => {
@@ -384,8 +385,8 @@ export default function App() {
                 onShowRegions={showRegions} regionPick={regionPick} onEndRegions={endRegions} hillier={hillier}
                 search={data && <PlaceSearch areas={data.areas} loops={data.loops} bias={centre} canMake={coverReady ? at => covers(at[1], at[0]) : undefined}
                   onFocus={() => { if (isSheet()) setSheet('full'); }} onPick={p => { goTo({ at: p.at, label: p.label, mine: false }); if (isSheet()) setSheet('half'); }} />} />
-            : <Finder data={data} list={list} mode={mode} here={here} locating={locating} filters={filters} bias={view ? [(view[0] + view[2]) / 2, (view[1] + view[3]) / 2] : null}
-                hovered={hovered} onLocate={locate} onPlace={pickPlace} onSearchFocus={() => { if (isSheet()) setSheet('full'); }} onFilters={setFilters} onClear={() => { stopMaking(); setHere(null); }}
+            : <Finder data={data} list={list} mode={mode} here={here} locating={locating} filters={filters} bias={centre}
+                hovered={hovered} onLocate={locate} onPlace={pickPlace} onSearchFocus={() => { if (isSheet()) setSheet('full'); }} onFilters={setFilters} onClear={() => { stopMaking(); setHere(null); listTop(); }}
                 onOpenMake={openMake} gen={gen} hasHikes={hasHikes} shared={shared} pick={pick} counted={matching} mine={minePlaces(mine)}
                 canMake={coverReady ? at => covers(at[1], at[0]) : undefined}
                 onPick={select} onHover={setHovered} />}

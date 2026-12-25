@@ -557,3 +557,34 @@ The favicon (an F mark) is unchanged.
 
 1. /compare-map.html (not linked, noindex): the map as it is now (Mapbox raster pictures) beside the same view drawn live from vector tiles, kept in step. The right side switches between Mapbox Outdoors (vector, direct HTTPS addresses as Mapbox documents for MapLibre) and OpenFreeMap Liberty. Place buttons and a 3D toggle.
 2. Built because every tile host is blocked in the sandbox, so pictures can't be made here; Arwin judges on their own phone and desktop before anything switches. Mapbox's v12 styles load with validation off; layers MapLibre can't draw are skipped.
+
+## 25 Dec 2026: sticky search on desktop, comparison page fix (Arwin)
+
+1. Wide screens: the search row and the list heading ("32 on this map", Clear) stay in view under the logo row while the list scrolls; the headline scrolls away. A divider appears only once they are stuck.
+2. Modern web guidance: `state-aware-sticky-headers`. The stuck divider uses a scroll-state container query on the sticky wrapper's child (Chrome/Edge 144+; elsewhere it sticks without the divider, as the guide recommends), and the scroll box gets scroll-padding-top so focused cards aren't hidden under it. Sticky top is -24px to cover the scroll box's own top padding.
+3. A new place, Near me, or Clear now starts the desktop list from the top (a list left half-scrolled would hide the nearest hikes under the sticky search). Phones keep their own behaviour.
+4. /compare-map.html: set the MapLibre worker URL from the build, as the app does; Arwin saw "Worker failed to load" (the default path returned the 404 page).
+5. Checks: site_check 70/80 (unchanged), tests pass.
+
+## 25 Dec 2026: the map is drawn live (Arwin chose Mapbox Outdoors vector)
+
+1. With a token, the main map now draws Mapbox Outdoors from vector tiles (web/src/mapboxVector.ts): the style is fetched at start, mapbox:// addresses rewritten to Mapbox's HTTPS ones, and its sources and layers inserted under the satellite layer, so imagery, our shading, steepness and routes stay on top as before.
+2. Properties MapLibre doesn't have (Mapbox lighting, symbol elevation, slots) are dropped per property against MapLibre's style reference (@maplibre/maplibre-gl-style-spec, loaded lazily, 38 kB); a layer that still fails is dropped on its own. If the style can't be fetched, the raster pictures come back as before.
+3. Satellite hides the vector layers (so only the imagery's credits show) and keeps the style's own hidden layers hidden when switching back. Satellite and the card pictures are unchanged.
+4. Checked with a stand-in Mapbox style (Mapbox is blocked in the sandbox): layers in the right order, unknown properties dropped, satellite toggle, no errors. site_check 70/80 (builds without a token). Arwin checks the real look.
+5. To revert: remove the addOutdoors call in MapView's load handler and show the 'mapbox' raster layer again.
+
+## 25 Dec 2026: Mapbox wordmark
+
+1. With a token, the Mapbox wordmark (66×17, the SVG from Mapbox's own map library stylesheet) sits just above the text credits, bottom right, on phone and desktop. Their terms ask for it on maps drawn from their tiles. A picture, not a link: the credits beside it already link to Mapbox.
+
+## 25 Dec 2026: one line for an opened hike (Arwin)
+
+1. An opened hike showed two lines: the list's simplified copy (12 m Douglas-Peucker, black) under the full route (orange). The simplified copy is now hidden for the opened hike (feature state `open`), so only the full line shows.
+2. The full line and the GPX are the route itself, from OpenStreetMap way geometry, about one point per 20 m (GPX 15 m). Where Mapbox's map draws no path, or a slightly different one, that's Mapbox's map data (it lags OpenStreetMap and leaves out some small paths), not the route.
+
+## 25 Dec 2026: routes follow the bends (Arwin, via the coordinator)
+
+1. Cause confirmed: the published route line kept every fourth 5 m sample (~20 m) and the GPX every third (~15 m), so a straight line between two kept points cut each bend. Measured on three Arnhem loops against the Gelderland OpenStreetMap extract: median cut 0–0.6 m, but on arnhem-1 42 of 919 segments cut more than 5 m and 29 more than 10 m (hairpins).
+2. Fix (hillhike/geo.py keep_shape, used in cli.export): keep the same spacing plus every point Douglas-Peucker needs to stay within 1 m of the full 5 m path; coordinates at 6 decimals. Length, climbing and the other figures come from the full path before export, so they don't change.
+3. Published files change only when a city's routes are exported again (its build workflow; with the search cache restored it mostly re-exports).

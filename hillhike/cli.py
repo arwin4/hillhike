@@ -6,6 +6,7 @@ import math
 import os
 import pickle
 import shutil
+import sys
 import subprocess
 import time
 import xml.etree.ElementTree as ET
@@ -18,7 +19,7 @@ import yaml
 
 from . import caraccess, osm
 from .dem import DEM, make_raster
-from .geo import LocalProj, haversine, resample
+from .geo import LocalProj, haversine, keep_shape, resample
 from .graph import CLASSIFY_VERSION, Net
 from .output import bundle_index, slug, write_gpx, write_index
 from .route import evaluate, feasible, metrics
@@ -482,16 +483,19 @@ def export(cfg, pool_all, out_dir):
         desc = (f"{m['km']:.1f} km, {m['gain']:.0f} m gain ({m['gain_per_km']:.0f} m/km), "
                 f"{m['paved_frac'] * 100:.0f}% paved. Start: {c['start']['name']} "
                 f"({c['start']['kind']}).")
-        # thin to ~15 m spacing for the GPX
-        lat, lon, ele = c["lat"][::3], c["lon"][::3], c["ele"][::3]
-        write_gpx(out_dir / fname, name, desc, lat, lon, ele)
+        # every third point (~15 m) plus the bends, so the GPX follows the paths (keep_shape)
+        proj = LocalProj(float(np.mean(c["lat"])), float(np.mean(c["lon"])))
+        xy = np.column_stack(proj.fwd(np.asarray(c["lat"]), np.asarray(c["lon"])))
+        g, p = keep_shape(xy, 1.0, 3), keep_shape(xy, 1.0, 4)
+        lat, lon, ele = np.asarray(c["lat"]), np.asarray(c["lon"]), np.asarray(c["ele"])
+        write_gpx(out_dir / fname, name, desc, lat[g], lon[g], ele[g])
         index.append({
             "name": c["region"], "file": fname, "km": m["km"], "gain": m["gain"],
             "gain_per_km": m["gain_per_km"], "paved_frac": m["paved_frac"],
             "start": f"{c['start']['name']} ({c['start']['kind']})",
             "start_ll": [round(c["start"]["lat"], 5), round(c["start"]["lon"], 5)],
             "drive_min": c["start"].get("drive_min"),
-            "path": [[round(a, 5), round(b, 5)] for a, b in zip(c["lat"][::4], c["lon"][::4])],
+            "path": [[round(float(a), 6), round(float(b), 6)] for a, b in zip(lat[p], lon[p])],
             "ele": [round(float(z)) for z in c["ele"][::8]],
         })
     write_basemap(cfg, chosen, out_dir)
@@ -512,6 +516,47 @@ def export(cfg, pool_all, out_dir):
     print(f"\nWrote {len(chosen)} routes to {out_dir}")
     for r in index:
         print(f"  {r['file']}  {r['gain_per_km']:.0f} m/km, {r['paved_frac'] * 100:.0f}% paved, {r['start']}")
+
+
+def reshape(routes_js, pool_paths):
+    """Redraw the published loops in routes.js (and their GPX) from the candidate pools, keeping
+    the list as it is: same loops, numbers, names and figures; only the drawn line changes."""
+    import pickle
+    cands = []
+    for pp in pool_paths:
+        cands += [c for cs in pickle.loads(Path(pp).read_bytes()).values() for c in cs]
+    p = Path(routes_js)
+    head, body = p.read_text().split("=", 1)
+    routes = json.loads(body.rstrip().rstrip(";"))
+    gdir = p.parent / "gpx"
+    # the same loop: the figures in routes.js are the candidate's own, unrounded
+    hits = [[c for c in cands if abs(c["metrics"]["km"] - r["km"]) < 1e-6
+             and abs(c["metrics"]["gain"] - r["gain"]) < 1e-6
+             and [round(c["start"]["lat"], 5), round(c["start"]["lon"], 5)] == r["start_ll"]]
+            for r in routes]
+    missing = [r["file"] for r, h in zip(routes, hits) if not h]
+    if missing:   # change nothing rather than redraw part of a list
+        print(f"not in the pools, nothing changed: {', '.join(missing)}")
+        return missing
+    for r, hit in zip(routes, hits):
+        c, m = hit[0], hit[0]["metrics"]
+        lat, lon, ele = np.asarray(c["lat"]), np.asarray(c["lon"]), np.asarray(c["ele"])
+        proj = LocalProj(float(lat.mean()), float(lon.mean()))
+        xy = np.column_stack(proj.fwd(lat, lon))
+        g, k = keep_shape(xy, 1.0, 3), keep_shape(xy, 1.0, 4)
+        r["path"] = [[round(float(a), 6), round(float(b), 6)] for a, b in zip(lat[k], lon[k])]
+        name = f"{c['region']}: {m['km']:.1f} km, {m['gain']:.0f} m"
+        desc = (f"{m['km']:.1f} km, {m['gain']:.0f} m gain ({m['gain_per_km']:.0f} m/km), "
+                f"{m['paved_frac'] * 100:.0f}% paved. Start: {c['start']['name']} "
+                f"({c['start']['kind']}).")
+        tmp = p.parent / r["file"]
+        write_gpx(tmp, name, desc, lat[g], lon[g], ele[g])
+        (gdir / (r["file"] + ".js")).write_text(
+            f"window.HH_GPX({json.dumps(r['file'])},{json.dumps(tmp.read_text())});\n")
+        tmp.unlink()
+    p.write_text(head + "=" + json.dumps(routes, separators=(",", ":")) + ";\n")
+    print(f"redrew {len(routes)} loops in {p}")
+    return missing
 
 
 # ---- scoring an existing GPX ------------------------------------------------------
@@ -628,6 +673,12 @@ def main():
     su = sub.add_parser("surface", help="add the surface per stretch to each loop in routes.js")
     su.add_argument("--config", default="config.yaml")
     su.add_argument("--routes", help="routes.js to annotate (default: out_dir/routes.js)")
+    rs = sub.add_parser("reshape", help="redraw the published loops from the candidate pools (same list)")
+    rs.add_argument("routes", help="site/<city>-src/routes.js")
+    rs.add_argument("pools", nargs="+", help="candidates.pkl files")
+    sn = sub.add_parser("snap", help="redraw the published loops on the map paths (no pools needed)")
+    sn.add_argument("--config", default="config.yaml")
+    sn.add_argument("routes", help="site/<city>-src/routes.js")
     sc = sub.add_parser("score")
     sc.add_argument("gpx")
     sc.add_argument("--config", default="config.yaml")
@@ -655,6 +706,13 @@ def main():
         cache_dir = base / cfg["cache_dir"]
         cache_dir.mkdir(exist_ok=True)
         tiles.build(cfg, cache_dir, a.out or base / "site" / "tiles" / cfg["tiles"]["name"])
+    elif a.cmd == "reshape":
+        sys.exit(1 if reshape(a.routes, a.pools) else 0)
+    elif a.cmd == "snap":
+        from .snap import reshape_file
+        cfg = load_cfg(a.config)
+        base = Path(a.config).resolve().parent
+        reshape_file(a.routes, [base / f for f in cfg["pbf_files"] if (base / f).exists()])
     elif a.cmd == "scan":
         scan_areas(a.config)
     elif a.cmd == "surface":
