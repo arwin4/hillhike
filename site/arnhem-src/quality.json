@@ -1,97 +1,160 @@
 [
 {
-"file": "01-posbank-veluwezoom-21km-486m.gpx",
-"q": 87.0,
+"file": "01-posbank-veluwezoom-20km-573m.gpx",
+"q": 91.4,
 "why": [
-"Views on 64%",
-"3% tarmac"
+"No long straights",
+"2% tarmac"
 ]
 },
 {
-"file": "02-posbank-veluwezoom-14km-389m.gpx",
-"q": 84.8,
+"file": "02-posbank-veluwezoom-20km-535m.gpx",
+"q": 85.4,
 "why": [
-"Views on 79%",
-"Away from villages"
+"Views on 84%",
+"99% woods & heath"
 ]
 },
 {
-"file": "03-posbank-veluwezoom-10km-295m.gpx",
-"q": 89.1,
+"file": "03-montferland-eltenberg-20km-500m.gpx",
+"q": 85.0,
 "why": [
-"Views on 83%",
-"No long straights"
+"1% tarmac",
+"Views on 61%"
 ]
 },
 {
-"file": "04-oosterbeek-doorwerth-18km-389m.gpx",
-"q": 85.7,
+"file": "04-reichswald-kleve-25km-587m.gpx",
+"q": 74.3,
 "why": [
-"Views on 37%",
-"Few straights"
-]
-},
-{
-"file": "05-amerongen-leersum-11km-259m.gpx",
-"q": 84.6,
-"why": [
-"Views on 64%",
+"Views on 63%",
 "No doubling back"
 ]
 },
 {
-"file": "06-amerongen-leersum-24km-430m.gpx",
-"q": 85.5,
+"file": "05-montferland-eltenberg-12km-359m.gpx",
+"q": 89.6,
 "why": [
-"Views on 49%",
-"3% tarmac"
+"No tarmac",
+"Views on 70%"
 ]
 },
 {
-"file": "07-oosterbeek-doorwerth-9km-164m.gpx",
-"q": 87.8,
+"file": "07-nijmegen-hills-groesbeek-9km-315m.gpx",
+"q": 88.6,
 "why": [
-"Views on 59%",
-"No long straights"
+"Few straights",
+"Views on 93%"
 ]
 },
 {
-"file": "08-doorn-austerlitz-12km-206m.gpx",
-"q": 88.0,
+"file": "08-posbank-veluwezoom-11km-308m.gpx",
+"q": 84.9,
 "why": [
-"Views on 44%",
+"3% tarmac",
+"Views on 76%"
+]
+},
+{
+"file": "09-amerongen-leersum-23km-471m.gpx",
+"q": 86.7,
+"why": [
+"3% tarmac",
+"Views on 53%"
+]
+},
+{
+"file": "10-mookerheide-plasmolen-18km-405m.gpx",
+"q": 88.1,
+"why": [
+"Few straights",
 "4% tarmac"
 ]
 },
 {
-"file": "09-amerongen-leersum-19km-304m.gpx",
-"q": 85.7,
-"why": [
-"92% woods & heath",
-"Views on 38%"
-]
-},
-{
-"file": "10-hoog-soeren-apeldoorn-west-9km-146m.gpx",
-"q": 81.9,
+"file": "11-oosterbeek-doorwerth-18km-389m.gpx",
+"q": 85.8,
 "why": [
 "Few straights",
+"Views on 37%"
+]
+},
+{
+"file": "12-reichswald-kleve-20km-443m.gpx",
+"q": 80.9,
+"why": [
+"Views on 68%"
+]
+},
+{
+"file": "13-mookerheide-plasmolen-11km-293m.gpx",
+"q": 79.5,
+"why": [
+"Views on 49%",
 "Away from villages"
 ]
 },
 {
-"file": "11-doorn-austerlitz-14km-210m.gpx",
-"q": 78.7,
+"file": "14-nijmegen-hills-groesbeek-16km-339m.gpx",
+"q": 82.6,
+"why": [
+"Views on 78%",
+"Few straights"
+]
+},
+{
+"file": "15-nijmegen-hills-groesbeek-29km-494m.gpx",
+"q": 82.0,
+"why": [
+"Views on 47%",
+"No doubling back"
+]
+},
+{
+"file": "16-reichswald-kleve-10km-294m.gpx",
+"q": 88.5,
+"why": [
+"Few straights",
+"Views on 78%"
+]
+},
+{
+"file": "17-amerongen-leersum-10km-192m.gpx",
+"q": 79.0,
+"why": [
+"4% tarmac",
+"Few straights"
+]
+},
+{
+"file": "18-oosterbeek-doorwerth-9km-164m.gpx",
+"q": 87.8,
+"why": [
+"No long straights",
+"Views on 61%"
+]
+},
+{
+"file": "19-doorn-austerlitz-10km-169m.gpx",
+"q": 88.1,
+"why": [
+"Few straights",
+"Views on 30%"
+]
+},
+{
+"file": "20-doorn-austerlitz-16km-247m.gpx",
+"q": 88.6,
 "why": [
 "3% tarmac",
-"Away from villages"
+"Views on 33%"
 ]
 },
 {
-"file": "12-leusderheide-amersfoort-6km-97m.gpx",
-"q": 76.1,
+"file": "21-hoog-soeren-apeldoorn-west-9km-146m.gpx",
+"q": 81.8,
 "why": [
-"No tarmac",
+"Few straights",
 "Away from villages"
 ]
 }
